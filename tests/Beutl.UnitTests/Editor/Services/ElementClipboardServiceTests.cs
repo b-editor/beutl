@@ -108,6 +108,7 @@ public class ElementClipboardServiceTests
     public async Task CutAsync_RemovesElementAndCommitsOnce()
     {
         Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
+        _history.Commit("Setup");
         int before = _history.UndoCount;
 
         bool result = await _service.CutAsync(_scene, [element]);

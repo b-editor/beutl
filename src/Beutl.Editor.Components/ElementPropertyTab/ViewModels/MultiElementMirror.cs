@@ -1,7 +1,5 @@
 ﻿using System.Collections;
-using System.Collections.Concurrent;
 using System.Reactive;
-using System.Reflection;
 using System.Text;
 using System.Text.Json.Nodes;
 using Beutl.Animation;
@@ -22,13 +20,12 @@ namespace Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 // setting an expression or separating components. An edit reads the values it works on, so each element runs it through
 // an editor of its own on its own values, while the element the copy was made from takes what the copy's editor did.
 // Times move with the element: a keyframe added at the playhead lies as far into each element as into the one shown, and
-// a value goes to the keyframe that element's editor edits there.
+// a value goes to the keyframe that element's editor edits or adds there.
 internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
 {
     // How many elements the description of differing values names.
     private const int MaxListedElements = 8;
     private static readonly object s_missing = new();
-    private static readonly ConcurrentDictionary<Type, MethodInfo?> s_componentValueMethods = new();
     private readonly MultiElementReplicator _replicator;
     private readonly MultiElementCorrespondence _correspondence;
     private readonly IReadOnlyList<Element> _compared;
@@ -186,31 +183,20 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
         return ShownValue(targetProperty, shift);
     }
 
-    // What an editor of property shows with the playhead moved by shift: its expression and underlying value, the
-    // value of the keyframe it edits there, or its value.
+    // What an editor of property shows with the playhead moved by shift: its expression and the value below it, or the value
+    // alone, which is what its keyframes make there or its own.
     private object? ShownValue(IProperty property, MediaTime shift)
     {
         MediaTime time = (_clock?.CurrentTime.Value ?? MediaTime.Zero) + shift;
         object? value = property.GetPropertyAnimation() switch
         {
-            IComponentAnimation components => ComponentValue(components, time),
-            IKeyFrameAnimation { KeyFrames.Count: > 0 } animation
-                => AnimationOperations.FindEditingKeyFrame(animation, time, _scene.GetFrameRate())?.Value,
-            _ => property.Value,
+            null or IKeyFrameAnimation { KeyFrames.Count: 0 } => property.Value,
+            { } animation => AnimationOperations.GetEditingValue(animation, time, _scene),
         };
         if (property is IExpressionProperty { HasExpression: true } expressionProperty)
             return new ExpressionValue(DescribeExpression(expressionProperty.SerializeExpression()), value);
 
         return value;
-    }
-
-    // The value separated components make at time, which IComponentAnimation<T> gives for its own T.
-    private static object? ComponentValue(IComponentAnimation components, MediaTime time)
-    {
-        MethodInfo? method = s_componentValueMethods.GetOrAdd(components.GetType(), type => type.GetInterfaces()
-            .FirstOrDefault(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IComponentAnimation<>))
-            ?.GetMethod(nameof(IComponentAnimation<int>.GetEditingValue)));
-        return method?.Invoke(components, [time]);
     }
 
     private static string? DescribeExpression(JsonNode? node)

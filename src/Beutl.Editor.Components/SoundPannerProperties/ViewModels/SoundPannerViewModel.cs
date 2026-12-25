@@ -7,10 +7,12 @@ using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Language;
+using Beutl.Logging;
 using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Beutl.PropertyAdapters;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
 using ExtensionGuard = Beutl.Api.Services.ExtensionGuard;
@@ -19,8 +21,11 @@ namespace Beutl.Editor.Components.SoundPannerProperties.ViewModels;
 
 public sealed class SoundPannerViewModel : IPropertyEditorContext, IServiceProvider
 {
+    private static readonly ILogger s_logger = Log.CreateLogger<SoundPannerViewModel>();
     private readonly IReadOnlyList<IPropertyAdapter> _properties;
     private readonly CompositeDisposable _subscriptions = [];
+    // The keyframes the drag has added.
+    private readonly AddedKeyFrames _addedKeyFrames = new();
     private IServiceProvider? _services;
     private IDisposable? _clockSubscription;
     private IDisposable? _layoutSubscription;
@@ -45,20 +50,10 @@ public sealed class SoundPannerViewModel : IPropertyEditorContext, IServiceProvi
                     else RefreshLayout();
                 }).AddTo(_subscriptions);
         }
-        foreach (var property in properties.OfType<IAnimatablePropertyAdapter>())
-        {
-            if (!ReferenceEquals(property.GetEngineProperty(), Sound.Pan)
-                && !ReferenceEquals(property.GetEngineProperty(), Sound.SurroundPan)) continue;
-            property.ObserveAnimation
-                .Select(animation => animation == null
-                    ? Observable.ReturnThenNever<IListProperty<IKeyFrame>?>(null)
-                    : animation.KeyFrames.CollectionChangedAsObservable()
-                        .Select(_ => animation.KeyFrames)
-                        .StartWith(animation.KeyFrames))
-                .Switch()
-                .Subscribe(_ => RefreshValues())
-                .AddTo(_subscriptions);
-        }
+        AnimationOperations.ObserveChanges(Sound.Pan)
+            .Merge(AnimationOperations.ObserveChanges(Sound.SurroundPan))
+            .Subscribe(_ => RefreshValues())
+            .AddTo(_subscriptions);
         Sound.AttachedToHierarchy += OnHierarchyChanged;
         Sound.DetachedFromHierarchy += OnHierarchyChanged;
         // Reading the clip layout can open the media file, so a seek does it only when time can change the layout.
@@ -164,29 +159,25 @@ public sealed class SoundPannerViewModel : IPropertyEditorContext, IServiceProvi
     }
 
     private float GetEffectiveValue(IExpressionProperty<float> property)
-        => GetEditingKeyFrame(property)?.Value.Value ?? property.Evaluate(new CompositionContext(CurrentTime.Value));
+        => FindKeyFrames(property) is { } animation
+            ? AnimationOperations.GetEditingValue<float>(animation, CurrentTime.Value, _scene)
+            : property.Evaluate(new CompositionContext(CurrentTime.Value));
 
     private static bool CanEditProperty(IExpressionProperty<float> property) => !property.HasExpression;
 
-    private KeyFrame<float>? GetEditingKeyFrame(IExpressionProperty<float> property)
-    {
-        if (property.HasExpression || property.GetKeyFrameAnimation() is not IKeyFrameAnimation animation) return null;
-        return AnimationOperations.FindEditingKeyFrame(animation, CurrentTime.Value, _scene.GetFrameRate()) as KeyFrame<float>;
-    }
+    // The keyframes of property, or null while it has none or an expression covers them.
+    private static KeyFrameAnimation<float>? FindKeyFrames(IExpressionProperty<float> property)
+        => !property.HasExpression && property.GetKeyFrameAnimation() is { KeyFrames.Count: > 0 } animation
+            ? animation
+            : null;
 
     private bool SetPropertyValue(IExpressionProperty<float> property, float value)
     {
-        if (!CanEditProperty(property)) return false;
-        if (GetEditingKeyFrame(property) is { } keyFrame)
-        {
-            if (keyFrame.Value.Value == value) return false;
-            keyFrame.Value.Value = value;
-        }
+        if (!CanEditProperty(property) || GetEffectiveValue(property) == value) return false;
+        if (FindKeyFrames(property) is { } animation)
+            AnimationOperations.SetEditingValue(animation, value, CurrentTime.Value, _addedKeyFrames, s_logger, _scene);
         else
-        {
-            if (property.Value == value) return false;
             property.Value = value;
-        }
         return true;
     }
 
@@ -208,7 +199,12 @@ public sealed class SoundPannerViewModel : IPropertyEditorContext, IServiceProvi
         if (changed) Commit();
     }
 
-    public void Commit() => _services?.GetService<HistoryManager>()?.Commit(CommandNames.EditProperty);
+    public void Commit()
+    {
+        _addedKeyFrames.RemoveUnchanged();
+        _addedKeyFrames.Clear();
+        _services?.GetService<HistoryManager>()?.Commit(CommandNames.EditProperty);
+    }
 
     public void ReadFromJson(JsonObject json)
     {

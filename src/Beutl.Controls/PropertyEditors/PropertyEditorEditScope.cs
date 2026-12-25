@@ -17,3 +17,21 @@ internal readonly ref struct PropertyEditorEditScope
 
     public void Dispose() => _source = _previous;
 }
+
+// Around a change of the text a box shows: a text selected as a whole stays so, as what is typed next replaces all of it.
+// The value can change with the playhead while the box has the focus.
+internal readonly ref struct WholeTextSelection
+{
+    private readonly TextBox? _box;
+
+    public WholeTextSelection(TextBox? box)
+    {
+        if (box is { IsKeyboardFocusWithin: true, Text.Length: > 0 }
+            && Math.Abs(box.SelectionEnd - box.SelectionStart) == box.Text.Length)
+        {
+            _box = box;
+        }
+    }
+
+    public void Dispose() => _box?.SelectAll();
+}

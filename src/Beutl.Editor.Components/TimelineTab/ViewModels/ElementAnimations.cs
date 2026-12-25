@@ -203,7 +203,8 @@ internal static class ElementAnimations
         private static string AppendPath(string path, string name) => path.Length == 0 ? name : $"{path} › {name}";
     }
 
-    // Removing the last key leaves the animation in place, which neither marks nor the menu count.
+    // Deleting the last key on the timeline or in the graph editor leaves the animation in place, which neither marks nor
+    // the menu count.
     private static bool HasKeys(IKeyFrameAnimation? animation) => animation is { KeyFrames.Count: > 0 };
 
     // Goes below each object along ChildObjects once, through an engine object's properties in the order its panel

@@ -1189,7 +1189,7 @@ public class MultiElementPropertyTests
         Assert.That(shapes.Select(shape => shape.Opacity.Value), Is.All.EqualTo(40f));
     }
 
-    // A value goes where each element's own editor would put it: to its keyframe at the playhead, or else its next one.
+    // A value goes where each element's own editor would put it: to its keyframe at the playhead, or else to one it adds.
     [AvaloniaTest]
     public async Task ValueEditsGoToTheKeyFrameEachElementEditsAtThePlayhead()
     {
@@ -1212,13 +1212,193 @@ public class MultiElementPropertyTests
         ((IEditorClock)editor.GetService(typeof(IEditorClock))!).Seek(MediaTime.FromSeconds(0.2));
         HeadlessTestHelpers.Settle();
         opacity = (NumberEditorViewModel<float>)Editor(tab, Copy<RectShape>(tab).Opacity);
-        ((IValueEditorContext<float>)opacity).ConfirmEdit(50, 60);
+        ((IValueEditorContext<float>)opacity).ConfirmEdit(80, 60);
         Assert.Multiple(() =>
         {
-            Assert.That(KeyFrames(shapes[0].Opacity), Is.EqualTo(new[] { (0.0, 90f), (0.8, 60f) }));
-            Assert.That(KeyFrames(shapes[1].Opacity), Is.EqualTo(new[] { (0.0, 90f), (0.4, 60f) }),
+            Assert.That(KeyFrames(shapes[0].Opacity), Is.EqualTo(new[] { (0.0, 90f), (0.2, 60f), (0.8, 50f) }));
+            Assert.That(KeyFrames(shapes[1].Opacity), Is.EqualTo(new[] { (0.0, 90f), (0.2, 60f), (0.4, 20f) }),
                 "the second element's next keyframe is at another time");
         });
+    }
+
+    // Each element's editor adds a keyframe where the edit began, and the edit stays with it though the playhead moves on.
+    // An edit that ends with the value it began with gives each element its own value and easing back.
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task AnEditBetweenKeyFramesAddsOneToEachElementUnlessItChangesNothing(bool endsAtStart)
+    {
+        (EditViewModel editor, Element[] elements) = await OpenElements(() => new RectShape(), () => new RectShape());
+        RectShape[] shapes = Shapes<RectShape>(elements);
+        Animate(shapes[0].Opacity, (0, 100), (0.8, 20));
+        Animate(shapes[1].Opacity, (0, 40), (0.4, 20));
+        // A new keyframe splits the easing of the one after it, and each element has its own.
+        shapes[0].Opacity.GetKeyFrameAnimation()!.KeyFrames[1].Easing.Value = new SplineEasing(0.3f, 0.1f, 0.6f, 0.9f);
+        shapes[1].Opacity.GetKeyFrameAnimation()!.KeyFrames[1].Easing.Value = new SplineEasing(0.7f, 0, 0.8f, 0.5f);
+        editor.HistoryManager.Commit("test setup");
+        Easing[] easings = Easings();
+        using ElementPropertyTabViewModel tab = OpenTab(editor, elements);
+        Element copy = tab.DisplayedElement.Value!;
+        var clock = (IEditorClock)editor.GetService(typeof(IEditorClock))!;
+        clock.Seek(MediaTime.FromSeconds(0.2));
+        HeadlessTestHelpers.Settle();
+        int before = editor.HistoryManager.UndoCount;
+        var opacity = (IValueEditorContext<float>)Editor(tab, Copy<RectShape>(tab).Opacity);
+        float start = 0;
+        opacity.EditValue.Subscribe(value => start = value).Dispose();
+
+        opacity.PreviewEdit(90, new ValueEditRequest());
+        Assert.That(shapes.Select(shape => KeyFrames(shape.Opacity)[1]), Is.All.EqualTo((0.2, 90f)));
+        clock.Seek(MediaTime.FromSeconds(0.6));
+        HeadlessTestHelpers.Settle();
+        float end = endsAtStart ? start : 60;
+        opacity.PreviewEdit(end, new ValueEditRequest());
+        opacity.ConfirmEdit(start, end);
+        HeadlessTestHelpers.Settle();
+
+        if (!endsAtStart)
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(KeyFrames(shapes[0].Opacity), Is.EqualTo(new[] { (0.0, 100f), (0.2, 60f), (0.8, 20f) }));
+                Assert.That(KeyFrames(shapes[1].Opacity), Is.EqualTo(new[] { (0.0, 40f), (0.2, 60f), (0.4, 20f) }));
+                Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(before + 1));
+                Assert.That(tab.DisplayedElement.Value, Is.SameAs(copy), "the element shown took what the copy did");
+            });
+            editor.HistoryManager.Undo();
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(KeyFrames(shapes[0].Opacity), Is.EqualTo(new[] { (0.0, 100f), (0.8, 20f) }));
+            Assert.That(KeyFrames(shapes[1].Opacity), Is.EqualTo(new[] { (0.0, 40f), (0.4, 20f) }));
+            Assert.That(Easings(), Is.EqualTo(easings));
+            Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(before));
+            Assert.That(editor.HistoryManager.HasPendingOperations, Is.False);
+        });
+
+        Easing[] Easings() => [.. shapes.SelectMany(shape => shape.Opacity.GetKeyFrameAnimation()!.KeyFrames)
+            .Select(keyFrame => keyFrame.Easing.Value)];
+    }
+
+    // An edit that only the copy runs, as one in the graph editor opened on it, repeats a new keyframe on each element. One
+    // that an element already has at that time stands for it.
+    [AvaloniaTest]
+    public async Task AKeyFrameAddedToTheCopyJoinsAnElementsOwnAtItsTime()
+    {
+        (EditViewModel editor, Element[] elements) = await OpenElements(() => new RectShape(), () => new RectShape());
+        RectShape[] shapes = Shapes<RectShape>(elements);
+        Animate(shapes[0].Opacity, (0, 100), (0.8, 20));
+        Animate(shapes[1].Opacity, (0, 40), (0.4, 20));
+        editor.HistoryManager.Commit("test setup");
+        using ElementPropertyTabViewModel tab = OpenTab(editor, elements);
+        var added = new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.4) }, Value = { Value = 60 } };
+
+        Copy<RectShape>(tab).Opacity.GetKeyFrameAnimation()!.KeyFrames.Insert(1, added);
+        Assert.That(KeyFrames(shapes[1].Opacity), Is.EqualTo(new[] { (0.0, 40f), (0.4, 20f) }));
+        added.Value.Value = 50;
+
+        Assert.That(KeyFrames(shapes[0].Opacity), Is.EqualTo(new[] { (0.0, 100f), (0.4, 50f), (0.8, 20f) }));
+        Assert.That(KeyFrames(shapes[1].Opacity), Is.EqualTo(new[] { (0.0, 40f), (0.4, 50f) }));
+    }
+
+    // The swatch of a brush edits the color of each element's brush where that element's keyframes are.
+    [AvaloniaTest]
+    public async Task ABrushColorBetweenKeyFramesAddsOneToEachElement()
+    {
+        (EditViewModel editor, Element[] elements) = await OpenElements(CreateShape, CreateShape);
+        RectShape[] shapes = Shapes<RectShape>(elements);
+        Color(shapes[1]).GetKeyFrameAnimation()!.KeyFrames[1].KeyTime.Value = MediaTime.FromSeconds(0.4);
+        editor.HistoryManager.Commit("test setup");
+        using ElementPropertyTabViewModel tab = OpenTab(editor, elements);
+        ((IEditorClock)editor.GetService(typeof(IEditorClock))!).Seek(MediaTime.FromSeconds(0.2));
+        HeadlessTestHelpers.Settle();
+        int before = editor.HistoryManager.UndoCount;
+
+        ((BrushEditorViewModel)Editor(tab, Copy<RectShape>(tab).Fill)).SetColor(Colors.White, Colors.Lime);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Keys(shapes[0]), Is.EqualTo(new[] { (0.0, Colors.Red), (0.2, Colors.Lime), (0.8, Colors.Blue) }));
+            Assert.That(Keys(shapes[1]), Is.EqualTo(new[] { (0.0, Colors.Red), (0.2, Colors.Lime), (0.4, Colors.Blue) }));
+            Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(before + 1));
+        });
+
+        static RectShape CreateShape()
+        {
+            var brush = new SolidColorBrush();
+            brush.Color.SetKeyFrameAnimation(new KeyFrameAnimation<Color>
+            {
+                KeyFrames =
+                {
+                    new KeyFrame<Color> { Value = { Value = Colors.Red } },
+                    new KeyFrame<Color> { KeyTime = { Value = MediaTime.FromSeconds(0.8) }, Value = { Value = Colors.Blue } }
+                }
+            });
+            return new RectShape { Fill = { Value = brush } };
+        }
+
+        static IProperty<Color> Color(RectShape shape) => ((SolidColorBrush)shape.Fill.Value!).Color;
+
+        static (double, Color)[] Keys(RectShape shape) => [.. Color(shape).GetKeyFrameAnimation()!.KeyFrames
+            .Select(keyFrame => (keyFrame.KeyTime.Value.ToSeconds(), ((KeyFrame<Color>)keyFrame).Value.Value))];
+    }
+
+    // A color that the brush of one of the elements follows is another element's, which the edit leaves alone.
+    [AvaloniaTest]
+    public async Task ABrushColorEditLeavesTheColorThatAnElementFollowsAlone()
+    {
+        var source = new SolidColorBrush(Colors.Blue);
+        (EditViewModel editor, Element[] elements) = await OpenElements(
+            () => new RectShape { Fill = { Value = new SolidColorBrush(Colors.Red) } },
+            () => new RectShape
+            {
+                Fill =
+                {
+                    Value = new SolidColorBrush
+                    {
+                        Color =
+                        {
+                            Expression = new Beutl.Engine.Expressions.ReferenceExpression<Color>(
+                                source.Id.Value, nameof(SolidColorBrush.Color))
+                        }
+                    }
+                }
+            });
+        await TestShell.AddElementAsync(
+            editor, () => new RectShape { Fill = { Value = source } }, MediaTime.Zero, MediaTime.FromSeconds(10), 5);
+        editor.HistoryManager.Commit("test setup");
+        RectShape[] shapes = Shapes<RectShape>(elements);
+        using ElementPropertyTabViewModel tab = OpenTab(editor, elements);
+
+        ((BrushEditorViewModel)Editor(tab, Copy<RectShape>(tab).Fill)).SetColor(Colors.Red, Colors.Lime);
+
+        Assert.That(((SolidColorBrush)shapes[0].Fill.Value!).Color.Value, Is.EqualTo(Colors.Lime));
+        Assert.That(source.Color.Value, Is.EqualTo(Colors.Blue));
+        Assert.That(((SolidColorBrush)shapes[1].Fill.Value!).Color.Evaluate(new EvaluationContext(MediaTime.FromSeconds(1))),
+            Is.EqualTo(Colors.Blue));
+    }
+
+    // The values are compared as each element's editor would show them, not by the keyframes that make them.
+    [AvaloniaTest]
+    public async Task ValuesAreComparedAsTheKeyFramesMakeThemAtThePlayhead()
+    {
+        (EditViewModel editor, Element[] elements) = await OpenElements(() => new RectShape(), () => new RectShape());
+        RectShape[] shapes = Shapes<RectShape>(elements);
+        Animate(shapes[0].Opacity, (0, 0), (0.4, 40));
+        Animate(shapes[1].Opacity, (0, 20), (0.8, 20));
+        editor.HistoryManager.Commit("test setup");
+        using ElementPropertyTabViewModel tab = OpenTab(editor, elements);
+        var clock = (IEditorClock)editor.GetService(typeof(IEditorClock))!;
+        PropertyEditorViewModel opacity = Editor(tab, Copy<RectShape>(tab).Opacity);
+        Assert.That(opacity.ValueDifference.Value, Does.Contain(": 0").And.Contain(": 20"));
+
+        clock.Seek(MediaTime.FromSeconds(0.2));
+        await HeadlessTestHelpers.WaitUntilAsync(() => opacity.ValueDifference.Value == null,
+            message: "Both elements show 20 there.");
+        clock.Seek(MediaTime.FromSeconds(0.3));
+        await HeadlessTestHelpers.WaitUntilAsync(() => opacity.ValueDifference.Value?.Contains(": 30") == true,
+            message: "The first element shows 30 there.");
     }
 
     // Each element's own clock places the playhead for it: keyframes on the scene's clock are at the playhead itself,

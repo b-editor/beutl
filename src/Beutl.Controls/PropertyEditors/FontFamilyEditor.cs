@@ -18,6 +18,10 @@ public partial class FontFamilyEditor : PropertyEditor, IValueEditorControl<Medi
 
     private DropDownButton? _button;
     private SearchablePickerFlyout? _flyout;
+    // The font before the first one the open picker previewed, which can be another than when it opened, as the value
+    // follows the playhead until then. Null also stands for no font.
+    private Media.FontFamily? _previewStart;
+    private bool _hasPreviewed;
 
     public static readonly StyledProperty<Media.FontFamily> ValueProperty =
         AvaloniaProperty.Register<FontFamilyEditor, Media.FontFamily>(
@@ -66,6 +70,8 @@ public partial class FontFamilyEditor : PropertyEditor, IValueEditorControl<Medi
             var value = item?.UserData as Media.FontFamily;
             if (value != prevValue && value != null)
             {
+                if (!_hasPreviewed) _previewStart = Value;
+                _hasPreviewed = true;
                 Value = value;
                 RaiseEvent(new PropertyEditorValueChangedEventArgs<Media.FontFamily>(
                     value, prevValue, ValueChangedEvent));
@@ -108,8 +114,9 @@ public partial class FontFamilyEditor : PropertyEditor, IValueEditorControl<Medi
 
         try
         {
-            Media.FontFamily oldValue = Value;
+            _hasPreviewed = false;
             var newValue = await Select();
+            Media.FontFamily oldValue = _hasPreviewed ? _previewStart! : Value;
             if (newValue == null)
             {
                 var value = Value;

@@ -65,7 +65,7 @@ public sealed class GradingColorEditorViewModel : ValueEditorViewModel<GradingCo
         {
             stop();
             StopDrag(wheel);
-        });
+        }, EndPreview);
         // A deferred component edit belongs to the keyframe at the start of the drag.
         if (drag != null && !IsLivePreviewEnabled.Value && GetService(typeof(IEditorClock)) is IEditorClock clock)
             drag.CancelOnTimeChange(clock);
@@ -84,7 +84,7 @@ public sealed class GradingColorEditorViewModel : ValueEditorViewModel<GradingCo
             // An RGB field's event carries the underlying input even when the wheel is showing the expression result.
             GradingColor coerced = default;
             _drag.Write(this, dragOwner, () => StopDrag(wheel),
-                () => coerced = SetCurrentValueAndGetCoerced(args.NewValue, wheelDrag));
+                () => coerced = SetCurrentValueAndGetCoerced(args.NewValue, wheelDrag), EndPreview);
             // The pad and jog use the input to measure their relative change even when an expression shows another value.
             wheel.Color = wheelDrag ? GetIncrementValue(coerced) : coerced;
         }
@@ -98,7 +98,7 @@ public sealed class GradingColorEditorViewModel : ValueEditorViewModel<GradingCo
                 {
                     GradingColor input = wheelDrag ? wheel.Color : args.NewValue;
                     wheel.Color = SetCurrentValueAndGetCoerced(input, wheelDrag);
-                    EndValuePreview();
+                    EndPreview(confirmed: true);
                 },
                 () => wheel.Color = Value.Value);
         }
@@ -119,7 +119,6 @@ public sealed class GradingColorEditorViewModel : ValueEditorViewModel<GradingCo
     private void StopDrag(ColorGradingWheel wheel)
     {
         wheel.StopDrag();
-        EndValuePreview();
         // A live drag left its input on the wheel; without live preview the wheel's color is what the drag applies.
         if (IsLivePreviewEnabled.Value)
             wheel.Color = Value.Value;

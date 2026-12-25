@@ -51,6 +51,10 @@ internal sealed class DragSession : IPropertyEditorDragSession
         return drag;
     }
 
+    // Ends the edit that a property editor previews in the drag, given whether the drag is confirmed. It runs before what
+    // else ends the drag, while the session still takes what it writes.
+    public Action<bool>? EndPreview { get; set; }
+
     public IDisposable Enter() => _session?.Enter() ?? Disposable.Empty;
 
     public void Confirm() => End(_confirm, complete: true);
@@ -63,29 +67,25 @@ internal sealed class DragSession : IPropertyEditorDragSession
         _watches.Add(clock.CurrentTime.Where(time => time != startTime).Subscribe(_ => Cancel()));
     }
 
-    public static void Connect(PropertyEditor control, IServiceProvider editor, Action endPreview, Action completeRepair)
+    public static void Connect(PropertyEditor control, IServiceProvider editor, Action<bool> endPreview, Action completeRepair)
     {
         control.OpenDragSession = (owner, stop) =>
         {
             if (editor.GetService<HistoryManager>() is null)
                 return null;
 
-            void Stop()
-            {
-                endPreview();
-                stop();
-            }
-
             DragSession? drag = null;
             drag = Begin(editor, owner, CommandNames.EditProperty, () =>
             {
-                Stop();
+                stop();
                 if (drag?._session?.Transaction.HasOperations == true)
                 {
                     using var scope = drag.Enter();
                     completeRepair();
                 }
-            }, Stop);
+            }, stop);
+            if (drag is not null)
+                drag.EndPreview = endPreview;
             return drag;
         };
     }
@@ -137,6 +137,12 @@ internal sealed class DragSession : IPropertyEditorDragSession
             _session.CancelRequested = null;
         try
         {
+            if (EndPreview is { } endPreview)
+            {
+                using (_session?.IsOpen == true ? _session.Enter() : null)
+                    endPreview(complete);
+            }
+
             finish();
         }
         finally

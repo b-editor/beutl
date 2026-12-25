@@ -32,6 +32,7 @@ public sealed class EasingEditorViewModel<T>(IPropertyAdapter<T?> property) : Pr
             // drag's merged operation then changes nothing. Rolling the pending transaction back
             // instead would also discard other features' uncommitted edits, such as a timeline nudge.
             SetCurrentValueAndGetCoerced(value);
+            EndPreview(confirmed: true);
         }
         else
         {

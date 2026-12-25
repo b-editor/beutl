@@ -49,6 +49,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     private readonly ReactivePropertySlim<ExtensionProvider?> _extensionProvider = new();
     private readonly ReactivePropertySlim<bool> _editsSeveralElements = new();
     private readonly ReactivePropertySlim<PropertyEditorViewModel?> _linkedFrom = new();
+    private readonly ReactivePropertySlim<bool> _isPreviewing = new();
     private readonly string _header;
 
     protected PropertyEditorViewModel(IPropertyAdapter property)
@@ -393,7 +394,11 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     // True while the playhead sits on a keyframe; the menu fills its keyframe icon.
     public ReactivePropertySlim<bool> IsAtKeyFrame { get; } = new();
 
+    // The keyframe an edit changes. Null while an edit adds one at the playhead (NewKeyTime), and without keyframes.
     public ReactivePropertySlim<IKeyFrame?> EditingKeyFrame { get; } = new();
+
+    // The time, on the clock of the property's keyframes, of the keyframe that an edit adds. Null while no edit adds one.
+    private protected ReactivePropertySlim<MediaTime?> NewKeyTime { get; } = new();
 
     public ReadOnlyReactiveProperty<int> KeyFrameCount { get; }
 
@@ -445,72 +450,139 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         return (PropertyAdapter as IAnimatablePropertyAdapter)?.Animation;
     }
 
-    // Follows the keyframe index slider: edits the keyframe it points at and, when the user moved it,
-    // seeks the clock to that keyframe.
+    // Follows the keyframe index slider: when the user moved it, edits the keyframe it points at and seeks the clock to
+    // that keyframe. The index also follows the playhead, which decides itself where an edit goes.
     private void SyncEditingKeyFrame(((float First, IListProperty<IKeyFrame>? Second) OldValue, (float First, IListProperty<IKeyFrame>? Second) NewValue) t)
     {
-        if (GetAnimation() is { } animation)
+        (float oldIndex, _) = t.OldValue;
+        (float newIndex, IListProperty<IKeyFrame>? keyframes) = t.NewValue;
+        bool followsPlayhead = _skipKeyFrameIndexSubscription;
+        _skipKeyFrameIndexSubscription = false;
+
+        if (GetAnimation() is not { } animation || _clock == null || keyframes is not { Count: > 0 })
         {
-            (float oldIndex, _) = t.OldValue;
-            (float newIndex, IListProperty<IKeyFrame>? keyframes) = t.NewValue;
-
-            if (_clock != null && keyframes is { Count: > 0 })
-            {
-                int newCeiled = (int)Math.Clamp(MathF.Ceiling(newIndex), 0, keyframes.Count - 1);
-                EditingKeyFrame.Value = keyframes[newCeiled];
-
-                if (!_skipKeyFrameIndexSubscription && newIndex != oldIndex)
-                {
-                    _clock.Seek(EditingKeyFrame.Value.KeyTime.Value + AnimationOperations.GetTimeOrigin(animation, _node));
-                }
-            }
-            else
-            {
-                EditingKeyFrame.Value = null;
-            }
-
-            _skipKeyFrameIndexSubscription = false;
+            PointEdit(null, null);
         }
-        else
+        else if (!followsPlayhead && newIndex != oldIndex)
         {
-            EditingKeyFrame.Value = null;
+            IKeyFrame keyFrame = keyframes[(int)Math.Clamp(MathF.Ceiling(newIndex), 0, keyframes.Count - 1)];
+            // An edit being previewed stays with the keyframe it began with.
+            if (!_isPreviewing.Value) PointEdit(keyFrame, null);
+            _clock.Seek(keyFrame.KeyTime.Value + AnimationOperations.GetTimeOrigin(animation, _node));
         }
     }
 
-    // Marks the playhead sitting on a keyframe, and moves the index slider to it.
+    // Marks the playhead sitting on a keyframe, moves the index slider to it and finds where an edit goes.
     private void UpdateKeyFrameIndicator((MediaTime First, IListProperty<IKeyFrame>? Second) t)
     {
-        if (GetAnimation() is { } animation)
+        if (GetAnimation() is { } animation && t.Second is { } keyFrames)
         {
-            Rational rate = _scene.GetFrameRate();
-
-            MediaTime keyTime = (t.First - AnimationOperations.GetTimeOrigin(animation, _node))
-                .RoundToFrame(rate, MidpointRounding.AwayFromZero);
-
-            IKeyFrame? atFrame = t.Second != null ? t.Second.FindKeyFrameOnFrame(keyTime, rate) : null;
+            MediaTime keyTime = AnimationOperations.ConvertKeyTime(animation, t.First, _scene, _node);
+            IKeyFrame? atFrame = keyFrames.FindKeyFrameOnFrame(keyTime, _scene.GetFrameRate());
             IsAtKeyFrame.Value = atFrame != null;
-            if (t.Second != null)
+            float kfIndex = atFrame != null ? keyFrames.IndexOf(atFrame) : keyFrames.IndexAtOrCount(keyTime) - 0.5f;
+            if (KeyFrameIndex.Value != kfIndex)
             {
-                float kfIndex = atFrame != null ? t.Second.IndexOf(atFrame) : t.Second.IndexAtOrCount(keyTime) - 0.5f;
-
-                if (KeyFrameIndex.Value == kfIndex)
-                {
-                    // An index that stays does not point the edited keyframe at it, so an editor made while the
-                    // playhead is on the first keyframe would edit none.
-                    SyncEditingKeyFrame(((kfIndex, t.Second), (kfIndex, t.Second)));
-                }
-                else
-                {
-                    _skipKeyFrameIndexSubscription = true;
-                    KeyFrameIndex.Value = kfIndex;
-                }
+                _skipKeyFrameIndexSubscription = true;
+                KeyFrameIndex.Value = kfIndex;
             }
+
+            IKeyFrame? editing = AnimationOperations.FindEditingKeyFrame(animation, t.First, _scene, _node);
+            PointEdit(editing, editing is null && keyFrames.Count > 0 ? keyTime : null);
         }
         else
         {
             IsAtKeyFrame.Value = false;
+            PointEdit(null, null);
         }
     }
+
+    // What shows the value follows newKeyTime only while no keyframe is edited, so that in this order it goes to the new
+    // value at once.
+    private void PointEdit(IKeyFrame? keyFrame, MediaTime? newKeyTime)
+    {
+        if (keyFrame is null) NewKeyTime.Value = newKeyTime;
+        EditingKeyFrame.Value = keyFrame;
+        NewKeyTime.Value = newKeyTime;
+    }
+
+    // The playhead as this editor goes by it: it stands still while an edit is previewed, so that all of the edit goes to
+    // the keyframe it began with.
+    private IObservable<MediaTime> ObservePlayhead(IEditorClock clock)
+        => clock.CurrentTime
+            .Do(_ => EndAbandonedPreview())
+            .CombineLatest(_isPreviewing, (time, previewing) => (time, previewing))
+            .Where(t => !t.previewing)
+            .Select(t => t.time);
+
+    // A preview of which nothing is left to confirm, as after an undo, must not keep the editor at the time it began.
+    private void EndAbandonedPreview()
+    {
+        if (_isPreviewing.Value && this.GetService<HistoryManager>() is { HasPendingOperations: false })
+            EndPreview(confirmed: false);
+    }
+
+    // Whether an edit is being previewed: from the first value it writes to its confirmation or cancellation.
+    private protected bool IsPreviewing => _isPreviewing.Value;
+
+    private protected virtual void BeginPreview() => _isPreviewing.Value = true;
+
+    // The keyframes the edit being made has added.
+    internal AddedKeyFrames AddedKeyFrames { get; } = new();
+
+    // Ends the edit being made, which each of several elements made through its own editor. A confirmed one keeps a keyframe
+    // it added only when it changed the value there; a host that reverts what the edit did ends it unconfirmed.
+    internal void EndPreview(bool confirmed)
+    {
+        if (IsPreviewing && Mirrors((editor, _) => editor.EndPreview(confirmed), commit: false)) return;
+
+        EndOwnPreview(confirmed);
+    }
+
+    private protected virtual void EndOwnPreview(bool confirmed)
+    {
+        if (confirmed) AddedKeyFrames.RemoveUnchanged();
+        AddedKeyFrames.Clear();
+        _isPreviewing.Value = false;
+    }
+
+    // The value an edit of property, which this editor edits, changes: that of the keyframe it changes, or what the
+    // keyframes make at the frame where it adds one, or the property's own.
+    private protected TValue? ReadEditingValue<TValue>(IPropertyAdapter<TValue> property)
+        => FindEditingKeyFrame(property) is { } keyFrame ? keyFrame.Value.Value
+            : NewKeyTime.Value is { } keyTime && FindAnimation(property) is { } animation ? animation.Interpolate(keyTime)
+            : property.GetValue();
+
+    // Writes where ReadEditingValue reads.
+    private protected void WriteEditingValue<TValue>(IPropertyAdapter<TValue> property, TValue? value)
+    {
+        if (FindEditingKeyFrame(property) is { } keyFrame)
+        {
+            keyFrame.Value.Value = value;
+        }
+        else if (NewKeyTime.Value is not { } keyTime || FindAnimation(property) is not { } animation)
+        {
+            property.SetValue(value);
+        }
+        else if (IsElementEditable)
+        {
+            AnimationOperations.SetEditingValue(animation, value, CurrentTimeValue, AddedKeyFrames, Logger, _scene, _node);
+        }
+        else
+        {
+            // On an element that recovery protects, an edit only replaces what could not be loaded, which a keyframe
+            // beside it would not. The value shown is the next keyframe's then, as nothing lies between two objects.
+            (IKeyFrame? previous, IKeyFrame? next) = animation.GetPreviousAndNextKeyFrame(keyTime);
+            if ((next ?? previous) is KeyFrame<TValue> held) held.Value.Value = value;
+        }
+    }
+
+    // A joined row writes through an editor of each property; its own keyframes only view theirs.
+    private KeyFrame<TValue>? FindEditingKeyFrame<TValue>(IPropertyAdapter<TValue> property)
+        => property is IJoinedPropertyAdapter ? null : EditingKeyFrame.Value as KeyFrame<TValue>;
+
+    private static KeyFrameAnimation<TValue>? FindAnimation<TValue>(IPropertyAdapter<TValue> property)
+        => (property as IAnimatablePropertyAdapter<TValue>)?.Animation;
 
     public virtual void Accept(IPropertyEditorContextVisitor visitor)
     {
@@ -551,24 +623,32 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
                 {
                     IObservable<Rational> frameRate = _scene?.FrameRate.GetObservable()
                         ?? Observable.ReturnThenNever(IFrameRateSource.DefaultFrameRate);
-                    _currentFrameRevoker = _clock.CurrentTime
-                        .Do(_currentTime.OnNext)
+                    MediaTime? lastTime = null;
+                    _currentFrameRevoker = ObservePlayhead(_clock)
                         .CombineLatest(animatableProperty.ObserveAnimation
                             .Select(animation => animation == null
                                 ? Observable.ReturnThenNever<IListProperty<IKeyFrame>?>(null)
-                                : animation.KeyFrames.CollectionChangedAsObservable()
-                                    .Select(_ => animation.KeyFrames)
-                                    .StartWith(animation.KeyFrames)
-                                    .CombineLatest(AnimationOperations.ObserveTimeOrigin(animation, _node),
-                                        (keyFrames, _) => keyFrames))
+                                // A keyframe that is moved in time can leave the playhead, or come to it.
+                                : AnimationOperations.ObserveChanges(animation)
+                                    .CombineLatest(AnimationOperations.ObserveTimeRange(animation, _node),
+                                        animation.UseGlobalClock.GetObservable(),
+                                        (_, _, _) => animation.KeyFrames))
                             .Switch(),
                             frameRate,
                             static (time, keyFrames, _) => (time, keyFrames))
-                        .Subscribe(UpdateKeyFrameIndicator);
+                        .Subscribe(t =>
+                        {
+                            // Before CurrentTime moves, as what then shows an expression also reads the value below it.
+                            UpdateKeyFrameIndicator(t);
+                            if (lastTime == t.time) return;
+
+                            lastTime = t.time;
+                            _currentTime.OnNext(t.time);
+                        });
                 }
                 else
                 {
-                    _currentFrameRevoker = _clock.CurrentTime
+                    _currentFrameRevoker = ObservePlayhead(_clock)
                         .Subscribe(_currentTime.OnNext);
                 }
             }
@@ -617,6 +697,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
 
     public void Commit(string? name = null)
     {
+        EndPreview(confirmed: true);
         if (!DefersCommit)
         {
             // The history drops the cached frames of the element it changed, not those of the element whose row was used.
@@ -658,6 +739,8 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         _canReplaceAnimation.Dispose();
         _linkedFrom.Dispose();
         _editsSeveralElements.Dispose();
+        _isPreviewing.Dispose();
+        NewKeyTime.Dispose();
         IsAtKeyFrame.Dispose();
         _parentServices = null;
         _propertyEditorControlHost = null;

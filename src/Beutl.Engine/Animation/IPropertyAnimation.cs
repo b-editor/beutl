@@ -22,11 +22,26 @@ public interface IComponentAnimation : IPropertyAnimation
 
 public interface IComponentAnimation<T> : IComponentAnimation, IPropertyAnimation<T>
 {
+    // Each component's value at time, as an editor shows it: that of its keyframe there, or what its keyframes make.
     T GetEditingValue(MediaTime time);
 
+    // Writes the components in which value differs from GetEditingValue, each to its keyframe at time. This adds none, so
+    // a component without one there takes the value in its next keyframe, or else in its last.
     void SetValue(T value, MediaTime time);
 
     void TransformValues(Func<T, T> transform, MediaTime time);
+}
+
+// Separated components read and written in the keyframes that an editor picks, as it finds them by the frames of its
+// scene and can add one.
+internal interface IComponentKeyFrames<T>
+{
+    // Each component's value in the keyframe that pick gives of its animation, or what its keyframes make at the time that
+    // toKeyTime gives on their clock where pick gives none. time is that of the timeline, for expressions.
+    T GetEditingValue(MediaTime time, Func<IKeyFrameAnimation, MediaTime> toKeyTime, Func<IKeyFrameAnimation, IKeyFrame?> pick);
+
+    // Writes the components in which value differs from shown, each to the keyframe that pick gives of its animation.
+    void SetValue(T value, T shown, Func<IKeyFrameAnimation, IKeyFrame?> pick);
 }
 
 internal interface IComponentInterpolator<T>

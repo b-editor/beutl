@@ -41,7 +41,7 @@ public class VectorEditorViewModel<TValue, TElement, TEdit>(
         if (visitor is VectorEditorBase vector)
         {
             vector.HapticReferenceValues = GetDefaultValue() is TValue value && ToEdit(value) is ITuple tuple ? tuple : null;
-            DragSession.Connect(vector, this, EndValuePreview, CompleteElementRepair);
+            DragSession.Connect(vector, this, EndPreview, CompleteElementRepair);
         }
 
         switch (visitor)

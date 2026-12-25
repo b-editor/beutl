@@ -5,9 +5,11 @@ using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Language;
+using Beutl.Logging;
 using Beutl.ProjectSystem;
 using Beutl.PropertyAdapters;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
 
@@ -15,7 +17,10 @@ namespace Beutl.Editor.Components.EqualizerProperties.ViewModels;
 
 public sealed class EqualizerBandItemViewModel : IDisposable
 {
+    private static readonly ILogger s_logger = Log.CreateLogger<EqualizerBandItemViewModel>();
     private readonly CompositeDisposable _disposables = [];
+    // The keyframes the edit on the curve has added.
+    private readonly AddedKeyFrames _addedKeyFrames = new();
     private readonly Element? _element;
     private readonly IServiceProvider? _services;
 
@@ -75,13 +80,21 @@ public sealed class EqualizerBandItemViewModel : IDisposable
 
     public void Commit()
     {
+        EndEdit();
         _services?.GetService<HistoryManager>()?.Commit(CommandNames.EditProperty);
+    }
+
+    // Takes out the keyframes that an edit on the curve added without changing the value there.
+    public void EndEdit()
+    {
+        _addedKeyFrames.RemoveUnchanged();
+        _addedKeyFrames.Clear();
     }
 
     public float GetEffectiveValue(IProperty<float> property, MediaTime globalTime)
     {
-        if (GetEditingKeyFrame(property, globalTime) is { } kf)
-            return kf.Value.Value;
+        if (FindKeyFrames(property) is { } animation)
+            return AnimationOperations.GetEditingValue<float>(animation, globalTime, FindScene());
         if (property is IExpressionProperty<float> { HasExpression: true } expressionProperty)
             return expressionProperty.Evaluate(new CompositionContext(globalTime));
         return property.Value;
@@ -89,37 +102,24 @@ public sealed class EqualizerBandItemViewModel : IDisposable
 
     public void SetPropertyValue(IProperty<float> property, MediaTime globalTime, float value)
     {
-        if (GetEditingKeyFrame(property, globalTime) is { } kf)
-            kf.Value.Value = value;
+        if (FindKeyFrames(property) is { } animation)
+            AnimationOperations.SetEditingValue(animation, value, globalTime, _addedKeyFrames, s_logger, FindScene());
         else
             property.Value = value;
     }
 
-    public bool CanEditProperty(IProperty<float> property, MediaTime globalTime)
-    {
-        if (property is IExpressionProperty { HasExpression: true }) return false;
-        if (property.GetKeyFrameAnimation() is null) return true;
-        return GetEditingKeyFrame(property, globalTime) is not null;
-    }
+    public bool CanEditProperty(IProperty<float> property)
+        => property is not IExpressionProperty { HasExpression: true }
+           && (property.GetKeyFrameAnimation() is null || FindKeyFrames(property) is not null);
 
-    public KeyFrame<float>? GetEditingKeyFrame(IProperty<float> property, MediaTime globalTime)
-    {
-        var adapter = ReferenceEquals(property, Band.Frequency) ? FrequencyAdapter
-            : ReferenceEquals(property, Band.Gain) ? GainAdapter
-            : ReferenceEquals(property, Band.Q) ? QAdapter
+    // The keyframes of property, or null while it has none or an expression covers them.
+    private static KeyFrameAnimation<float>? FindKeyFrames(IProperty<float> property)
+        => property is not IExpressionProperty { HasExpression: true }
+           && property.GetKeyFrameAnimation() is { KeyFrames.Count: > 0 } animation
+            ? animation
             : null;
-        if (adapter == null) return null;
-        return FindEditingKeyFrame(adapter, globalTime);
-    }
 
-    private KeyFrame<float>? FindEditingKeyFrame(AnimatablePropertyAdapter<float> adapter, MediaTime globalTime)
-    {
-        if (adapter.Expression != null) return null;
-        if (adapter.Animation is not IKeyFrameAnimation animation) return null;
-
-        Rational rate = (_element?.FindHierarchicalParent<Scene>()).GetFrameRate();
-        return AnimationOperations.FindEditingKeyFrame(animation, globalTime, rate) as KeyFrame<float>;
-    }
+    private Scene? FindScene() => _element?.FindHierarchicalParent<Scene>() ?? _services?.GetService<Scene>();
 
     internal static bool IsGainUsed(BiQuadFilterType type) =>
         type is BiQuadFilterType.Peak or BiQuadFilterType.LowShelf or BiQuadFilterType.HighShelf;

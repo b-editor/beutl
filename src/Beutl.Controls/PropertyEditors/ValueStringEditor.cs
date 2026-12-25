@@ -49,6 +49,7 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
             {
                 // The text is the editor's own unless an edit already holds the source.
                 using var edit = new PropertyEditorEditScope(ref _editSource, _editSource ?? this);
+                using var selection = new WholeTextSelection(InnerTextBox);
                 Text = FormatDisplayValue(value);
             }
         }
@@ -181,12 +182,17 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
     protected override void OnTextBoxLostFocus(RoutedEventArgs e)
     {
         if (InnerTextBox == null) return;
-        if (!DataValidationErrors.GetHasErrors(InnerTextBox))
+        if (DataValidationErrors.GetHasErrors(InnerTextBox))
         {
-            using var edit = new PropertyEditorEditScope(ref _editSource, this);
-            ConfirmValue(_oldValue);
-            Text = Format(Value);
+            // The text stays to be corrected, but what was typed before it stopped parsing is an edit that ends here.
+            if (HasUnconfirmedEdit) ConfirmValue(_oldValue);
+            return;
         }
+
+        using var edit = new PropertyEditorEditScope(ref _editSource, this);
+        // The value can have followed the playhead while the box had the focus, which is no edit.
+        if (_previewed) ConfirmValue(_oldValue);
+        Text = Format(Value);
     }
 
     protected override void OnTextBoxTextChanged(string newValue, string oldValue)

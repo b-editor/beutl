@@ -60,6 +60,7 @@ public class ClipboardPipelineTests
     public async Task Cut_removes_the_element_and_a_paste_restores_an_equivalent_clone()
     {
         Element original = _harness.AddElement(MediaTime.FromSeconds(4), MediaTime.FromSeconds(3), 1);
+        _history.Commit("Setup");
         int historyBefore = _history.UndoCount;
 
         bool cut = await _service.CutAsync(_scene, [original]);

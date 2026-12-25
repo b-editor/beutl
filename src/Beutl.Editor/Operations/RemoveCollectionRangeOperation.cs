@@ -3,7 +3,7 @@
 namespace Beutl.Editor.Operations;
 
 public sealed class RemoveCollectionRangeOperation<T> : CollectionChangeOperation<T>, ICollectionChangeOperation,
-    ICollectionChangeKindSource
+    ICollectionChangeKindSource, ICollectionRemoval
 {
     public required int Index { get; set; }
 
@@ -12,6 +12,13 @@ public sealed class RemoveCollectionRangeOperation<T> : CollectionChangeOperatio
     IEnumerable<object?> ICollectionChangeOperation.Items => Items.Cast<object?>();
 
     CollectionChangeKind ICollectionChangeKindSource.Kind => CollectionChangeKind.Removed;
+
+    bool ICollectionRemoval.Reverses(ChangeOperation operation)
+        => operation is InsertCollectionRangeOperation<T> insertion
+           && IsOfSameList(insertion)
+           && insertion.Index == Index
+           && insertion.Items.Length == Items.Length
+           && insertion.Items.Zip(Items).All(pair => IsSame(pair.First, pair.Second));
 
     protected override void ApplyToEngineProperty(IListProperty<T> listProperty)
     {

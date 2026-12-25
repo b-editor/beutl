@@ -6,6 +6,8 @@ public sealed class HistoryTransaction
 {
     private readonly List<ChangeOperation> _operations = new();
     private readonly Dictionary<MergeKey, int> _mergeCandidates = [];
+    // The last change recorded of each list, which a removal can reverse.
+    private readonly Dictionary<MergeKey, ChangeOperation> _listChanges = [];
     private bool _hasCustomMerges;
     // Recording observes operations already applied to the model. Track successful
     // execution per operation so retrying a partial undo/redo does not repeat it.
@@ -57,6 +59,8 @@ public sealed class HistoryTransaction
 
     internal void AddOperation(ChangeOperation operation)
     {
+        if (CancelsInsertion(operation)) return;
+
         _operations.Add(operation);
         _applied.Add(true);
         if (!_hasCustomMerges && TryGetMergeKey(operation, out MergeKey key))
@@ -93,6 +97,33 @@ public sealed class HistoryTransaction
 
         CompactOperations();
         if (!_hasCustomMerges) RebuildMergeCandidates();
+    }
+
+    // Taking out what the change of a list before put in leaves nothing of the two, as when an edit takes back a keyframe
+    // it added, so the insertion goes and the removal is not kept. Both stay when what was recorded between them edits the
+    // items, or does not say what it edits.
+    private bool CancelsInsertion(ChangeOperation operation)
+    {
+        if (operation is not ICollectionChangeOperation change) return false;
+
+        var list = new MergeKey(change.Object, change.PropertyPath, typeof(ICollectionChangeOperation));
+        ChangeOperation? last = _listChanges.GetValueOrDefault(list);
+        _listChanges[list] = operation;
+        if (last is null || operation is not ICollectionRemoval removal || !removal.Reverses(last)) return false;
+
+        int index = _operations.LastIndexOf(last);
+        if (index < 0 || !_applied[index]) return false;
+        for (int i = index + 1; i < _operations.Count; i++)
+        {
+            object? target = ChangeOperationTargets.Find(_operations[i]).Target;
+            if (target is null || change.Items.Any(item => ReferenceEquals(item, target))) return false;
+        }
+
+        _operations.RemoveAt(index);
+        _applied.RemoveAt(index);
+        _listChanges.Remove(list);
+        if (!_hasCustomMerges) RebuildMergeCandidates();
+        return true;
     }
 
     // The built-in setters merge only writes of the same type to the same object and property.

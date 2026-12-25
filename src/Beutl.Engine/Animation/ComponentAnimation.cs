@@ -9,7 +9,8 @@ namespace Beutl.Animation;
 
 // A hierarchical container, not an EngineObject: its tracks inherit the owning object's time origin.
 public sealed partial class ComponentAnimation<T, TComponent> : Hierarchical, IComponentAnimation,
-    IComponentAnimation<T>, IKeyFrameExpression, IComponentInterpolator<TComponent>, ILoopContinuation<T>
+    IComponentAnimation<T>, IComponentKeyFrames<T>, IKeyFrameExpression, IComponentInterpolator<TComponent>,
+    ILoopContinuation<T>
 {
     private static readonly ComponentSet<T, TComponent> s_set = ComponentAnimations.GetComponentSet<T, TComponent>();
     private readonly AnimatableProperty<TComponent>[] _components;
@@ -80,6 +81,14 @@ public sealed partial class ComponentAnimation<T, TComponent> : Hierarchical, IC
     }
 
     public T GetEditingValue(MediaTime time)
+        => ((IComponentKeyFrames<T>)this).GetEditingValue(time, animation => animation.ToLocal(time), animation =>
+        {
+            MediaTime keyTime = animation.ToLocal(time);
+            return animation.KeyFrames.FirstOrDefault(keyFrame => keyFrame.KeyTime.Value == keyTime);
+        });
+
+    T IComponentKeyFrames<T>.GetEditingValue(
+        MediaTime time, Func<IKeyFrameAnimation, MediaTime> toKeyTime, Func<IKeyFrameAnimation, IKeyFrame?> pick)
     {
         T value = UnitSource.Value is { } source ? source.GetAnimatedValue(time)! : BaseValue.Value;
         for (int i = 0; i < _components.Length; i++)
@@ -89,34 +98,36 @@ public sealed partial class ComponentAnimation<T, TComponent> : Hierarchical, IC
             if (component.HasExpression)
                 current = component.Evaluate(new EvaluationContext(time));
             else if (component.GetKeyFrameAnimation() is { KeyFrames.Count: > 0 } animation)
-            {
-                var (before, after) = animation.GetPreviousAndNextKeyFrame(animation.ToLocal(time));
-                current = ((KeyFrame<TComponent>)(after ?? before)!).Value.Value!;
-            }
+                current = pick(animation) is KeyFrame<TComponent> keyFrame ? keyFrame.Value.Value! : animation.Interpolate(toKeyTime(animation))!;
             value = s_set.Components[i].Set(value, current);
         }
         return value;
     }
 
     public void SetValue(T value, MediaTime time)
+        => ((IComponentKeyFrames<T>)this).SetValue(value, GetEditingValue(time), animation =>
+        {
+            var (before, after) = animation.GetPreviousAndNextKeyFrame(animation.ToLocal(time));
+            return after ?? before;
+        });
+
+    void IComponentKeyFrames<T>.SetValue(T value, T shown, Func<IKeyFrameAnimation, IKeyFrame?> pick)
     {
-        T previous = GetEditingValue(time);
         for (int i = 0; i < _components.Length; i++)
         {
             TComponent next = s_set.Components[i].Get(value);
-            if (EqualityComparer<TComponent>.Default.Equals(s_set.Components[i].Get(previous), next)) continue;
+            if (EqualityComparer<TComponent>.Default.Equals(s_set.Components[i].Get(shown), next)) continue;
             var component = _components[i];
-            if (component.GetKeyFrameAnimation() is { } animation && animation.KeyFrames.Count > 0)
-            {
-                var (before, after) = animation.GetPreviousAndNextKeyFrame(animation.ToLocal(time));
-                ((KeyFrame<TComponent>)(after ?? before)!).Value.Value = next;
-            }
-            else component.Value = next;
+            if (component.GetKeyFrameAnimation() is not { KeyFrames.Count: > 0 } animation) component.Value = next;
+            else if (pick(animation) is KeyFrame<TComponent> keyFrame) keyFrame.Value.Value = next;
         }
-        // A unit change applies to the whole value; replace an inherited unit schedule only for that explicit edit.
-        if (s_set.UnitChanged?.Invoke(previous, value) == true)
+        // The components hold all of the value but its unit. Replace an inherited unit schedule only for an explicit edit
+        // of the unit, so that components put back to what they were leave no change behind.
+        if (s_set.UnitChanged?.Invoke(shown, value) == true)
+        {
             UnitSource.Value = null;
-        BaseValue.Value = value;
+            BaseValue.Value = value;
+        }
     }
 
     // Canvas drags shift both adjacent keys, as they do for an unsplit vector or point.

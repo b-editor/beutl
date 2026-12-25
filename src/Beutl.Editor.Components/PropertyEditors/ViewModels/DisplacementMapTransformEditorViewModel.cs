@@ -125,14 +125,7 @@ public sealed class DisplacementMapTransformEditorViewModel : ValueEditorViewMod
         if (!CoreObjectClipboard.TryDeserializeJson<DisplacementMapTransform>(json, out var pasted)) return false;
 
         IsExpanded.Value = true;
-        if (EditingKeyFrame.Value is { } kf)
-        {
-            kf.Value.Value = pasted;
-        }
-        else
-        {
-            PropertyAdapter.SetValue(pasted);
-        }
+        WriteValue(pasted);
         Commit(CommandNames.PasteObject);
         return true;
     }

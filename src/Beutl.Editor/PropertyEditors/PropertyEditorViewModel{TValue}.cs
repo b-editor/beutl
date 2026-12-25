@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics.CodeAnalysis;
+using System.Reactive;
 using System.Reactive.Linq;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
@@ -22,6 +23,7 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
     private ReadOnlyReactiveProperty<TValue>? _shownValue;
     private bool _previewingExpression;
     private bool _relativePreview;
+    // The value the previewed edit began with.
     private TValue? _historyStart;
     private TValue? _previewStart;
     private TValue? _shownStart;
@@ -71,19 +73,38 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
 
     public new ReadOnlyReactiveProperty<KeyFrame<TValue>?> EditingKeyFrame { get; }
 
-    // Expressions use the edited keyframe's time; separated components and properties without keys use the playhead.
+    // What an edit changes: the value of the edited keyframe, or what the keyframes make at the playhead where an edit adds
+    // one. An expression is evaluated at the edited keyframe's time, or else at the playhead.
     protected ReadOnlyReactiveProperty<TValue> ShownValue => _shownValue ??= HasExpression
-        .CombineLatest(SeparatedComponents, (hasExpression, components) => hasExpression || components != null)
-        .Select(evaluate =>
-            evaluate && PropertyAdapter.GetEngineProperty() is IExpressionProperty<TValue> engineProperty
+        .CombineLatest(SeparatedComponents, (hasExpression, components) => (hasExpression, components))
+        .Select(t =>
+            t.hasExpression && PropertyAdapter.GetEngineProperty() is IExpressionProperty<TValue> engineProperty
                 ? ObserveShownValue(engineProperty)
-                : EditingKeyFrame
-                    .Select(x => (x as KeyFrame<TValue>)?.Value.GetObservable())
-                    .Select(x => x ?? PropertyAdapter.GetObservable())
-                    .Switch())
+                : t.components is IComponentAnimation<TValue> components
+                    ? CurrentTime.CombineLatest(
+                        AnimationOperations.ObserveChanges(components),
+                        AnimationOperations.ObserveTimeRange(components, AnimationOwner),
+                        (time, _, _) => AnimationOperations.GetEditingValue<TValue>(components, time, EditingScene, AnimationOwner))
+                    : EditingKeyFrame.Select(key => key?.Value.GetObservable() ?? ObserveUnkeyedValue()).Switch())
         .Switch()
         .ToReadOnlyReactiveProperty()
         .AddTo(Disposables)!;
+
+    // The value while no keyframe is edited: what the keyframes make where an edit adds one, or the property's own.
+    private IObservable<TValue?> ObserveUnkeyedValue()
+        => PropertyAdapter is IAnimatablePropertyAdapter<TValue> property
+            ? property.ObserveAnimation
+                .CombineLatest(
+                    NewKeyTime.Select(time => time is not null).DistinctUntilChanged(),
+                    (animation, addsKeyFrame) => addsKeyFrame ? animation : null)
+                .DistinctUntilChanged()
+                .Select(animation => animation is null
+                    ? property.GetObservable()
+                    : NewKeyTime.CombineLatest(AnimationOperations.ObserveChanges(animation), (time, _) => time)
+                        .Where(time => time is not null)
+                        .Select(time => animation.Interpolate(time!.Value)))
+                .Switch()
+            : PropertyAdapter.GetObservable();
 
     private IObservable<TValue> ObserveShownValue(IExpressionProperty<TValue> property)
         => ObserveEditingTime()
@@ -92,10 +113,9 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
             .CombineLatest(ObservePropertyEdits(property), (time, _) => EvaluateShownValue(property, time));
 
     // A shared combined expression can read Value from its sibling properties, so edits to a sibling refresh this too.
-    private static IObservable<int> ObservePropertyEdits(IExpressionProperty<TValue> property)
+    private static IObservable<Unit> ObservePropertyEdits(IExpressionProperty<TValue> property)
     {
-        IObservable<int> edits = Observable.FromEventPattern(h => property.Edited += h, h => property.Edited -= h)
-            .Select(_ => 0);
+        IObservable<Unit> edits = AnimationOperations.ObserveChanges(property);
 
         if (property.GetOwnerObject() is { } owner && CombinedEditorAttribute.FindMembers(owner, property) is { } members)
         {
@@ -104,29 +124,22 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
                 if (ReferenceEquals(sibling, property))
                     continue;
 
-                edits = edits.Merge(Observable.FromEventPattern(h => sibling.Edited += h, h => sibling.Edited -= h)
-                    .Select(_ => 0));
+                edits = edits.Merge(AnimationOperations.ObserveChanges(sibling).Skip(1));
             }
         }
 
-        return edits.StartWith(0);
+        return edits;
     }
 
     private TValue EvaluateShownValue(IExpressionProperty<TValue> property, MediaTime time)
     {
-        if (SeparatedComponents.Value is IComponentAnimation<TValue> components)
-        {
-            if (!property.HasExpression) return components.GetEditingValue(time);
-        }
-        else if (property.HasExpression && EditingKeyFrame.Value is { } key && GetAnimation() is { } animation)
-        {
+        if (EditingKeyFrame.Value is { } key && GetAnimation() is { } animation)
             time = key.KeyTime.Value + AnimationOperations.GetTimeOrigin(animation, AnimationOwner);
-        }
 
         return property.Evaluate(new EvaluationContext(time));
     }
 
-    // Moving the owner changes expression times and edited component keys even if the playhead stays still.
+    // Moving the owner changes the time an expression sees even if the playhead stays still.
     private IObservable<MediaTime> ObserveEditingTime()
         => (PropertyAdapter.GetEngineProperty()?.GetOwnerObject() as IHierarchical)
             ?.FindHierarchicalParent<EngineObject>(includeSelf: true) is { } owner
@@ -166,11 +179,14 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
     {
         TValue? mirroredNewValue = _previewingExpression ? GetEditingValue() : newValue;
         TValue? shownValue = GetEditingValue();
+        // An edit that ends where it began, as a dismissed picker's does, gives each element its own value back.
+        bool endsAtStart = IsPreviewing && EqualityComparer<TValue>.Default.Equals(_historyStart, mirroredNewValue);
         if (MirrorsValue(
                 (editor, own) => editor.SetValue(
                     own ? oldValue : editor.GetEditingValue(),
                     own ? newValue
                         : matchAll ? CopyForOtherElement(mirroredNewValue)
+                        : endsAtStart && editor.IsPreviewing ? editor._historyStart
                         : ValueForOtherElement(editor, shownValue, mirroredNewValue, null),
                     commandName),
                 commitName: commandName))
@@ -178,26 +194,42 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
             return;
         }
 
-        if (BlocksValueEdit) return;
+        if (BlocksValueEdit)
+        {
+            EndPreview(confirmed: true);
+            return;
+        }
+
         if (_previewingExpression)
         {
             // Controls confirm the displayed result; the preview already wrote the underlying value.
             oldValue = _historyStart;
             newValue = GetEditingValue();
-            _previewingExpression = false;
         }
         else if (HasExpression.Value)
         {
             oldValue = GetEditingValue();
         }
 
-        if (!CanReplace(oldValue, newValue)) return;
-        if (!EqualityComparer<TValue>.Default.Equals(oldValue, newValue))
+        if (!CanReplace(oldValue, newValue))
         {
-            WriteValue(newValue);
+            EndPreview(confirmed: true);
+            return;
+        }
 
+        // A control's old value can be the one it confirms, as a picker's when it is dismissed, though the preview has
+        // written others since.
+        bool changed = !EqualityComparer<TValue>.Default.Equals(oldValue, newValue)
+                       || (IsPreviewing && !EqualityComparer<TValue>.Default.Equals(_historyStart, newValue));
+        if (changed || IsPreviewing) WriteValue(newValue);
+        if (changed)
+        {
             CompleteElementRepair();
             Commit(commandName);
+        }
+        else
+        {
+            EndPreview(confirmed: true);
         }
     }
 
@@ -220,8 +252,13 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
 
         // Like SetValue(oldValue, newValue): replacing the current value can repair the element, as when a
         // file-backed editor puts a valid file in place of a source that loading dropped.
-        _previewingExpression = false;
-        if (IsDisposed || BlocksValueEdit || !CanReplace(GetEditingValue(), newValue)) return;
+        if (IsDisposed) return;
+        if (BlocksValueEdit || !CanReplace(GetEditingValue(), newValue))
+        {
+            EndPreview(confirmed: true);
+            return;
+        }
+
         WriteValue(newValue);
 
         CompleteElementRepair();
@@ -256,27 +293,49 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
             : editor.ReplaceUnderExpression(value, from, to));
     }
 
-    // The value of the keyframe being edited, or of the property itself when no keyframe is.
+    // The value an edit changes: that of the edited keyframe, what the keyframes make where an edit adds one, or the
+    // property's own.
     protected internal TValue? GetEditingValue()
-        => SeparatedComponents.Value is IComponentAnimation<TValue> components ? components.GetEditingValue(CurrentTimeValue)
-            : EditingKeyFrame.Value is { } keyFrame ? keyFrame.Value.Value : PropertyAdapter.GetValue();
+        => SeparatedComponents.Value is IComponentAnimation<TValue> components
+            ? AnimationOperations.GetEditingValue<TValue>(components, CurrentTimeValue, EditingScene, AnimationOwner)
+            : ReadEditingValue(PropertyAdapter);
 
-    // Writes to the keyframe being edited, or to the property itself when no keyframe is.
-    private void WriteValue(TValue? newValue)
+    // Writes where GetEditingValue reads. Between two keyframes this adds one, unless newValue is the value shown there.
+    internal void WriteValue(TValue? newValue)
     {
         if (SeparatedComponents.Value is IComponentAnimation<TValue> components)
         {
-            components.SetValue(newValue!, CurrentTimeValue);
-        }
-        else if (EditingKeyFrame.Value is { } kf)
-        {
-            kf.Value.Value = newValue!;
+            AnimationOperations.SetEditingValue(
+                components, newValue!, CurrentTimeValue, AddedKeyFrames, Logger, EditingScene, AnimationOwner);
         }
         else
         {
-            IPropertyAdapter<TValue> prop = PropertyAdapter;
-            prop.SetValue(newValue);
+            WriteEditingValue(PropertyAdapter, newValue);
         }
+    }
+
+    // Begins an edit that its first preview starts, unless one is being previewed.
+    internal void BeginValuePreview()
+    {
+        if (IsPreviewing) return;
+
+        _historyStart = GetEditingValue();
+        BeginPreview();
+    }
+
+    private protected override void EndOwnPreview(bool confirmed)
+    {
+        _previewingExpression = false;
+        base.EndOwnPreview(confirmed);
+    }
+
+    // Adds the keyframe that an edit adds, with the value shown there, for a row whose properties have their keyframes at
+    // the same times, when the edit changes another of them.
+    internal void AddEditedKeyFrame()
+    {
+        BeginValuePreview();
+        if (IsElementEditable && NewKeyTime.Value is not null && GetAnimation() is { } animation)
+            AddedKeyFrames.Add(animation, CurrentTimeValue, Logger, EditingScene, AnimationOwner);
     }
 
     protected virtual TValue OffsetValue(TValue value, TValue from, TValue to)
@@ -293,7 +352,7 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
         => _previewingExpression && _relativePreview ? _previewInput : shown;
 
     // A host with its own history session also ends previews on cancellation or capture loss.
-    protected void EndValuePreview() => _previewingExpression = false;
+    protected void EndValuePreview() => EndPreview(confirmed: false);
 
     public TValue? SetCurrentValueAndGetCoerced(TValue? value)
         => SetCurrentValueAndGetCoerced(value, relative: true);
@@ -304,6 +363,7 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
         if (!IsElementEditable || BlocksValueEdit)
             return ShownValue.Value;
 
+        BeginValuePreview();
         TValue? underlying = HasExpression.Value ? ComputeUnderlyingPreview(value, relative, directUnderlying, editedComponents) : value;
         if (Mirror != null)
         {
@@ -334,7 +394,6 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
     {
         if (!_previewingExpression)
         {
-            _historyStart = GetEditingValue();
             StartPreviewBaseline(relative);
             _previewingExpression = true;
         }
@@ -381,6 +440,7 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
     internal TValue? SetCurrentValue(TValue? value)
     {
         if (!IsElementEditable) return GetEditingValue();
+        BeginValuePreview();
         WriteValue(value);
         InvalidateFrameCache();
         return GetEditingValue();
@@ -419,10 +479,22 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
         if (AnimationOperations.FindKeyFrame(kfAnimation, keyTime, Logger, AnimationOwner, EditingScene) is not { } keyframe
             || !CanReplace(keyframe)) return;
 
-        AnimationOperations.RemoveKeyFrame(
-            animation: kfAnimation,
-            keyframe: keyframe,
-            logger: Logger);
+        if (kfAnimation.KeyFrames.Count == 1 && PropertyAdapter is IAnimatablePropertyAdapter<TValue> animatableProperty)
+        {
+            // Without a keyframe nothing is animated, so the property holds the value that the last one had.
+            var value = (TValue?)ObjectRegeneration.CopyOwnedValue(keyframe.Value);
+            if (!EqualityComparer<TValue>.Default.Equals(animatableProperty.GetValue(), value))
+                animatableProperty.SetValue(value);
+            animatableProperty.Animation = null;
+        }
+        else
+        {
+            AnimationOperations.RemoveKeyFrame(
+                animation: kfAnimation,
+                keyframe: keyframe,
+                logger: Logger);
+        }
+
         CompleteElementRepair();
         Commit();
     }

@@ -83,7 +83,10 @@ public sealed class CompressorPropertiesViewModel : IPropertyEditorContext, ISer
             this, owner, CommandNames.EditProperty,
             confirm: () => _drag = null,
             cancel: () => _drag = null);
-        return _drag != null;
+        if (_drag is null) return false;
+
+        _drag.EndPreview = editor.EndPreview;
+        return true;
     }
 
     public void SetThreshold(float thresholdDb)

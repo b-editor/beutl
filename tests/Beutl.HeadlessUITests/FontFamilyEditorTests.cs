@@ -53,4 +53,36 @@ public sealed class FontFamilyEditorTests
             HeadlessTestHelpers.Settle();
         }
     }
+
+    [AvaloniaTest]
+    public void A_picker_dismissed_after_a_preview_gives_back_that_no_font_was_set()
+    {
+        var editor = new FontFamilyEditor { Header = "Font", Value = null! };
+        var window = new Window { Width = 600, Height = 500, Content = editor };
+        var confirmed = new List<FontFamily?>();
+        editor.ValueConfirmed += (_, e) => confirmed.Add(((PropertyEditorValueChangedEventArgs<FontFamily>)e).NewValue);
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            editor.GetVisualDescendants().OfType<DropDownButton>().Single(control => control.Name == "PART_InnerButton")
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            HeadlessTestHelpers.Render(3);
+
+            window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+            HeadlessTestHelpers.Render();
+            Assert.That(editor.Value, Is.Not.Null, "The highlighted font is previewed.");
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            HeadlessTestHelpers.Settle();
+            HeadlessTestHelpers.Render(3);
+
+            Assert.That(editor.Value, Is.Null);
+            Assert.That(confirmed, Is.EqualTo(new FontFamily?[] { null }));
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
 }

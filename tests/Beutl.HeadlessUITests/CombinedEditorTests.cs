@@ -9,6 +9,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Beutl.Animation;
+using Beutl.Animation.Easings;
 using Beutl.Composition;
 using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
@@ -457,6 +458,83 @@ public sealed class CombinedEditorTests
 
         Assert.That(transform.X.GetKeyFrameAnimation()!.KeyFrames.Select(k => k.Value), Is.EqualTo(new[] { 0f, 7f }));
         Assert.That(transform.Y.GetKeyFrameAnimation()!.KeyFrames.Select(k => k.Value), Is.EqualTo(new[] { 0f, 8f }));
+    }
+
+    // The row needs the keyframes of its properties at the same times, so an edit of one adds a keyframe to each.
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public void An_edit_of_one_property_between_keyframes_adds_one_to_each_unless_it_changes_nothing(bool endsAtStart)
+    {
+        var transform = new TranslateTransform();
+        transform.X.SetKeyFrameAnimation(Animation(0, 2));
+        transform.Y.SetKeyFrameAnimation(Animation(0, 2));
+        foreach (IKeyFrame last in new[] { Keys(transform.X).Last(), Keys(transform.Y).Last() })
+            last.Easing.Value = new SplineEasing(0.3f, 0.1f, 0.6f, 0.9f);
+        Easing[] easings = [.. Keys(transform.X).Concat(Keys(transform.Y)).Select(key => key.Easing.Value)];
+        float At(double seconds) => transform.X.GetKeyFrameAnimation()!.Interpolate(MediaTime.FromSeconds(seconds));
+        float start = At(1);
+        using var scope = new AnimatedScope(transform);
+        using var combined = CreateCombined(transform);
+        combined.Accept(Services(scope.History.History, scope.Time));
+        scope.Time.Value = MediaTime.FromSeconds(1);
+        (float, float) shown = default;
+        using IDisposable subscription = combined.EditValue.Subscribe(value => shown = value);
+        Assert.That(shown, Is.EqualTo((start, start)));
+
+        var first = new ValueEditRequest { EditedComponents = 0b01 };
+        combined.PreviewEdit((7, start), first);
+        Assert.That(IsSeparated(combined), Is.False, "The row stays while the edit goes on.");
+        scope.Time.Value = MediaTime.FromSeconds(1.5);
+        Assert.That(shown, Is.EqualTo((7f, start)), "The row stays at the frame the edit began at.");
+        (float, float) end = (endsAtStart ? start : 8, start);
+        combined.PreviewEdit(end, first);
+        combined.ConfirmEdit((start, start), end);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Keys(transform.X).Select(key => key.Value), Is.EqualTo(endsAtStart ? new object[] { 0f, 2f } : [0f, 8f, 2f]));
+            Assert.That(Keys(transform.Y).Select(key => key.Value), Is.EqualTo(endsAtStart ? new object[] { 0f, 2f } : [0f, start, 2f]));
+            Assert.That(scope.History.History.UndoCount, Is.EqualTo(endsAtStart ? 0 : 1));
+            Assert.That(scope.History.History.HasPendingOperations, Is.False);
+            Assert.That(IsSeparated(combined), Is.False);
+        });
+
+        if (!endsAtStart) scope.History.History.Undo();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Keys(transform.X).Concat(Keys(transform.Y)).Select(key => key.Easing.Value), Is.EqualTo(easings));
+            Assert.That(IsSeparated(combined), Is.False);
+            Assert.That(shown, Is.EqualTo((At(1.5), At(1.5))), "The row follows the playhead again.");
+        });
+
+        static IEnumerable<IKeyFrame> Keys(IProperty<float> property) => property.GetKeyFrameAnimation()!.KeyFrames;
+    }
+
+    [AvaloniaTest]
+    public void Removing_the_only_keyframe_of_the_row_ends_the_animation_of_each_property()
+    {
+        var transform = new TranslateTransform(1, 2);
+        transform.X.SetKeyFrameAnimation(new KeyFrameAnimation<float> { KeyFrames = { new KeyFrame<float> { Value = { Value = 5 } } } });
+        transform.Y.SetKeyFrameAnimation(new KeyFrameAnimation<float> { KeyFrames = { new KeyFrame<float> { Value = { Value = 6 } } } });
+        using var scope = new AnimatedScope(transform);
+        using var combined = CreateCombined(transform);
+        combined.Accept(Services(scope.History.History, scope.Time));
+
+        combined.RemoveKeyFrame(MediaTime.Zero);
+        Assert.Multiple(() =>
+        {
+            Assert.That(transform.X.GetKeyFrameAnimation(), Is.Null);
+            Assert.That(transform.Y.GetKeyFrameAnimation(), Is.Null);
+            Assert.That((transform.X.Value, transform.Y.Value), Is.EqualTo((5f, 6f)));
+            Assert.That(IsSeparated(combined), Is.False);
+            Assert.That(scope.History.History.UndoCount, Is.EqualTo(1));
+        });
+
+        scope.History.History.Undo();
+        Assert.That(transform.X.GetKeyFrameAnimation()!.KeyFrames.Concat(transform.Y.GetKeyFrameAnimation()!.KeyFrames)
+            .Select(key => key.Value), Is.EqualTo(new object[] { 5f, 6f }));
+        Assert.That((transform.X.Value, transform.Y.Value), Is.EqualTo((1f, 2f)));
     }
 
     [AvaloniaTest]

@@ -108,7 +108,8 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
         return CurrentTime.CombineLatest(followedEdits, (time, _) => time);
     }
 
-    // The swatch previews the interpolation. The picker shows the key an edit will actually change.
+    // The swatch previews what the brush shows at the playhead. The picker shows the color an edit changes, which is
+    // another keyframe's while the playhead is outside the time of its object.
     public ReactivePropertySlim<Avalonia.Media.Brush?> PickerBrush { get; } = new();
 
     private IDisposable FollowPickerColor(SolidColorBrush solid)
@@ -116,28 +117,38 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
         var picker = new Avalonia.Media.SolidColorBrush();
         return PropertyLinks.ObserveEdited(solid.Color)
             .Select(edited => edited is IProperty<Color> color
-                ? Observable.FromEventPattern(h => color.Edited += h, h => color.Edited -= h)
-                    .Select(_ => (IProperty<Color>?)color).StartWith(color)
+                ? AnimationOperations.ObserveChanges(color)
+                    .CombineLatest(
+                        color.GetOwnerObject() is EngineObject owner
+                            ? owner.TimeRange.GetObservable()
+                            : Observable.ReturnThenNever(default(TimeRange)),
+                        (_, _) => (IProperty<Color>?)color)
                 : Observable.ReturnThenNever<IProperty<Color>?>(null))
             .Switch()
             .CombineLatest(CurrentTime, (color, time) => (color, time))
             .ObserveOnUIDispatcher()
             .Subscribe(pair =>
             {
-                Color? value = pair.color?.GetPropertyAnimation() switch
-                {
-                    IComponentAnimation<Color> components => components.GetEditingValue(pair.time),
-                    KeyFrameAnimation<Color> keys => EditingColorKey(keys, pair.time)?.Value.Value,
-                    _ => null
-                };
+                Color? value = pair.color is { } color && FindColorAnimation(color) is { } animation
+                    ? AnimationOperations.GetEditingValue<Color>(animation, pair.time, FindScene(color))
+                    : null;
                 if (value is { } edited) picker.Color = edited.ToAvaColor();
                 PickerBrush.Value = value.HasValue ? picker : AvaloniaBrush.Value;
             });
     }
 
-    private static KeyFrame<Color>? EditingColorKey(KeyFrameAnimation<Color> animation, MediaTime time)
-        => AnimationOperations.FindEditingKeyFrame(animation, time,
-            animation.FindHierarchicalParent<Scene>().GetFrameRate()) as KeyFrame<Color>;
+    // What animates color, or null while it has no keyframes.
+    private static IPropertyAnimation? FindColorAnimation(IProperty<Color> color)
+        => color.GetPropertyAnimation() switch
+        {
+            IComponentAnimation<Color> components => components,
+            KeyFrameAnimation<Color> { KeyFrames.Count: > 0 } keyFrames => keyFrames,
+            _ => null
+        };
+
+    // The scene whose frames the keyframes of color go on.
+    private Scene? FindScene(IProperty<Color> color)
+        => (color.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Scene>() ?? EditingScene;
 
     private void ShowInSwatch(Brush? brush)
     {
@@ -253,26 +264,13 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
         if (!CanReplace(oldValue, newValue)) return;
         if (!EqualityComparer<Brush>.Default.Equals(oldValue, newValue))
         {
-            if (EditingKeyFrame.Value is KeyFrame<Brush?> keyFrame)
-            {
-                keyFrame.Value.Value = newValue;
-            }
-            else
-            {
-                PropertyAdapter.SetValue(newValue);
-            }
-
+            WriteEditingValue((IPropertyAdapter<Brush?>)PropertyAdapter, newValue);
             CompleteElementRepair();
             Commit(commandName);
         }
     }
 
-    private Brush? GetEditingValue()
-    {
-        return EditingKeyFrame.Value is KeyFrame<Brush?> keyFrame
-            ? keyFrame.Value.Value
-            : (Brush?)PropertyAdapter.GetValue();
-    }
+    private Brush? GetEditingValue() => ReadEditingValue((IPropertyAdapter<Brush?>)PropertyAdapter);
 
     public ICoreSerializable? GetCopyTarget()
         => Value.Value is Brush brush and not FallbackBrush ? brush : null;
@@ -302,18 +300,36 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
 
     public void SetColor(Color oldValue, Color newValue)
     {
-        if (FindEditedColor() is not { } color) return;
+        if (FindEditedColor() is null) return;
 
-        WriteColor(color, newValue);
+        WriteColor(newValue);
         Commit();
     }
 
-    internal void WriteColor(IProperty<Color> color, Color value)
+    // Previews value until Commit or EndPreview, and all of it goes to the keyframe that the first value went to. Each of
+    // several elements takes it through its own editor, but not in a color outside the element that its brush follows.
+    internal void WriteColor(Color value)
     {
-        if (color.GetPropertyAnimation() is IComponentAnimation<Color> components)
-            components.SetValue(value, CurrentTimeValue);
-        else if (color.GetKeyFrameAnimation() is { } keys && EditingColorKey(keys, CurrentTimeValue) is { } key)
-            key.Value.Value = value;
+        if (Mirrors(
+                (editor, _) =>
+                {
+                    var brush = (BrushEditorViewModel)editor;
+                    if (brush.FindEditedColor() is { } edited && (brush == this || FindElement(edited) == brush.GetService<Element>()))
+                        brush.WriteOwnColor(edited, value);
+                },
+                commit: false))
+        {
+            return;
+        }
+
+        if (FindEditedColor() is { } color) WriteOwnColor(color, value);
+    }
+
+    private void WriteOwnColor(IProperty<Color> color, Color value)
+    {
+        BeginPreview();
+        if (FindColorAnimation(color) is { } animation)
+            AnimationOperations.SetEditingValue(animation, value, CurrentTimeValue, AddedKeyFrames, Logger, FindScene(color));
         else
             color.Value = value;
     }
@@ -324,9 +340,12 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
         => IsElementEditable
            && Value.Value is SolidColorBrush solid
            && PropertyLinks.FindEdited(solid.Color) is IProperty<Color> color
-           && ElementEditability.IsEditable((color.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true))
+           && ElementEditability.IsEditable(FindElement(color))
             ? color
             : null;
+
+    private static Element? FindElement(IProperty<Color> color)
+        => (color.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true);
 
     public void InsertGradientStop(int index, GradientStop item)
         => GradientStopEdits.Insert(this, (Value.Value as GradientBrush)?.GradientStops, index, item);
