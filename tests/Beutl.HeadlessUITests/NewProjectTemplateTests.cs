@@ -290,6 +290,7 @@ public class NewProjectTemplateTests
             CreateNewProjectViewModel vm = CreateViewModel(TestShell.Project, NewLocation());
             vm.Name.Value = "agent-layout";
             vm.SelectedLayout.Value = vm.LayoutOptions.Single(o => o.BuiltIn == BuiltInDockLayout.Agent);
+            await vm.Checking;
             HeadlessTestHelpers.Settle();
 
             await vm.Create.ExecuteAsync();
@@ -326,6 +327,7 @@ public class NewProjectTemplateTests
             vm.Name.Value = $"closed-list-{layout}";
             vm.Width.Value = width;
             vm.Height.Value = height;
+            await vm.Checking;
             HeadlessTestHelpers.Settle();
             Assert.That(vm.SelectedLayout.Value?.BuiltIn, Is.EqualTo(layout));
 
@@ -384,6 +386,7 @@ public class NewProjectTemplateTests
             await vm.TemplatesLoading;
             vm.SelectTemplate(vm.VisibleUserTemplates.Single());
             vm.Name.Value = "from-template";
+            await vm.Checking;
             HeadlessTestHelpers.Settle();
 
             await vm.Create.ExecuteAsync();
@@ -454,6 +457,7 @@ public class NewProjectTemplateTests
             // The layout an 800 x 600 project opens in without a view state.
             vm.SelectedLayout.Value = vm.LayoutOptions.Single(o => o.BuiltIn == BuiltInDockLayout.Landscape);
             vm.Name.Value = "picked-layout";
+            await vm.Checking;
             HeadlessTestHelpers.Settle();
             await vm.Create.ExecuteAsync();
 
