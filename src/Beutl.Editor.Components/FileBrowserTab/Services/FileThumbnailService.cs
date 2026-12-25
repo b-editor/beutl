@@ -22,8 +22,9 @@ public sealed class FileThumbnailService : IDisposable
     private static readonly TimeSpan s_pruneInterval = TimeSpan.FromSeconds(60);
 
     private readonly ConcurrentDictionary<(string Path, int Size), CachedThumbnail> _cache = new();
+    // As a sound a file has other details than as a video, whose picture they leave out.
     private readonly ConcurrentDictionary<
-        string,
+        (string Path, MediaFileKind Kind),
         (MediaFileInfo Info, long LastAccessTicks, (long Length, DateTime LastWriteUtc) File)> _mediaInfoCache = new();
     private readonly SemaphoreSlim _semaphore = new(4); // 同時生成数を制限
     private readonly ILogger _logger = Log.CreateLogger<FileThumbnailService>();
@@ -118,7 +119,7 @@ public sealed class FileThumbnailService : IDisposable
         // A file listed while it was still being copied was probed partway, so a cached result holds
         // only while the file is unchanged.
         (long Length, DateTime LastWriteUtc) file = GetFileStampOrDefault(filePath);
-        if (TryGetCachedMediaInfo(filePath, file, out MediaFileInfo? cached))
+        if (TryGetCachedMediaInfo(filePath, kind, file, out MediaFileInfo? cached))
             return cached;
 
         if (kind is not (MediaFileKind.Video or MediaFileKind.Audio))
@@ -127,7 +128,7 @@ public sealed class FileThumbnailService : IDisposable
         await _semaphore.WaitAsync(cancellationToken);
         try
         {
-            if (TryGetCachedMediaInfo(filePath, file, out cached))
+            if (TryGetCachedMediaInfo(filePath, kind, file, out cached))
                 return cached;
 
             var info = await Task.Run(() =>
@@ -138,7 +139,7 @@ public sealed class FileThumbnailService : IDisposable
 
             if (info != null)
             {
-                _mediaInfoCache[filePath] = (info, Environment.TickCount64, file);
+                _mediaInfoCache[(filePath, kind)] = (info, Environment.TickCount64, file);
                 EvictMediaInfoCacheIfNeeded();
             }
 
@@ -156,13 +157,14 @@ public sealed class FileThumbnailService : IDisposable
 
     private bool TryGetCachedMediaInfo(
         string filePath,
+        MediaFileKind kind,
         (long Length, DateTime LastWriteUtc) file,
         [NotNullWhen(true)] out MediaFileInfo? info)
     {
-        if (_mediaInfoCache.TryGetValue(filePath, out var entry) && entry.File == file)
+        if (_mediaInfoCache.TryGetValue((filePath, kind), out var entry) && entry.File == file)
         {
             // LRU: 最終アクセス時刻を更新
-            _mediaInfoCache.TryUpdate(filePath, (entry.Info, Environment.TickCount64, entry.File), entry);
+            _mediaInfoCache.TryUpdate((filePath, kind), (entry.Info, Environment.TickCount64, entry.File), entry);
             info = entry.Info;
             return true;
         }

@@ -287,12 +287,12 @@ internal sealed class MediaFieldPreview
         if (source.HasDynamicMapping || source.Speed is { } speed && (speed.HasExpression || AnimationSampler.IsAnimated(speed)))
             return whole;
 
-        double used = elementLength.ToSeconds() * (source.Speed?.Value ?? 100) / 100;
-        // What lies before the start position is not used, unless the video begins again at its end.
-        double available = fileLength.ToSeconds()
-            - (source is SourceVideo { IsLoop.Value: true } ? 0 : Math.Max(source.OffsetPosition.Value.ToSeconds(), 0));
+        // A video that begins again at its end uses all of it, wherever it starts. Before the beginning of a file there is nothing.
+        double start = source is SourceVideo { IsLoop.Value: true } ? 0 : source.OffsetPosition.Value.ToSeconds();
+        double end = start + elementLength.ToSeconds() * (source.Speed?.Value ?? 100) / 100;
+        double used = Math.Min(end, fileLength.ToSeconds()) - Math.Max(start, 0);
         return string.Format(
             CultureInfo.CurrentCulture, Strings.PropertyPanel_UsedLength, whole,
-            ElementKind.FormatLength(MediaTime.FromSeconds(Math.Clamp(used, 0, Math.Max(available, 0))), ShortSeconds));
+            ElementKind.FormatLength(MediaTime.FromSeconds(Math.Max(used, 0)), ShortSeconds));
     }
 }

@@ -1,9 +1,11 @@
-﻿using System.Text;
+﻿using System.Collections.Concurrent;
+using System.Text;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.VisualTree;
 using Beutl.Audio;
 using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.FileBrowserTab.Services;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.IO;
@@ -132,6 +134,9 @@ public sealed partial class ElementPanelTests
             sound.OffsetPosition.Value = MediaTime.FromSeconds(3);
             HeadlessTestHelpers.Render(2);
             Assert.That(DetailsOf(field), Is.EqualTo(Used("1")), "Of the last second there is nothing more to use.");
+            sound.OffsetPosition.Value = MediaTime.FromSeconds(-1);
+            HeadlessTestHelpers.Render(2);
+            Assert.That(DetailsOf(field), Is.EqualTo(Used("1")), "The first second is before the file.");
             sound.OffsetPosition.Value = MediaTime.Zero;
 
             sound.Speed.Value = 50;
@@ -153,6 +158,29 @@ public sealed partial class ElementPanelTests
         static string Used(string seconds) => string.Format(Strings.PropertyPanel_UsedLength, Seconds("4"), Seconds(seconds));
     }
 
+    // The file of a sound can be that of a video, whose size the file browser shows.
+    [AvaloniaTest]
+    public async Task A_file_has_other_details_as_a_sound_than_as_a_video()
+    {
+        DirectoryInfo folder = Directory.CreateTempSubdirectory("beutl-panel-");
+        try
+        {
+            string path = Path.Combine(folder.FullName, "both" + LateDecoder.Extension);
+            WriteWave(path, seconds: 1);
+            var decoder = new LateDecoder();
+            var decoders = new DecoderRegistry(new());
+            decoders.Register(decoder);
+            using var files = new FileThumbnailService(decoders, TestShell.Templates);
+            foreach (MediaFileKind kind in new[] { MediaFileKind.Audio, MediaFileKind.Video, MediaFileKind.Audio })
+                await files.GetMediaInfoAsync(path, kind, CancellationToken.None);
+            Assert.That(decoder.Asked, Is.EqualTo(new[] { MediaMode.Audio, MediaMode.Video, MediaMode.Audio }));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     private static string? DetailsOf(StorageFileEditor field)
         => field.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Details") is { IsEffectivelyVisible: true } details
             ? details.Text
@@ -163,9 +191,16 @@ public sealed partial class ElementPanelTests
     {
         public const string Extension = ".mp3";
 
+        // The streams it was asked for.
+        public ConcurrentQueue<MediaMode> Asked { get; } = [];
+
         public string Name => "Late";
 
-        public MediaReader? Open(string file, MediaOptions options) => BuiltInDecoders.Wave.Open(file, options);
+        public MediaReader? Open(string file, MediaOptions options)
+        {
+            Asked.Enqueue(options.StreamsToLoad);
+            return BuiltInDecoders.Wave.Open(file, options);
+        }
 
         public IEnumerable<string> VideoExtensions() => [];
 
