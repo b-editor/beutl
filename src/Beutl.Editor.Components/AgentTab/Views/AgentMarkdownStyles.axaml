@@ -37,11 +37,35 @@
     <Style Selector="md|MarkdownRenderer md|Link, md|MarkdownRenderer md|Link:clicked">
         <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
     </Style>
-    <Style Selector="md|MarkdownRenderer Border.Table">
+    <Style Selector="md|MarkdownRenderer md|MarkdownTable">
         <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Margin" Value="0" />
+    </Style>
+    <!-- The space around a table is inside its scroll viewer, so a wide table's scroll bar stays at the foot
+         of that space. -->
+    <Style Selector="md|MarkdownRenderer md|MarkdownTable /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Margin" Value="0,4" />
+    </Style>
+    <!-- The bullets of the first four levels; LiveMarkdown's are smaller. A style here wins over its control
+         theme, which also gives an ordered item's marker its number, so these are for bullets only. -->
+    <Style Selector="md|MarkdownRenderer md|MarkdownListMarker[IsOrdered=False][Level=0] /template/ TextBlock#PART_Marker">
+        <Setter Property="Text" Value="●" />
+    </Style>
+    <Style Selector="md|MarkdownRenderer md|MarkdownListMarker[IsOrdered=False][Level=1] /template/ TextBlock#PART_Marker">
+        <Setter Property="Text" Value="○" />
+    </Style>
+    <Style Selector="md|MarkdownRenderer md|MarkdownListMarker[IsOrdered=False][Level=2] /template/ TextBlock#PART_Marker">
+        <Setter Property="Text" Value="■" />
+    </Style>
+    <Style Selector="md|MarkdownRenderer md|MarkdownListMarker[IsOrdered=False][Level=3] /template/ TextBlock#PART_Marker">
+        <Setter Property="Text" Value="□" />
+    </Style>
+    <!-- LiveMarkdown collapses a task item's marker. It stays here: an ordered item keeps its number, and a
+         bullet keeps its column. -->
+    <Style Selector="md|MarkdownRenderer md|MarkdownListMarker[IsTaskItem=True] /template/ TextBlock#PART_Marker">
+        <Setter Property="IsVisible" Value="True" />
     </Style>
     <!-- Task boxes are rounded squares, as the composer draws them. The theme's control corner radius makes
          them circles, which read as the second level of bullets. -->
@@ -50,15 +74,15 @@
     </Style>
     <!-- A task box that opens a bullet item takes the bullet's place, as the composer draws it. The bullet
          keeps its column but is not drawn. The box, FontSizeM (14) wide, moves into that column without
-         taking width from the item's text and ends 2 px before the text, so the paragraph that holds it
-         must not clip to its bounds. -->
-    <Style Selector="md|MarkdownListGrid TextBlock.ListBlockBullet.task-bullet">
+         taking width from the item's text and ends 2 px before the text, so neither the paragraph that holds
+         it nor the list item around that may clip to its bounds. -->
+    <Style Selector="md|MarkdownListGrid md|MarkdownListMarker.task-bullet">
         <Setter Property="Opacity" Value="0" />
     </Style>
     <Style Selector="md|MarkdownRenderer CheckBox.TaskList.task-bullet">
         <Setter Property="Margin" Value="-16,0,2,0" />
     </Style>
-    <Style Selector="md|MarkdownTextBlock.task-bullet">
+    <Style Selector="md|MarkdownTextBlock.task-bullet, md|MarkdownRenderer md|MarkdownListItem">
         <Setter Property="ClipToBounds" Value="False" />
     </Style>
     <!-- LiveMarkdown's default code fonts are quoted names Avalonia does not match, which falls back to the
@@ -91,8 +115,8 @@
                         </Border>
                         <ScrollViewer x:Name="PART_ScrollViewer" Grid.Row="1" VerticalScrollBarVisibility="Disabled"
                                       HorizontalScrollBarVisibility="{TemplateBinding HorizontalScrollBarVisibility}">
-                            <md:MarkdownTextBlock x:Name="PART_CodeTextBlock" Margin="8,6" Padding="0"
-                                                  FontFamily="{TemplateBinding FontFamily}" TextWrapping="{TemplateBinding TextWrapping}" />
+                            <!-- The block holds its code text as its content, and gives it its font and wrapping. -->
+                            <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" Margin="8,6" />
                         </ScrollViewer>
                     </Grid>
                 </Border>

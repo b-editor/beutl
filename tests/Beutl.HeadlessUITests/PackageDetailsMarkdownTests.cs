@@ -32,6 +32,7 @@ public class PackageDetailsMarkdownTests
 
         - Create titles with reusable presets.
         - Customize colors, timing, and layout. Long descriptions wrap inside the card even when the extensions window is narrow.
+        - [ ] Translate the presets.
 
         > Compatible with the latest version of Beutl.
 
@@ -50,6 +51,7 @@ public class PackageDetailsMarkdownTests
 
         1. Install the extension.
         2. Restart Beutl.
+        3. [x] Add a title.
         """;
 
     [AvaloniaTest]
@@ -93,8 +95,8 @@ public class PackageDetailsMarkdownTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(description.GetVisualDescendants().OfType<Border>().Any(control => control.Classes.Contains("Heading2Block")), Is.True);
-                Assert.That(notes.GetVisualDescendants().OfType<Border>().Any(control => control.Classes.Contains("Heading3Block")), Is.True);
+                Assert.That(description.GetVisualDescendants().OfType<MarkdownHeading>().Any(control => control.Classes.Contains("Heading2Block")), Is.True);
+                Assert.That(notes.GetVisualDescendants().OfType<MarkdownHeading>().Any(control => control.Classes.Contains("Heading3Block")), Is.True);
                 Assert.That(description.GetVisualDescendants().OfType<LiveMarkdown.Avalonia.CodeBlock>().Single().Language, Is.EqualTo("json"));
                 Assert.That(description.CodeBlockColorTheme, Is.EqualTo(theme == "dark" ? ThemeName.DarkPlus : ThemeName.LightPlus));
                 Assert.That(description.Bounds.Width, Is.GreaterThan(0));
@@ -102,6 +104,25 @@ public class PackageDetailsMarkdownTests
                     "The description must wrap inside the window instead of running past its edge.");
                 Assert.That(notes.Bounds.Width, Is.EqualTo(description.Bounds.Width));
             });
+
+            var codeBlock = description.GetVisualDescendants().OfType<LiveMarkdown.Avalonia.CodeBlock>().Single();
+            var frame = (Control)codeBlock.GetVisualChildren().Single();
+            MarkdownTextBlock code = codeBlock.CodeTextBlock;
+            Assert.That(code.GetVisualAncestors(), Does.Contain(frame), "the code is in the block's frame");
+            Assert.That(code.Bounds.Height, Is.GreaterThan(0), "the code is laid out");
+            Assert.That(new Rect(frame.Bounds.Size).Contains(new Rect(code.TranslatePoint(default, frame)!.Value, code.Bounds.Size)),
+                Is.True, "the frame holds the code");
+
+            // A task item shows its box beside its bullet or number.
+            static string[] Markers(MarkdownRenderer renderer) => renderer.GetVisualDescendants().OfType<MarkdownListMarker>()
+                .Select(marker => marker.GetVisualDescendants().OfType<TextBlock>().Single(glyph => glyph.Name == "PART_Marker"))
+                .Select(glyph => glyph.IsEffectivelyVisible ? glyph.Text! : "hidden")
+                .ToArray();
+            Assert.That(Markers(description), Is.EqualTo(new[] { "●", "●", "●" }));
+            Assert.That(Markers(notes), Is.EqualTo(new[] { "●", "●", "1.", "2.", "3." }));
+            Assert.That(description.TryFindResource("ControlCornerRadius", description.ActualThemeVariant, out object? radius), Is.True);
+            Assert.That(description.GetVisualDescendants().OfType<CheckBox>().Single().CornerRadius, Is.EqualTo(radius),
+                "the box keeps the round corners of the page's other controls");
 
             if (theme == "high-contrast")
             {

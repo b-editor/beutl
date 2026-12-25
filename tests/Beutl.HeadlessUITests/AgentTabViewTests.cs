@@ -399,7 +399,7 @@ public sealed class AgentTabViewTests
                 HeadlessCapture.SaveIfRequested(view, string.Empty, "question-single-select");
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             await HeadlessTestHelpers.WaitUntilAsync(() => !viewModel.IsRunning);
-            await HeadlessTestHelpers.WaitUntilAsync(() => view.GetVisualDescendants().OfType<Border>().Any(border => border.Classes.Contains("Table")));
+            await HeadlessTestHelpers.WaitUntilAsync(() => view.GetVisualDescendants().OfType<MarkdownTable>().Any(table => table.Classes.Contains("Table")));
             HeadlessTestHelpers.Render(4);
 
             var workToggle = view.GetVisualDescendants().OfType<ToggleButton>().Single(toggle => toggle.Name == "TurnStatsToggle");

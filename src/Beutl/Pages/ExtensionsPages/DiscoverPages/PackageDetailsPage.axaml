@@ -47,8 +47,42 @@
 
     <UserControl.Styles>
         <StyleInclude Source="avares://LiveMarkdown.Avalonia/Styles.axaml" />
-        <Style Selector="md|CodeBlock /template/ StackPanel > Border:nth-child(1)">
-            <Setter Property="Background" Value="{DynamicResource PackageCodeHeaderBackground}" />
+        <Style Selector="md|CodeBlock">
+            <Setter Property="HeaderBackground" Value="{DynamicResource PackageCodeHeaderBackground}" />
+            <!--  Code has no frame here; LiveMarkdown's theme draws one.  -->
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <!--  The wrap and copy buttons of a code block keep a gap between them.  -->
+        <Style Selector="md|CodeBlock /template/ StackPanel[Orientation=Horizontal]">
+            <Setter Property="Spacing" Value="4" />
+        </Style>
+        <!--  The bullets of the first four levels; LiveMarkdown's are smaller. A style here wins over its control theme,
+              which also gives an ordered item's marker its number, so these are for bullets only.  -->
+        <Style Selector="md|MarkdownListMarker[IsOrdered=False][Level=0] /template/ TextBlock#PART_Marker">
+            <Setter Property="Text" Value="●" />
+        </Style>
+        <Style Selector="md|MarkdownListMarker[IsOrdered=False][Level=1] /template/ TextBlock#PART_Marker">
+            <Setter Property="Text" Value="○" />
+        </Style>
+        <Style Selector="md|MarkdownListMarker[IsOrdered=False][Level=2] /template/ TextBlock#PART_Marker">
+            <Setter Property="Text" Value="■" />
+        </Style>
+        <Style Selector="md|MarkdownListMarker[IsOrdered=False][Level=3] /template/ TextBlock#PART_Marker">
+            <Setter Property="Text" Value="□" />
+        </Style>
+        <!--  A task item keeps its bullet or number beside its box, and the box stays round.  -->
+        <Style Selector="md|MarkdownListMarker[IsTaskItem=True] /template/ TextBlock#PART_Marker">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="md|MarkdownRenderer CheckBox.TaskList">
+            <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+        </Style>
+        <!--  The space around a table is inside its scroll viewer, so a wide table's scroll bar stays at the foot of that space.  -->
+        <Style Selector="md|MarkdownTable">
+            <Setter Property="Margin" Value="0" />
+        </Style>
+        <Style Selector="md|MarkdownTable /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Margin" Value="0,8" />
         </Style>
         <Style Selector="md|MarkdownRenderer">
             <Setter Property="CodeBlockColorTheme" Value="{Binding $self.ActualThemeVariant, Converter={x:Static converters:MarkdownConverters.CodeBlockTheme}}" />
