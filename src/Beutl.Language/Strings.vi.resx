@@ -143,6 +143,12 @@
   <data name="MinimizeWindow" xml:space="preserve">
     <value>Thu nhỏ</value>
   </data>
+  <data name="MaximizeWindow" xml:space="preserve">
+    <value>Phóng to tối đa</value>
+  </data>
+  <data name="RestoreWindow" xml:space="preserve">
+    <value>Khôi phục</value>
+  </data>
   <data name="ZoomWindow" xml:space="preserve">
     <value>Phóng to</value>
   </data>
@@ -3842,6 +3848,9 @@ khi bật ghi lịch sử.</value>
   </data>
   <data name="UnpinTab" xml:space="preserve">
     <value>Bỏ ghim tab</value>
+  </data>
+  <data name="ReturnToDock" xml:space="preserve">
+    <value>Gắn lại vào dock</value>
   </data>
   <data name="FontFamilyPicker_NoResults" xml:space="preserve">
     <value>Không có phông chữ phù hợp</value>

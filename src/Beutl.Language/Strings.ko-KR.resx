@@ -143,6 +143,12 @@
   <data name="MinimizeWindow" xml:space="preserve">
     <value>최소화</value>
   </data>
+  <data name="MaximizeWindow" xml:space="preserve">
+    <value>최대화</value>
+  </data>
+  <data name="RestoreWindow" xml:space="preserve">
+    <value>이전 크기로 복원</value>
+  </data>
   <data name="ZoomWindow" xml:space="preserve">
     <value>확대/축소</value>
   </data>
@@ -3840,6 +3846,9 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="UnpinTab" xml:space="preserve">
     <value>탭 고정 해제</value>
+  </data>
+  <data name="ReturnToDock" xml:space="preserve">
+    <value>다시 도킹</value>
   </data>
   <data name="FontFamilyPicker_NoResults" xml:space="preserve">
     <value>일치하는 글꼴 없음</value>

@@ -143,6 +143,12 @@
   <data name="MinimizeWindow" xml:space="preserve">
     <value>最小化</value>
   </data>
+  <data name="MaximizeWindow" xml:space="preserve">
+    <value>最大化</value>
+  </data>
+  <data name="RestoreWindow" xml:space="preserve">
+    <value>还原</value>
+  </data>
   <data name="ZoomWindow" xml:space="preserve">
     <value>缩放</value>
   </data>
@@ -3840,6 +3846,9 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="UnpinTab" xml:space="preserve">
     <value>取消固定标签页</value>
+  </data>
+  <data name="ReturnToDock" xml:space="preserve">
+    <value>重新停靠</value>
   </data>
   <data name="FontFamilyPicker_NoResults" xml:space="preserve">
     <value>没有匹配的字体</value>

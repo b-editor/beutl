@@ -143,6 +143,12 @@
   <data name="MinimizeWindow" xml:space="preserve">
     <value>Küçült</value>
   </data>
+  <data name="MaximizeWindow" xml:space="preserve">
+    <value>Ekranı kapla</value>
+  </data>
+  <data name="RestoreWindow" xml:space="preserve">
+    <value>Geri yükle</value>
+  </data>
   <data name="ZoomWindow" xml:space="preserve">
     <value>Yakınlaştır</value>
   </data>
@@ -3842,6 +3848,9 @@ indirilen medya burada görünür.</value>
   </data>
   <data name="UnpinTab" xml:space="preserve">
     <value>Sekmenin sabitlemesini kaldır</value>
+  </data>
+  <data name="ReturnToDock" xml:space="preserve">
+    <value>Yeniden yerleştir</value>
   </data>
   <data name="FontFamilyPicker_NoResults" xml:space="preserve">
     <value>Eşleşen yazı tipi yok</value>

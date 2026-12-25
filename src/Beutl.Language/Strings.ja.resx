@@ -246,6 +246,12 @@
   <data name="MinimizeWindow" xml:space="preserve">
     <value>最小化</value>
   </data>
+  <data name="MaximizeWindow" xml:space="preserve">
+    <value>最大化</value>
+  </data>
+  <data name="RestoreWindow" xml:space="preserve">
+    <value>元のサイズに戻す</value>
+  </data>
   <data name="ZoomWindow" xml:space="preserve">
     <value>拡大/縮小</value>
   </data>
@@ -3838,6 +3844,9 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="UnpinTab" xml:space="preserve">
     <value>タブの固定を解除</value>
+  </data>
+  <data name="ReturnToDock" xml:space="preserve">
+    <value>ドックに戻す</value>
   </data>
   <data name="FontFamilyPicker_NoResults" xml:space="preserve">
     <value>一致するフォントがありません</value>

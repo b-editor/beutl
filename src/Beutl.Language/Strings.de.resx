@@ -143,6 +143,12 @@
   <data name="MinimizeWindow" xml:space="preserve">
     <value>Minimieren</value>
   </data>
+  <data name="MaximizeWindow" xml:space="preserve">
+    <value>Maximieren</value>
+  </data>
+  <data name="RestoreWindow" xml:space="preserve">
+    <value>Wiederherstellen</value>
+  </data>
   <data name="ZoomWindow" xml:space="preserve">
     <value>Zoomen</value>
   </data>
@@ -3842,6 +3848,9 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   </data>
   <data name="UnpinTab" xml:space="preserve">
     <value>Tab lösen</value>
+  </data>
+  <data name="ReturnToDock" xml:space="preserve">
+    <value>Wieder andocken</value>
   </data>
   <data name="FontFamilyPicker_NoResults" xml:space="preserve">
     <value>Keine passenden Schriftarten</value>

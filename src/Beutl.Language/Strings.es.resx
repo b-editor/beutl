@@ -143,6 +143,12 @@
   <data name="MinimizeWindow" xml:space="preserve">
     <value>Minimizar</value>
   </data>
+  <data name="MaximizeWindow" xml:space="preserve">
+    <value>Maximizar</value>
+  </data>
+  <data name="RestoreWindow" xml:space="preserve">
+    <value>Restaurar</value>
+  </data>
   <data name="ZoomWindow" xml:space="preserve">
     <value>Zoom</value>
   </data>
@@ -3840,6 +3846,9 @@ cuando el registro del historial está activado.</value>
   </data>
   <data name="UnpinTab" xml:space="preserve">
     <value>Desfijar pestaña</value>
+  </data>
+  <data name="ReturnToDock" xml:space="preserve">
+    <value>Volver a acoplar</value>
   </data>
   <data name="FontFamilyPicker_NoResults" xml:space="preserve">
     <value>No hay fuentes coincidentes</value>

@@ -143,6 +143,12 @@
   <data name="MinimizeWindow" xml:space="preserve">
     <value>Réduire</value>
   </data>
+  <data name="MaximizeWindow" xml:space="preserve">
+    <value>Agrandir</value>
+  </data>
+  <data name="RestoreWindow" xml:space="preserve">
+    <value>Restaurer</value>
+  </data>
   <data name="ZoomWindow" xml:space="preserve">
     <value>Zoom</value>
   </data>
@@ -3842,6 +3848,9 @@ lorsque l'enregistrement de l'historique est activé.</value>
   </data>
   <data name="UnpinTab" xml:space="preserve">
     <value>Désépingler l'onglet</value>
+  </data>
+  <data name="ReturnToDock" xml:space="preserve">
+    <value>Ancrer à nouveau</value>
   </data>
   <data name="FontFamilyPicker_NoResults" xml:space="preserve">
     <value>Aucune police correspondante</value>
