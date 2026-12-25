@@ -292,10 +292,11 @@ public sealed class RuntimeInstallationTests
         await TestReset.ResetShellAsync();
         RuntimeComponentInstaller installer = TestShell.Components.Register(component);
         var decoder = new LateDecoder();
+        bool hasEnded = false;
         decoder.Failing = () =>
         {
             installation.End();
-            SpinWait.SpinUntil(() => !installer.Status.IsBusy, TimeSpan.FromSeconds(10));
+            hasEnded = SpinWait.SpinUntil(() => !installer.Status.IsBusy, TimeSpan.FromSeconds(10));
             decoder.CanOpen = true;
         };
         TestShell.Decoders.Register(decoder);
@@ -311,6 +312,7 @@ public sealed class RuntimeInstallationTests
             ElementAddResult added = await adder.AddAsync(
                 [new ElementDescription(MediaTime.Zero, MediaTime.FromSeconds(1), 0, new ElementSource.File(file))], CancellationToken.None);
 
+            Assert.That(hasEnded, Is.True, "The installation has to end before the file is known to be one that nothing can open.");
             Assert.That(added.IsSuccess, Is.True, added.Failure?.ToString());
         }
         finally
