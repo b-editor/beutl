@@ -11,15 +11,15 @@ internal static class ProjectNaming
 
     private static readonly char[] s_sentenceEnds = ['。', '！', '？', '!', '?'];
 
-    // The first sentence of text as a name that no folder in location has yet, or the next free "Project1" when text says
+    // The first sentence of text as a name that nothing in location has yet, or the next free "Project1" when text says
     // nothing. Asks the disk (NewDocumentValidation.AskDiskAsync).
     public static string FindFree(string location, string text, CancellationToken cancellationToken)
     {
         if (FromText(text) is not { } name)
-            return NewDocumentValidation.UniqueName(location, "Project", Directory.Exists, cancellationToken);
+            return NewDocumentValidation.UniqueName(location, "Project", Path.Exists, cancellationToken);
 
         string free = name;
-        for (int n = 2; Directory.Exists(Path.Combine(location, free)); n++)
+        for (int n = 2; Path.Exists(Path.Combine(location, free)); n++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             free = $"{name} {n}";
@@ -33,8 +33,9 @@ internal static class ProjectNaming
             return null;
 
         int end = title.IndexOfAny(s_sentenceEnds);
-        if (end < 0)
-            end = title.IndexOf(". ", StringComparison.Ordinal);
+        int period = title.IndexOf(". ", StringComparison.Ordinal);
+        if (period >= 0 && (end < 0 || period < end))
+            end = period;
         if (end > 0)
             title = title[..end];
 

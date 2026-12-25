@@ -130,6 +130,39 @@ public sealed class AgentStartScreenTests
     }
 
     [AvaloniaTest]
+    public async Task A_retry_of_the_first_message_leaves_the_format_to_the_agent_too()
+    {
+        await using var workspace = new AgentEditorTestWorkspace("agent-start-retry", s_noLoginPath);
+        await using var ui = await StartScreen.OpenAsync(workspace.Host);
+        var requests = new List<AgentTurnRequest>();
+        workspace.Bridge.Script = (request, _) =>
+        {
+            workspace.Bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "できました。"));
+            requests.Add(request);
+            return Task.CompletedTask;
+        };
+
+        ui.Type(Request);
+        ui.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await HeadlessTestHelpers.WaitUntilAsync(() => requests.Count == 1 && !ui.Composer.IsStarting);
+        AgentTabViewModel tab = ((EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value).FindToolTab<AgentTabViewModel>()!;
+        await tab.InitializeAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => !tab.IsRunning);
+
+        await tab.RetryMessageAsync(tab.Timeline.OfType<AgentAssistantItem>().Single());
+        await HeadlessTestHelpers.WaitUntilAsync(() => requests.Count == 2 && !tab.IsRunning);
+        tab.Prompt = "もっと短くして";
+        await tab.SendAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => requests.Count == 3 && !tab.IsRunning);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(requests.Select(request => request.Text), Is.EqualTo(new[] { Request, Request, "もっと短くして" }));
+            Assert.That(requests.Select(request => request.Context!.ProjectNote is not null), Is.EqualTo(new[] { true, true, false }));
+        });
+    }
+
+    [AvaloniaTest]
     public async Task A_project_that_cannot_be_made_leaves_the_message()
     {
         await using var workspace = new AgentEditorTestWorkspace("agent-start-failed", s_noLoginPath);
@@ -265,8 +298,18 @@ public sealed class AgentStartScreenTests
             Assert.That(ui.View.FindControl<TabStrip>("layoutTabs")!.IsVisible, Is.True);
         });
 
-        HeadlessTestHelpers.Click(ui.View.FindControl<Button>("showAllButton")!, ticks: 3);
+        Button showAll = ui.View.FindControl<Button>("showAllButton")!;
+        HeadlessTestHelpers.Click(showAll, ticks: 3);
         Assert.That(ui.Shown, Has.Length.EqualTo(5));
+
+        // The whole list can still be closed once no more projects are left than fit in one line.
+        HeadlessTestHelpers.Click(showAll, ticks: 3);
+        foreach (string file in ui.Files[6..])
+            TestShell.Configuration.ViewConfig.RecentProjects.Remove(file);
+        await HeadlessTestHelpers.WaitUntilAsync(() => ui.Shown.Length == 5);
+        Assert.That(showAll.IsVisible, Is.True);
+        HeadlessTestHelpers.Click(showAll, ticks: 3);
+        Assert.That((showAll.IsVisible, ui.View.FindControl<TabStrip>("layoutTabs")!.IsVisible), Is.EqualTo((false, false)));
     }
 
     [AvaloniaTest]

@@ -41,7 +41,6 @@ internal sealed class AgentQueuedMessage(
         ? string.Format(CultureInfo.CurrentCulture, AgentStrings.QueuedMessageSendAt, AgentUsageFormat.Time(time)) : null;
     // Stands for what the agent does by itself (AgentTurnRequest.IsContinuation), and is no message to show or to queue.
     public bool IsContinuation { get; private init; }
-    public bool LeavesFormatOpen { get; init; }
 
     public static AgentQueuedMessage Continuation(IEditorContext? editor, AgentProviderDescriptor provider)
         => new(editor, provider, "", includeSceneContext: false, [], [], null) { IsContinuation = true };
@@ -53,8 +52,7 @@ internal sealed class AgentQueuedMessage(
         IncludeSceneContext = IncludeSceneContext,
         Mentions = Mentions,
         Notes = Notes,
-        IsContinuation = IsContinuation,
-        LeavesFormatOpen = LeavesFormatOpen
+        IsContinuation = IsContinuation
     };
 
     public void SetProvider(AgentProviderDescriptor descriptor)

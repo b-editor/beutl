@@ -248,7 +248,7 @@ public partial class EditorHostFallback : UserControl
         recentList.Classes.Set("grid", isOneLine || layoutTabs.SelectedIndex != 1);
         layoutTabs.IsVisible = !isOneLine;
         projects.IsVisible = !HasComposer || _recentItems.Count > 0;
-        showAllButton.IsVisible = HasComposer && _recentItems.Count > lineLength;
+        showAllButton.IsVisible = HasComposer && (_showsAllProjects || _recentItems.Count > lineLength);
         showAllButton.Content = isOneLine ? Strings.StartScreen_ShowAllProjects : Strings.StartScreen_ShowFewerProjects;
     }
 

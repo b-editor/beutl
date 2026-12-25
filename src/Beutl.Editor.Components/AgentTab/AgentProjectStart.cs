@@ -23,11 +23,11 @@ internal sealed record AgentProjectStart(
         bool leavesFormatOpen, CancellationToken cancellationToken)
     {
         AgentThreadController controller = host.ThreadSessions.ForProject(projectPath).GetOrCreate(host, thread.Id);
+        controller.FirstMessageLeavesFormatOpen = leavesFormatOpen;
         await controller.LoadAsync(thread, cancellationToken);
         _ = controller.SubmitAsync(new AgentQueuedMessage(
             editor, Provider, Text, includeSceneContext: true, Attachments, ProviderSkills, mentions: null)
         {
-            LeavesFormatOpen = leavesFormatOpen,
             SendAt = SendAt
         });
     }
