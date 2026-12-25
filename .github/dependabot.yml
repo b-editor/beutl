@@ -6,6 +6,9 @@ updates:
     directory: "/"
     schedule:
       interval: "daily"
+    # Regular updates are made by hand in rounds, so this turns them off; removing it brings them back.
+    # Security updates have a separate limit and still arrive.
+    open-pull-requests-limit: 0
     # Minor and patch updates arrive as one pull request; a major update still gets its own.
     groups:
       nuget-minor-and-patch:
