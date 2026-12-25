@@ -8,6 +8,7 @@ using Beutl.Extensibility;
 using Beutl.Language;
 using Beutl.Pages.SettingsPages;
 using Beutl.RuntimeComponents;
+using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.UnitTests.Core.RuntimeComponents;
 using Beutl.ViewModels.SettingsPages;
@@ -55,6 +56,9 @@ public sealed class ComponentsSettingsPageTests
             ComponentRowState.External, "Reads media · 8.1.2 · /usr/lib", ComponentStrings.FromSystem, null, "reinstall open");
         await AssertRowAsync(new(null, null, RuntimeComponentOrigin.Bundled), null,
             ComponentRowState.Installed, "Reads media", ComponentStrings.Installed, null, "");
+        // Another Beutl can take the files away while they are counted.
+        await AssertRowAsync(new("8.1.4", Path.Combine(_home, "gone")), null,
+            ComponentRowState.Installed, "Reads media · 8.1.4", ComponentStrings.Installed, null, "reinstall open uninstall");
 
         component.Found = null;
         Directory.Delete(component.Directory, recursive: true);
@@ -121,6 +125,29 @@ public sealed class ComponentsSettingsPageTests
         section.ActOnAll();
         await HeadlessTestHelpers.WaitUntilAsync(() => components.All(component => component.IsInstalled));
         await HeadlessTestHelpers.WaitUntilAsync(() => section.AllAction.Value is null && page.Total.Value is not null);
+    }
+
+    // The settings window keeps the rows when the user goes on to another page of it.
+    [AvaloniaTest]
+    public async Task A_failure_is_told_by_a_notification_once_another_page_is_shown()
+    {
+        FakeComponent component = Add("FFmpeg");
+        component.Installing = (_, _) => throw new RuntimeComponentException("No luck.");
+        RuntimeComponentInstaller installer = _components.Find("FFmpeg")!;
+        using var notifications = new NotificationCapture();
+        using var notifier = new RuntimeComponentNotifier(_components, notifications);
+        using ComponentsSettingsPageViewModel model = CreatePage(notifier);
+        var window = new Window { Content = new ComponentsSettingsPage { DataContext = model }, Width = 760, Height = 620 };
+        using var host = new ControlHost(window);
+        HeadlessTestHelpers.Render(3);
+
+        await installer.InstallAsync(reinstall: false, CancellationToken.None);
+        int whileShown = notifications.All.Count;
+        window.Content = null;
+        HeadlessTestHelpers.Render(3);
+        await installer.InstallAsync(reinstall: false, CancellationToken.None);
+
+        Assert.That((whileShown, notifications.All.Count), Is.EqualTo((0, 1)));
     }
 
     // Pictures of every state for BEUTL_HEADLESS_CAPTURE_DIR, and what holds of all of them.
@@ -205,7 +232,7 @@ public sealed class ComponentsSettingsPageTests
         }
     }
 
-    private ComponentsSettingsPageViewModel CreatePage() => new(_components);
+    private ComponentsSettingsPageViewModel CreatePage(RuntimeComponentNotifier? notifier = null) => new(_components, notifier);
 
     private FakeComponent Add(string name, string? purpose = null, long size = 0, string icon = "PuzzlePiece",
         RuntimeComponentAutoInstall when = RuntimeComponentAutoInstall.WhenNeeded, Extension? owner = null)

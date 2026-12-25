@@ -14,7 +14,7 @@ public sealed class ComponentsSettingsPageViewModel : PageContext, IDisposable
 {
     private readonly RuntimeComponentManager _components;
     private readonly HttpClient _httpClient;
-    private readonly IDisposable? _notificationPause;
+    private readonly RuntimeComponentNotifier? _notifier;
     private readonly ReactivePropertySlim<ComponentSectionViewModel[]> _sections;
     private readonly SerialDisposable _totalSubscription = new();
     private bool _disposed;
@@ -23,7 +23,7 @@ public sealed class ComponentsSettingsPageViewModel : PageContext, IDisposable
     {
         _components = components;
         _httpClient = RuntimeComponentInstallContext.CreateClient(components.CreateHandler());
-        _notificationPause = notifier?.Pause();
+        _notifier = notifier;
         _sections = new ReactivePropertySlim<ComponentSectionViewModel[]>(CreateSections());
         ShowTotal();
         components.InstallersChanged += OnInstallersChanged;
@@ -43,8 +43,10 @@ public sealed class ComponentsSettingsPageViewModel : PageContext, IDisposable
         _totalSubscription.Dispose();
         DisposeSections(_sections.Value);
         _httpClient.Dispose();
-        _notificationPause?.Dispose();
     }
+
+    // For as long as the page is shown, as its rows say what a notification would.
+    internal IDisposable? PauseNotifications() => _notifier?.Pause();
 
     private void OnInstallersChanged() => Dispatcher.UIThread.Post(() =>
     {
