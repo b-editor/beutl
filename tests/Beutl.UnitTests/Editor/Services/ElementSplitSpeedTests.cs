@@ -1063,6 +1063,20 @@ public sealed class ElementSplitSpeedTests
         })];
     }
 
+    private (double Time, bool HasObjects)[] SceneFrames(MediaTime[] times)
+    {
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        return [.. times.Select(time =>
+        {
+            CompositionFrame frame = compositor.EvaluateGraphics(time);
+            SceneDrawable.Resource scene = SingleResource<SceneDrawable.Resource>(
+                frame.Objects.OfType<Drawable.Resource>().Single());
+            CompositionFrame? shown = scene.Frame;
+            return (shown is { } present ? present.Time.Start.ToSeconds() : double.NaN,
+                shown is { } inner && inner.Objects.Length > 0);
+        })];
+    }
+
     private static T SingleResource<T>(EngineObject.Resource resource) where T : EngineObject.Resource
         => Descendants(resource).OfType<T>().Single();
 
@@ -1559,6 +1573,54 @@ public sealed class ElementSplitSpeedTests
         _service.Split(_harness.Scene, [element], MediaTime.FromFrames(31, rate));
 
         Assert.That(SceneFrameStarts(times, inBrush: false), Is.EqualTo(uncut).Within(1e-6));
+    }
+
+    [Test]
+    public void Split_SceneDrawableWithNegativeOffset_ShowsTheSameFramesAsTheUncutElement()
+    {
+        var rate = new Rational(30);
+        AssertSplitKeepsSceneFrames(static scene => scene, MediaTime.FromFrames(-31, rate), 4f, 31, rate);
+    }
+
+    [Test]
+    public void Split_GroupedSceneDrawableWithNegativeOffset_ShowsTheSameFramesAsTheUncutElement()
+    {
+        var rate = new Rational(30);
+        AssertSplitKeepsSceneFrames(
+            static scene => new DrawableGroup { Children = { scene } },
+            MediaTime.FromFrames(-31, rate), 4f, 31, rate);
+    }
+
+    [Test]
+    public void Split_DecoratedGroupedSceneDrawableWithNegativeOffset_ShowsTheSameFramesAsTheUncutElement()
+    {
+        var rate = new Rational(30);
+        AssertSplitKeepsSceneFrames(
+            static scene => new DrawableGroup { Children = { new DrawableDecorator { Children = { scene } } } },
+            MediaTime.FromFrames(-31, rate), 4f, 31, rate);
+    }
+
+    [Test]
+    public void Split_SceneDrawableWithNegativeOffsetNotEndingAtTheCut_ShowsTheSameFramesAsTheUncutElement()
+    {
+        var rate = new Rational(30);
+        AssertSplitKeepsSceneFrames(static scene => scene, MediaTime.FromFrames(-40, rate), 2f, 31, rate);
+    }
+
+    private void AssertSplitKeepsSceneFrames(
+        Func<SceneDrawable, EngineObject> arrange, MediaTime offset, float frameRate, int cutFrame, Rational rate)
+    {
+        Scene inner = CreateInnerScene(MediaTime.Zero, MediaTime.Zero);
+        var scene = new SceneDrawable { OffsetPosition = { Value = offset } };
+        scene.ReferencedScene.Expression = SceneReferenceTestHelper.Create(_harness.Scene, inner);
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), arrange(scene));
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = frameRate } });
+        MediaTime[] times = FramesFrom(MediaTime.Zero, cutFrame, 120, rate);
+        var uncut = SceneFrames(times);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(cutFrame, rate));
+
+        Assert.That(SceneFrames(times), Is.EqualTo(uncut));
     }
 
     [Test]

@@ -38,6 +38,15 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
     internal static SceneEvaluationGuard.Scope ResumeScenePath(SceneEvaluationGuard.Node? path)
         => Resource.s_evaluatingScenes.Resume(path);
 
+    // A split moves the offset of a scene directly in an element or inside groups and decorators, but not in a brush.
+    private static bool SplitMovesOffset(SceneDrawable scene)
+    {
+        IHierarchical? parent = scene.HierarchicalParent;
+        while (parent is DrawableGroup or DrawableDecorator)
+            parent = parent.HierarchicalParent;
+        return parent is Element;
+    }
+
     private readonly record struct SceneBitmapParameters(Resource Resource, float OutputScale);
 
     private readonly struct CapturedCompositionFrame(CompositionFrame frame)
@@ -122,10 +131,11 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
                 // The embed plays the referenced scene's own window from the offset and element-local time, matching
                 // the standalone renderer's FromWindowTime evaluation (#3603).
                 MediaTime position = context.Time - obj.Start + OffsetPosition;
-                if (context.ContinuesBefore(obj.Start))
+                if (context.ContinuesBefore(obj.Start) && !SplitMovesOffset(obj))
                 {
-                    // A split does not move a brush's scene offset (#6275), so the controller frame under way at the
-                    // cut reads a negative position: hold what the scene shows at its start or its beginning.
+                    // A split moves the offset of a scene directly in an element or in a group or decorator, so its
+                    // position already matches the uncut scene and is left alone. Remove this hold once a split moves
+                    // the offset of a scene in a brush too (#6275).
                     MediaTime floor = OffsetPosition < MediaTime.Zero ? OffsetPosition : MediaTime.Zero;
                     if (position < floor) position = floor;
                 }
