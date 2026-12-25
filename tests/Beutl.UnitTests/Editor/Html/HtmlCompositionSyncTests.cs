@@ -4,6 +4,7 @@ using Beutl.Animation.Easings;
 using Beutl.Audio;
 using Beutl.Editor;
 using Beutl.Editor.Html;
+using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
@@ -3981,14 +3982,32 @@ public sealed class HtmlCompositionSyncTests
     public void Each_place_in_the_history_is_as_it_was_where_edits_and_undo_and_redo_follow_each_other_at_once(
         Action<Func<string, Element>> first, Action<Func<string, Element>> second)
     {
-        HtmlCompositionSync sync = Place();
+        Place();
+        AssertEachPlaceInTheHistory(() => first(name => At(name)), () => second(name => At(name)));
+    }
+
+    // Makes a step of each edit and goes through the history, without a pause between any of it, as the editor does it. The layers are left out: undo
+    // does not bring back those of the clips that made room for another one (issue #6183).
+    // Returns what was at each place.
+    private List<string> AssertEachPlaceInTheHistory(params Action[] edits)
+    {
         using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
-        string Described()
-            => string.Join("\n", _scene.Children.Select(e => $"{e.Name.Value}: {e.Start.Value}, {e.Length.Value}, {TitleOf(e).Value.Value}").Append(Text));
-        var places = new List<string> { Described() };
-        foreach (Action<Func<string, Element>> edit in new[] { first, second })
+        static string Media(Element element) => string.Join(" ", element.Objects.Select(obj => obj switch
         {
-            edit(name => At(name));
+            SourceVideo video => $"video from {video.OffsetPosition.Value}",
+            Sound sound => $"sound from {sound.OffsetPosition.Value} at {sound.Gain.Value} %",
+            HtmlClip clip => string.Join(" ", clip.Variables.OfType<HtmlTextVariable>().Select(v => v.Value.Value)),
+            _ => string.Empty,
+        }));
+        string Described()
+            => string.Join("\n", _scene.Children
+                .Select(e => $"{e.Name.Value}: {e.Start.Value}, {e.Length.Value}, {Media(e)}")
+                .Order(StringComparer.Ordinal)
+                .Append(File.ReadAllText(_sync!.Paths.SingleOrDefault() ?? _file)));
+        var places = new List<string> { Described() };
+        foreach (Action edit in edits)
+        {
+            edit();
             history.History.Commit();
             places.Add(Described());
         }
@@ -3996,23 +4015,43 @@ public sealed class HtmlCompositionSyncTests
         void AssertPlace(string way)
         {
             Assert.That(Described(), Is.EqualTo(places[history.History.UndoCount]), way);
-            sync.Flush();
+            _sync!.Flush();
             Assert.That(Described(), Is.EqualTo(places[history.History.UndoCount]), $"{way}: nothing is left to be written");
         }
 
-        AssertPlace("both edits");
-        history.History.Undo();
-        history.History.Undo();
-        AssertPlace("undo, undo");
-        history.History.Redo();
-        history.History.Redo();
-        AssertPlace("redo, redo");
+        AssertPlace("all edits");
+        foreach (Action _ in edits)
+        {
+            history.History.Undo();
+            AssertPlace("undo");
+        }
+
+        foreach (Action _ in edits)
+        {
+            history.History.Redo();
+            AssertPlace("redo");
+        }
+
         history.History.JumpTo(0);
         AssertPlace("a jump back");
-        history.History.JumpTo(2);
+        history.History.JumpTo(edits.Length);
         AssertPlace("a jump forward");
         history.History.JumpTo(1);
         AssertPlace("a jump to between the edits");
+        history.History.Undo();
+        for (int i = 0; i < edits.Length; i++)
+        {
+            history.History.Redo();
+        }
+
+        AssertPlace("all redone at once");
+        foreach (Action _ in edits)
+        {
+            history.History.Undo();
+        }
+
+        AssertPlace("all undone at once");
+        return places;
     }
 
     [Test]
@@ -4254,6 +4293,784 @@ public sealed class HtmlCompositionSyncTests
 
         Assert.That(changes.Added, Is.Empty);
         Assert.That(again.Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
+    }
+
+    // ---------------------------------------------------------------- an element that takes a clip over from another one
+
+    // As the editor pastes a clip and makes the back piece of a split: a new element, which has its place before the scene has it.
+    private Element Paste(Element clip, double start, double? length = null, int? layer = null)
+    {
+        ObjectRegenerator.Regenerate(clip, out Element pasted);
+        pasted.Start.Value = MediaTime.FromSeconds(start);
+        pasted.Length.Value = length is { } seconds ? MediaTime.FromSeconds(seconds) : clip.Length.Value;
+        pasted.ZIndex.Value = layer ?? clip.ZIndex.Value;
+        _scene.Children.Add(pasted);
+        return pasted;
+    }
+
+    // The front piece is trimmed, and the back piece is a new element.
+    private Element Split(Element clip, double at)
+    {
+        double end = clip.Range.End.ToSeconds();
+        clip.Length.Value = MediaTime.FromSeconds(at) - clip.Start.Value;
+        return Paste(clip, at, end - at);
+    }
+
+    private void OpenAgain()
+    {
+        _sync!.Dispose();
+        _sync = new HtmlCompositionSync(_scene, _host) { Watches = false, WriteDelay = TimeSpan.FromHours(1), ReadDelay = TimeSpan.FromHours(1) };
+        _sync.Start();
+    }
+
+    private static (double Start, double Length) TimeOf(Element element) => (element.Start.Value.ToSeconds(), element.Length.Value.ToSeconds());
+
+    [Test]
+    public void A_clip_that_is_cut_and_pasted_at_another_time_stays_there_and_the_file_says_so()
+    {
+        HtmlCompositionSync sync = Place();
+        Element title = At("title");
+        _scene.RemoveChild(title);
+        sync.Flush();
+        Assert.That(Text, Is.EqualTo(Composition), "a clip that was deleted stays in the file as it is");
+
+        Element pasted = Paste(title, 6);
+        sync.Flush();
+
+        AssertOnlyChange(Composition, Text, "data-start=\"1\"", "data-start=\"6\"");
+        At("intro").Length.Value = MediaTime.FromSeconds(2);
+        sync.Flush();
+        Assert.That(TimeOf(pasted), Is.EqualTo((6d, 4d)), "after an edit of another clip");
+        OpenAgain();
+        Assert.That(TimeOf(pasted), Is.EqualTo((6d, 4d)), "after the scene was opened again");
+    }
+
+    [Test]
+    public void A_clip_that_was_pasted_stays_where_the_file_is_read_before_it_is_written()
+    {
+        HtmlCompositionSync sync = Place();
+        Element title = At("title");
+        _scene.RemoveChild(title);
+        Element pasted = Paste(title, 6);
+
+        // An agent adds a clip before the paste was written.
+        File.WriteAllText(_file, Composition.Replace("</div>", Outro + "</div>"));
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+        Assert.That(changes.Added, Is.EqualTo(new[] { "outro" }));
+        Assert.That(TimeOf(pasted), Is.EqualTo((6d, 4d)));
+        sync.Flush();
+
+        Assert.That(Text, Is.EqualTo(Edit(Composition, "data-start=\"1\"", "data-start=\"6\"").Replace("</div>", Outro + "</div>")));
+        Assert.That(TimeOf(pasted), Is.EqualTo((6d, 4d)));
+    }
+
+    [Test]
+    public void A_clip_that_somebody_else_moved_in_the_file_while_it_was_cut_stays_where_it_is_pasted()
+    {
+        HtmlCompositionSync sync = Place();
+        Element title = At("title");
+        _scene.RemoveChild(title);
+        File.WriteAllText(_file, Edit(Composition, "data-start=\"1\"", "data-start=\"3\""));
+        sync.Reconcile(_file);
+
+        Element pasted = Paste(title, 6);
+        sync.Flush();
+
+        AssertOnlyChange(Composition, Text, "data-start=\"1\"", "data-start=\"6\"");
+        Assert.That(TimeOf(pasted), Is.EqualTo((6d, 4d)));
+    }
+
+    [Test]
+    public void The_back_piece_of_a_split_stays_where_it_is_when_the_front_piece_is_deleted()
+    {
+        HtmlCompositionSync sync = Place();
+        Element front = At("title");
+        Element back = Split(front, 2);
+        sync.Flush();
+        AssertOnlyChange(Composition, Text, "data-start=\"1\" data-duration=\"4\"", "data-start=\"1\" data-duration=\"1\"");
+
+        _scene.RemoveChild(front);
+        sync.Flush();
+
+        AssertOnlyChange(Composition, Text, "data-start=\"1\" data-duration=\"4\"", "data-start=\"2\" data-duration=\"3\"");
+        sync.Reconcile(_file);
+        OpenAgain();
+        Assert.That(TimeOf(back), Is.EqualTo((2d, 3d)));
+    }
+
+    // As the removal of silence does it: the element goes, and its pieces come in the same step.
+    [Test]
+    public void The_pieces_that_a_clip_is_replaced_by_stay_where_they_are()
+    {
+        HtmlCompositionSync sync = Place();
+        Element title = At("title");
+        _scene.RemoveChild(title);
+        Element[] pieces = [Paste(title, 1.5, 1), Paste(title, 3, 2)];
+        sync.Flush();
+        sync.Reconcile(_file);
+        OpenAgain();
+
+        Assert.That(pieces.Select(TimeOf), Is.EqualTo(new[] { (1.5, 1d), (3d, 2d) }));
+        Assert.That(Text, Does.Contain("data-start=\"1.5\" data-duration=\"1\"").Or.Contain("data-start=\"3\" data-duration=\"2\""));
+    }
+
+    [Test]
+    public void The_clips_of_a_composition_stay_where_they_are_when_all_of_it_is_cut_and_pasted_later()
+    {
+        HtmlCompositionSync sync = Place();
+        using var history = new HistoryHarness(_scene);
+        string[] before = Described();
+        Element[] cut = [.. _scene.Children];
+        foreach (Element element in cut)
+        {
+            _scene.RemoveChild(element);
+        }
+
+        history.History.Commit();
+        Element[] pasted = [.. cut.Select(element => Paste(element, element.Start.Value.ToSeconds() + 2))];
+        history.History.Commit();
+        string[] after = Described();
+
+        sync.ReadAdded();
+        sync.Flush();
+        sync.Reconcile(_file);
+        history.History.Commit();
+
+        Assert.That(Described(), Is.EqualTo(after));
+        Assert.That(Text, Is.EqualTo(
+            Edit(Edit(Composition, "data-start=\"0\"   data-duration=\"3\"", "data-start=\"2\"   data-duration=\"3\""), "data-start=\"1\"", "data-start=\"3\"")),
+            "the clip that follows another one goes on following it");
+        Assert.That(pasted.Select(element => _scene.Children.Contains(element)), Has.All.True);
+
+        string written = Text;
+        history.History.Undo();
+        sync.Flush();
+        Assert.That(_scene.Children, Is.Empty);
+        Assert.That(Text, Is.EqualTo(Composition), "the clips are where they were when the composition is added again");
+        AssertRedone();
+        for (int i = 0; i < 2; i++)
+        {
+            UndoAll(history);
+            sync.Flush();
+            sync.Reconcile(_file);
+            Assert.That(Described(), Is.EqualTo(before));
+            Assert.That(Text, Is.EqualTo(Composition));
+            AssertRedone();
+        }
+
+        void AssertRedone()
+        {
+            while (history.History.CanRedo)
+            {
+                history.History.Redo();
+            }
+
+            sync.ReadAdded();
+            sync.Flush();
+            sync.Reconcile(_file);
+            Assert.That(Described(), Is.EqualTo(after), "redone");
+            Assert.That(Text, Is.EqualTo(written));
+        }
+    }
+
+    // The sync remembers nothing of what such elements were given.
+    [Test]
+    public void The_sound_of_a_video_stays_on_its_layer_when_its_composition_is_cut_and_pasted_or_added_again([Values] bool isPasted)
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element[] cut = RemoveAll();
+        if (isPasted)
+        {
+            Array.ForEach(cut, element => Paste(element, element.Start.Value.ToSeconds()));
+        }
+        else
+        {
+            AddMediaAgain();
+        }
+
+        sync.ReadAdded();
+        sync.Flush();
+        At("demo (audio)").ZIndex.Value = 8;
+        At("logo").Start.Value = MediaTime.FromSeconds(2);
+
+        sync.Flush();
+        sync.Reconcile(_media);
+
+        Assert.That(At("demo (audio)").ZIndex.Value, Is.EqualTo(8));
+    }
+
+    [Test]
+    public void A_composition_that_is_added_again_where_a_locked_layer_is_in_its_way_leaves_its_file_as_it_is()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        int layer = At("demo").ZIndex.Value;
+        RemoveAll();
+        LockLayer(1);
+
+        AddMediaAgain();
+        sync.ReadAdded();
+        sync.Flush();
+
+        Assert.That(At("demo").ZIndex.Value, Is.EqualTo(layer + 1));
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(MediaComposition));
+    }
+
+    private Element[] RemoveAll()
+    {
+        Element[] elements = [.. _scene.Children];
+        foreach (Element element in elements)
+        {
+            _scene.RemoveChild(element);
+        }
+
+        return elements;
+    }
+
+    private void AddMediaAgain()
+        => HtmlCompositionImporter.Add(
+            _scene, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services), _host.GetElementUri, autoAdjustDuration: true);
+
+    // Undo brings the back piece of the split first, which does not follow the file.
+    [Test]
+    public void Undo_takes_back_a_split_before_all_of_the_composition_was_cut_and_pasted()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
+        _host.History = history.History;
+        string[] Times() => [.. _scene.Children.Select(e => $"{e.Name.Value}: {TimeOf(e)}").Order(StringComparer.Ordinal)];
+        string[] before = Times();
+        SplitVideo([At("demo"), At("demo (audio)")]);
+        history.History.Commit();
+        Element[] cut = RemoveAll();
+        history.History.Commit();
+        Array.ForEach(cut, element => Paste(element, element.Start.Value.ToSeconds() + 1));
+        history.History.Commit();
+        sync.ReadAdded();
+        sync.Flush();
+
+        UndoAll(history);
+
+        Assert.That(Times(), Is.EqualTo(before));
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(MediaComposition));
+    }
+
+    [Test]
+    public void A_clip_that_was_cut_when_the_scene_was_opened_stays_where_it_is_pasted()
+    {
+        Place();
+        Element title = At("title");
+        _scene.RemoveChild(title);
+        OpenAgain();
+        Element pasted = Paste(title, 6);
+        At("intro").Length.Value = MediaTime.FromSeconds(2);
+
+        _sync!.Flush();
+        _sync.Reconcile(_file);
+
+        Assert.That(TimeOf(pasted), Is.EqualTo((6d, 4d)));
+        Assert.That(Text, Does.Contain("data-start=\"6\""));
+    }
+
+    [Test]
+    public void A_clip_that_was_pasted_while_the_file_was_away_is_written_once_it_is_back()
+    {
+        HtmlCompositionSync sync = Place();
+        using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
+        Element title = At("title");
+        _scene.RemoveChild(title);
+        history.History.Commit();
+        string away = _file + ".away";
+        File.Move(_file, away);
+        Element pasted = Paste(title, 6);
+        history.History.Commit();
+        File.Move(away, _file);
+
+        sync.Reconcile(_file);
+        sync.Flush();
+
+        Assert.That(TimeOf(pasted), Is.EqualTo((6d, 4d)));
+        AssertOnlyChange(Composition, Text, "data-start=\"1\"", "data-start=\"6\"");
+    }
+
+    [Test]
+    public void A_clip_that_was_locked_when_the_scene_was_opened_stays_where_it_is_pasted([Values] bool isMovedInTheFile)
+    {
+        Place();
+        Element title = At("title");
+        LockLayer(title.ZIndex.Value);
+        if (isMovedInTheFile)
+        {
+            File.WriteAllText(_file, Edit(Composition, "data-start=\"1\"", "data-start=\"3\""));
+        }
+
+        OpenAgain();
+        Assert.That(TimeOf(title), Is.EqualTo((1d, 4d)));
+        _scene.Layers.Clear();
+        _scene.RemoveChild(title);
+        Element pasted = Paste(title, 6);
+        At("intro").Length.Value = MediaTime.FromSeconds(2);
+
+        _sync!.Flush();
+        _sync.Reconcile(_file);
+
+        Assert.That(TimeOf(pasted), Is.EqualTo((6d, 4d)));
+        Assert.That(Text, Does.Contain("data-start=\"6\""));
+    }
+
+    [Test]
+    public void The_volume_of_a_copy_of_a_video_is_written_once_the_copy_takes_the_clip_over()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element[] original = [At("demo"), At("demo (audio)")];
+        Element[] copy = [.. original.Select(element => Paste(element, 5))];
+        copy[1].Objects.OfType<Sound>().Single().Gain.Value = 25;
+        sync.Flush();
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(MediaComposition), "what is done to a copy is its own");
+
+        foreach (Element element in original)
+        {
+            _scene.RemoveChild(element);
+        }
+
+        sync.Flush();
+
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(Edit(
+            Edit(MediaComposition, "data-volume=\"0.5\"", "data-volume=\"0.25\""), "data-start=\"0\" data-duration=\"4\"", "data-start=\"5\" data-duration=\"4\"")));
+    }
+
+    // As the removal of silence leaves a video: each piece is a picture and a sound.
+    [Test]
+    public void The_picture_and_the_sound_of_each_piece_of_a_video_stay_together()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element[] cut = [At("demo"), At("demo (audio)")];
+        foreach (Element element in cut)
+        {
+            _scene.RemoveChild(element);
+        }
+
+        (double, double)[] times = [(0.5, 1), (2, 0.5), (3, 1)];
+        List<(Element Element, double Offset)> pieces = [];
+        foreach ((double start, double length) in times)
+        {
+            foreach (Element element in cut)
+            {
+                Element piece = Paste(element, start, length);
+                SetOffset(piece, start + 1);
+                pieces.Add((piece, start + 1));
+            }
+        }
+
+        sync.Flush();
+        sync.Reconcile(_media);
+        OpenAgain();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(pieces.Select(piece => TimeOf(piece.Element)), Is.EqualTo(times.SelectMany(time => new[] { time, time })));
+            Assert.That(pieces.Select(piece => OffsetOf(piece.Element)), Is.EqualTo(pieces.Select(piece => piece.Offset)));
+        }
+    }
+
+    private static IProperty<MediaTime> OffsetPropertyOf(Element element)
+        => element.Objects.OfType<SourceVideo>().SingleOrDefault()?.OffsetPosition ?? element.Objects.OfType<Sound>().Single().OffsetPosition;
+
+    private static double OffsetOf(Element element) => OffsetPropertyOf(element).Value.ToSeconds();
+
+    private static void SetOffset(Element element, double seconds) => OffsetPropertyOf(element).Value = MediaTime.FromSeconds(seconds);
+
+    [Test]
+    public void The_offset_of_the_back_piece_of_a_video_is_written_when_the_front_piece_is_deleted()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element[] front = [At("demo"), At("demo (audio)")];
+        Element[] back = SplitVideo(front);
+        sync.Flush();
+        foreach (Element piece in front)
+        {
+            _scene.RemoveChild(piece);
+        }
+
+        sync.Flush();
+        sync.Reconcile(_media);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(File.ReadAllText(_media), Is.EqualTo(MediaComposition
+                .Replace("src=\"a.mp4\" data-start=\"0\" data-duration=\"4\"", "src=\"a.mp4\" data-start=\"2\" data-duration=\"2\"")
+                .Replace("data-media-start=\"1\"", "data-media-start=\"3\"")));
+            Assert.That(back.Select(TimeOf), Has.All.EqualTo((2d, 2d)));
+            Assert.That(back.Select(OffsetOf), Has.All.EqualTo(3d));
+        }
+    }
+
+    // As where only the picture is moved, onto a copy of the video.
+    [Test]
+    public void The_sound_of_a_video_goes_on_following_its_picture_where_a_copy_of_the_video_is()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element[] original = [At("demo"), At("demo (audio)")];
+        Element[] copy = [.. original.Select(element => Paste(element, 5))];
+        sync.Flush();
+        original[0].Start.Value = MediaTime.FromSeconds(5);
+        sync.Flush();
+
+        SetOffset(original[0], 2);
+        sync.Flush();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((TimeOf(original[1]), OffsetOf(original[1])), Is.EqualTo(((5d, 4d), 2d)));
+            Assert.That(copy.Select(OffsetOf), Has.All.EqualTo(1d));
+        }
+    }
+
+    [Test]
+    public void The_sound_that_is_left_of_a_video_stays_where_it_is_when_the_video_is_pasted_again()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element[] original = [At("demo"), At("demo (audio)")];
+        _scene.RemoveChild(original[0]);
+        sync.Flush();
+
+        Element[] pasted = [.. original.Select(element => Paste(element, 5))];
+        sync.Flush();
+        sync.Reconcile(_media);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TimeOf(original[1]), Is.EqualTo((0d, 4d)));
+            Assert.That(pasted.Select(TimeOf), Has.All.EqualTo((5d, 4d)));
+        }
+    }
+
+    [Test]
+    public void The_sounds_of_the_pieces_of_a_video_stay_where_they_are_when_their_pictures_are_deleted()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element[] front = [At("demo"), At("demo (audio)")];
+        Element[] back = SplitVideo(front);
+        sync.Flush();
+        foreach (Element picture in new[] { front[0], back[0] })
+        {
+            _scene.RemoveChild(picture);
+            sync.Flush();
+        }
+
+        File.WriteAllText(_media, Edit(File.ReadAllText(_media), "<html>", "<html lang=\"en\">"));
+        sync.Reconcile(_media);
+
+        Assert.That(new[] { front[1], back[1] }.Select(sound => (TimeOf(sound), OffsetOf(sound))), Is.EqualTo(new[] { ((0d, 2d), 1d), ((2d, 2d), 3d) }));
+    }
+
+    [Test]
+    public void Each_place_in_the_history_is_as_it_was_where_a_copy_of_an_audio_clip_takes_the_clip_over()
+    {
+        WriteMediaFiles();
+        _media = Path.Combine(_folder, "media.html");
+        File.WriteAllText(_media, Edit(
+            MediaComposition,
+            """<img id="logo" src="a.png" data-start="1" data-duration="3" data-track-index="2">""",
+            """<audio id="music" src="m.mp3" data-start="1" data-duration="3" data-track-index="2"></audio>"""));
+        Place(file: _media);
+        Element music = At("music");
+        List<string> places = AssertEachPlaceInTheHistory(() => Paste(music, 6), () => _scene.RemoveChild(music));
+        Assert.That(places[^1], Does.Contain("""src="m.mp3" data-start="6" """));
+    }
+
+    // The sound has followed the file before there was a picture.
+    [Test]
+    public void The_sound_of_an_audio_clip_that_became_a_video_stays_with_the_picture_beside_a_copy()
+    {
+        const string Video = """<video id="demo" src="a.mp4" data-start="0" data-duration="4" data-has-audio="true" data-media-start="1" data-volume="0.5" data-track-index="1"></video>""";
+        WriteMediaFiles();
+        _media = Path.Combine(_folder, "media.html");
+        File.WriteAllText(_media, Edit(MediaComposition, Video, """<audio id="demo" src="m.mp3" data-start="0" data-duration="4" data-track-index="1"></audio>"""));
+        HtmlCompositionSync sync = Place(file: _media);
+        File.WriteAllText(_media, MediaComposition);
+        sync.Reconcile(_media);
+        Element[] original = [.. _scene.Children.Where(e => e.Objects.Any(obj => obj is SourceVideo or Sound))];
+        Assert.That(original, Has.Length.EqualTo(2));
+        Element[] copy = [.. original.Select(element => Paste(element, 5))];
+        sync.Flush();
+
+        File.WriteAllText(_media, Edit(MediaComposition, "<html>", "<html lang=\"en\">"));
+        sync.Reconcile(_media);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(original.Select(TimeOf), Has.All.EqualTo((0d, 4d)));
+            Assert.That(copy.Select(TimeOf), Has.All.EqualTo((5d, 4d)));
+        }
+    }
+
+    [Test]
+    public void The_sound_of_the_front_piece_of_a_video_stays_where_it_is_when_only_its_picture_is_deleted()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element[] front = [At("demo"), At("demo (audio)")];
+        Element[] back = SplitVideo(front);
+        sync.Flush();
+        _scene.RemoveChild(front[0]);
+
+        sync.Flush();
+        sync.Reconcile(_media);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((TimeOf(front[1]), OffsetOf(front[1])), Is.EqualTo(((0d, 2d), 1d)));
+            Assert.That(back.Select(piece => (TimeOf(piece), OffsetOf(piece))), Has.All.EqualTo(((2d, 2d), 3d)));
+        }
+    }
+
+    private Element[] SplitVideo(Element[] front)
+    {
+        Element[] back = [.. front.Select(piece => Split(piece, 2))];
+        foreach (Element piece in back)
+        {
+            SetOffset(piece, 3);
+        }
+
+        return back;
+    }
+
+    [Test]
+    public void Each_place_in_the_history_is_as_it_was_where_the_front_piece_of_a_video_is_deleted()
+    {
+        PlaceMedia();
+        Element[] front = [At("demo"), At("demo (audio)")];
+        List<string> places = AssertEachPlaceInTheHistory(
+            () => SplitVideo(front),
+            () =>
+            {
+                foreach (Element piece in front)
+                {
+                    _scene.RemoveChild(piece);
+                }
+            });
+        Assert.That(places[^1], Does.Contain("data-start=\"2\" data-duration=\"2\" data-has-audio=\"true\" data-media-start=\"3\""));
+    }
+
+    [Test]
+    public void Each_place_in_the_history_is_as_it_was_where_a_clip_that_another_one_follows_is_cut_and_pasted()
+    {
+        Place();
+        Element intro = At("intro");
+        List<string> places = AssertEachPlaceInTheHistory(() => _scene.RemoveChild(intro), () => Paste(intro, 5));
+        Assert.That(places[1], Does.EndWith(Composition));
+        Assert.That(places[2], Does.EndWith(Edit(Composition, "data-start=\"0\"   data-duration=\"3\"", "data-start=\"5\"   data-duration=\"3\"")));
+    }
+
+    [Test]
+    public void Each_place_in_the_history_is_as_it_was_where_a_clip_that_follows_another_one_is_cut_and_pasted()
+    {
+        Place();
+        Element next = At("next");
+        List<string> places = AssertEachPlaceInTheHistory(
+            () => _scene.RemoveChild(next), () => Paste(next, 8), () => At("intro").Length.Value = MediaTime.FromSeconds(2));
+        Assert.That(places[2], Does.EndWith(Edit(Composition, "intro + 0.5", "intro + 5")));
+    }
+
+    // The page paints the clips in another order then, which is written as a z-index.
+    [Test]
+    public void Each_place_in_the_history_is_as_it_was_where_a_clip_is_pasted_over_another_one()
+    {
+        Place();
+        Element intro = At("intro");
+        List<string> places = AssertEachPlaceInTheHistory(
+            () => _scene.RemoveChild(intro), () => Paste(intro, 0.5, layer: At("title").ZIndex.Value + 1));
+        Assert.That(places[2], Does.Contain("z-index"));
+        Assert.That(places[0], Does.Not.Contain("z-index"));
+    }
+
+    // The clip that was under it is given the z-index, so that the page goes on painting it over the one that comes later in the file.
+    [Test]
+    public void Each_place_in_the_history_is_as_it_was_where_a_clip_is_pasted_under_another_one()
+    {
+        Place();
+        Element title = At("title");
+        List<string> places = AssertEachPlaceInTheHistory(
+            () => _scene.RemoveChild(title), () => Paste(title, 4, layer: At("film").ZIndex.Value + 1));
+        Assert.That(places[2], Does.Contain("z-index"));
+        Assert.That(places[0], Does.Not.Contain("z-index"));
+    }
+
+    [Test]
+    public void Each_place_in_the_history_is_as_it_was_where_a_clip_is_cut_and_pasted_again_and_again()
+    {
+        Place();
+        Element title = At("title");
+        AssertEachPlaceInTheHistory(
+            () => _scene.RemoveChild(title),
+            () => Paste(title, 5, layer: title.ZIndex.Value + 1),
+            () => _scene.RemoveChild(At("title")),
+            () => Paste(title, 8, length: 2),
+            () => At("title").Objects.Add(new RectShape()),
+            () => At("title").Start.Value = MediaTime.FromSeconds(9));
+    }
+
+    [Test]
+    public void Each_place_in_the_history_is_as_it_was_where_one_of_two_pasted_clips_is_deleted()
+    {
+        Place();
+        Element intro = At("intro");
+        Element? first = null;
+        AssertEachPlaceInTheHistory(
+            () => _scene.RemoveChild(intro),
+            () => first = Paste(intro, 5),
+            () => Paste(intro, 7),
+            () => _scene.RemoveChild(first!));
+    }
+
+    [Test]
+    public void Each_place_in_the_history_is_as_it_was_where_a_clip_is_cut_and_pasted_that_somebody_else_had_moved()
+    {
+        HtmlCompositionSync sync = Place();
+        string moved = Edit(Composition, "data-start=\"1\"", "data-start=\"3\"");
+        File.WriteAllText(_file, moved);
+        sync.Reconcile(_file);
+        Element title = At("title");
+        List<string> places = AssertEachPlaceInTheHistory(
+            () => _scene.RemoveChild(title), () => Paste(title, 6), () => At("intro").Length.Value = MediaTime.FromSeconds(2));
+        Assert.That(places[2], Does.EndWith(Edit(moved, "data-start=\"3\"", "data-start=\"6\"")));
+    }
+
+    [Test]
+    public void Each_place_in_the_history_is_as_it_was_where_a_clip_that_says_nothing_of_its_length_is_cut_and_pasted([Values(6, 12)] int start)
+    {
+        string endless = Edit(Composition, "data-start=\"1\" data-duration=\"4\"", "data-start=\"1\"");
+        File.WriteAllText(_file, endless);
+        Place();
+        Element title = At("title");
+        List<string> places = AssertEachPlaceInTheHistory(() => _scene.RemoveChild(title), () => Paste(title, start));
+        Assert.That(places[2], Does.EndWith(Edit(endless, "data-start=\"1\"", $"data-start=\"{start}\"")));
+    }
+
+    [Test]
+    public void A_clip_that_says_nothing_of_its_length_is_given_one_where_the_page_ends_with_a_clip_that_the_same_write_moves()
+    {
+        string endless = Edit(
+            Edit(Composition, "data-start=\"1\" data-duration=\"4\"", "data-start=\"1\""), "data-start=\"0\" data-duration=\"10\"", "data-start=\"0\"");
+        File.WriteAllText(_file, endless);
+        HtmlCompositionSync sync = Place();
+        Element title = At("title");
+        double end = title.Range.End.ToSeconds();
+        title.Start.Value = MediaTime.FromSeconds(2);
+        title.Length.Value = MediaTime.FromSeconds(end - 2);
+        At("next").Length.Value = MediaTime.FromSeconds(6);
+
+        sync.Flush();
+
+        Assert.That(TimeOf(title), Is.EqualTo((2d, end - 2)));
+    }
+
+    [Test]
+    public void Undo_of_a_move_that_somebody_else_made_leaves_a_clip_that_says_nothing_of_its_length_as_it_is()
+    {
+        string endless = Edit(Composition, "data-start=\"1\" data-duration=\"4\"", "data-start=\"1\"");
+        File.WriteAllText(_file, endless);
+        HtmlCompositionSync sync = Place();
+        using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
+        _host.History = history.History;
+        File.WriteAllText(_file, Edit(endless, "data-start=\"1\"", "data-start=\"2\""));
+        sync.Reconcile(_file);
+        Assert.That(TimeOf(At("title")), Is.EqualTo((2d, 8d)));
+
+        history.History.Undo();
+
+        Assert.That(TimeOf(At("title")), Is.EqualTo((1d, 9d)));
+        Assert.That(Text, Is.EqualTo(endless));
+    }
+
+    [Test]
+    public void Undo_of_a_paste_leaves_what_else_was_written_since_in_the_file()
+    {
+        HtmlCompositionSync sync = Place();
+        using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
+        _host.History = history.History;
+        Element intro = At("intro");
+        _scene.RemoveChild(intro);
+        history.History.Commit();
+        Paste(intro, 5);
+        history.History.Commit();
+        Assert.That(TimeOf(At("next")), Is.EqualTo((8.5, 3d)));
+        string Repainted(string text) => Edit(text, "#101010", "#202020");
+        File.WriteAllText(_file, Repainted(Text));
+        sync.Reconcile(_file);
+
+        history.History.Undo();
+
+        Assert.That(Text, Is.EqualTo(Repainted(Composition)));
+        Assert.That(TimeOf(At("next")), Is.EqualTo((3.5, 3d)));
+    }
+
+    // Undo of the speed writes the one that the file had not said.
+    [Test]
+    public void Undo_of_a_paste_takes_the_time_back_also_where_an_edit_has_left_another_attribute()
+    {
+        PlaceMedia();
+        using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
+        Element[] cut = [At("demo"), At("demo (audio)")];
+        Array.ForEach(cut, element => _scene.RemoveChild(element));
+        history.History.Commit();
+        Element[] pasted = [.. cut.Select(element => Paste(element, 5))];
+        history.History.Commit();
+        pasted[0].Objects.OfType<SourceVideo>().Single().Speed.Value = 200;
+        history.History.Commit();
+        history.History.Undo();
+        Assert.That(File.ReadAllText(_media), Does.Contain("data-start=\"5\"").And.Contain("data-playback-rate=\"1\""));
+
+        history.History.Undo();
+
+        Assert.That(File.ReadAllText(_media).Replace(" data-playback-rate=\"1\"", string.Empty), Is.EqualTo(MediaComposition));
+    }
+
+    [Test]
+    public void Undo_of_a_paste_leaves_an_earlier_edit_that_was_written_with_it()
+    {
+        HtmlCompositionSync sync = Place();
+        using var history = new HistoryHarness(_scene);
+        At("title").Start.Value = MediaTime.FromSeconds(2);
+        history.History.Commit();
+        Element intro = At("intro");
+        _scene.RemoveChild(intro);
+        Paste(intro, 5);
+        history.History.Commit();
+        sync.Flush();
+
+        history.History.Undo();
+        sync.Flush();
+
+        AssertOnlyChange(Composition, Text, "data-start=\"1\"", "data-start=\"2\"");
+        Assert.That(TimeOf(At("title")), Is.EqualTo((2d, 4d)));
+    }
+
+    [Test]
+    public void A_clip_that_undo_brings_back_is_where_it_was_also_when_somebody_else_has_moved_it_since()
+    {
+        HtmlCompositionSync sync = Place();
+        using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
+        _scene.RemoveChild(At("title"));
+        history.History.Commit();
+        File.WriteAllText(_file, Edit(Composition, "data-start=\"1\"", "data-start=\"3\""));
+        sync.Reconcile(_file);
+
+        history.History.Undo();
+        sync.Reconcile(_file);
+
+        Assert.That(TimeOf(At("title")), Is.EqualTo((1d, 4d)));
+        Assert.That(Text, Is.EqualTo(Composition));
+    }
+
+    [Test]
+    public void Each_place_in_the_history_is_as_it_was_where_a_copy_or_a_back_piece_takes_the_clip_over([Values] bool isSplit)
+    {
+        Place();
+        Element intro = At("intro");
+        List<string> places = AssertEachPlaceInTheHistory(
+            () => _ = isSplit ? Split(intro, 1) : Paste(intro, 6),
+            () => _scene.RemoveChild(intro));
+        Assert.That(places[^1], Does.Contain(isSplit ? "data-start=\"1\"   data-duration=\"2\"" : "data-start=\"6\"   data-duration=\"3\""));
     }
 
     [Test]
