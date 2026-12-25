@@ -130,18 +130,36 @@ internal static class PreviewFrameRenderer
         bool isLinear = image.ColorSpace?.GammaIsLinear == true;
         bool needsToneMapping = isLinear && tmOperator != UIToneMappingOperator.None && s_toneMappingEffect != null;
 
+        // Cubic image sampling clamps RGB to alpha before the tone mapper can see HDR values.
+        if (needsToneMapping && sampling.UseCubic)
+            sampling = new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear);
+
+        var context = canvas.Context as GRContext;
+        // A GPU shader cannot sample a frame larger than the GPU's textures, so that one is tone mapped in main memory.
+        if (needsToneMapping && context is not null
+            && Math.Max(image.Width, image.Height) > context.MaxTextureSize)
+        {
+            DrawThroughMainMemory(canvas, image, sourceRect, destRect, interpolationMode, tmOperator, tmExposure);
+            return;
+        }
+
+        // Skia builds the mipmaps of an image in main memory on the CPU, hundreds of milliseconds for a 1920 x 1080
+        // half-float frame, and leaves those of a texture to the GPU. So a GPU canvas draws from an upload of the
+        // frame, which reads its pixels before this call returns and gives null if the upload fails.
+        using SKImage? texture = context is not null && sampling.Mipmap != SKMipmapMode.None && !image.IsTextureBacked
+            ? image.ToTextureImage(context, mipmapped: false)
+            : null;
+        SKImage drawn = texture ?? image;
+
         if (needsToneMapping)
         {
-            // Cubic image sampling clamps RGB to alpha before the tone mapper can see HDR values.
-            if (sampling.UseCubic)
-                sampling = new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear);
             float scaleX = sourceRect.Width / destRect.Width;
             float scaleY = sourceRect.Height / destRect.Height;
             float transX = sourceRect.Left - destRect.Left * scaleX;
             float transY = sourceRect.Top - destRect.Top * scaleY;
             var localMatrix = SKMatrix.CreateScaleTranslation(1 / scaleX, 1 / scaleY, transX, transY);
 
-            using var imageShader = image.ToShader(
+            using var imageShader = drawn.ToShader(
                 SKShaderTileMode.Clamp, SKShaderTileMode.Clamp,
                 sampling, localMatrix);
             using var uniforms = new SKRuntimeEffectUniforms(s_toneMappingEffect!);
@@ -160,7 +178,33 @@ internal static class PreviewFrameRenderer
         else
         {
             using var paint = BitmapView.CreatePreviewPaint(isLinear ? s_linearToSrgb : null);
-            canvas.DrawImage(image, sourceRect, destRect, sampling, paint);
+            canvas.DrawImage(drawn, sourceRect, destRect, sampling, paint);
         }
+    }
+
+    // Draws the destination's visible part onto a surface in main memory, pixel for pixel, and that picture onto the
+    // canvas.
+    private static void DrawThroughMainMemory(SKCanvas canvas, SKImage image, SKRect sourceRect, SKRect destRect,
+        BitmapInterpolationMode interpolationMode, UIToneMappingOperator tmOperator, float tmExposure)
+    {
+        SKMatrix matrix = canvas.TotalMatrix;
+        SKRectI bounds = SKRectI.Ceiling(matrix.MapRect(destRect), outwards: true);
+        bounds.Intersect(canvas.DeviceClipBounds);
+        if (bounds.Width <= 0 || bounds.Height <= 0)
+            return;
+
+        using var surface = SKSurface.Create(
+            new SKImageInfo(bounds.Width, bounds.Height, SKColorType.Bgra8888, SKAlphaType.Premul));
+        if (surface is null)
+            return;
+
+        surface.Canvas.Translate(-bounds.Left, -bounds.Top);
+        surface.Canvas.Concat(in matrix);
+        Draw(surface.Canvas, image, sourceRect, destRect, interpolationMode, tmOperator, tmExposure);
+        using SKImage picture = surface.Snapshot();
+        canvas.Save();
+        canvas.ResetMatrix();
+        canvas.DrawImage(picture, bounds.Left, bounds.Top, SKSamplingOptions.Default, null);
+        canvas.Restore();
     }
 }
