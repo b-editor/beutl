@@ -126,7 +126,7 @@ internal sealed class MovementViewModel : IDisposable
 
         if (_editor.GetService<Scene>() is { } scene)
         {
-            // Nothing is shown at the end of the scene itself, and after its last frame a loop begins again.
+            // Nothing is shown at the end of the scene itself.
             Rational rate = scene.GetFrameRate();
             long end = (scene.Start.Value + scene.Duration.Value).ToFrame(rate, MidpointRounding.ToPositiveInfinity);
             var last = MediaTime.FromFrames(end - 1, rate);
@@ -136,7 +136,7 @@ internal sealed class MovementViewModel : IDisposable
         MediaTime before = _clock.CurrentTime.Value;
         await _player.Pause();
         _clock.Seek(from);
-        _player.Play();
+        _player.PlayOnce();
         await _clock.CurrentTime.Where(time => time >= to).Select(_ => 0)
             .Merge(_player.IsPlaying.SkipWhile(playing => !playing).Where(playing => !playing).Select(_ => 0))
             .Take(1);

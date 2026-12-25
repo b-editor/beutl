@@ -14,6 +14,7 @@ using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
+using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
@@ -706,6 +707,26 @@ public sealed partial class ElementPanelTests
             Assert.That(end.PropertyAdapter.GetAttributes().OfType<NumberStepAttribute>().Single().SmallChange, Is.EqualTo(0.01));
             Assert.That(end.UnitSymbol, Is.EqualTo(field.UnitSymbol));
             Assert.That(end.HeaderWithoutUnit, Is.EqualTo(Strings.Movement_End));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_movement_is_played_alone_while_the_timeline_loops_another_range()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        var shape = (RectShape)panel.Object;
+        Animate(shape.Width, (1, 10), (1.4, 60));
+        panel.EditorContext.FindToolTab<TimelineTabViewModel>()!.FrameSelection.Value = new(MediaTime.Zero, MediaTime.FromSeconds(0.4));
+        panel.EditorContext.Player.IsLoopEnabled.Value = true;
+        using var movement = new MovementViewModel(panel.Editor(shape.Width));
+        var shown = new List<MediaTime>();
+        using IDisposable subscription = panel.Clock.CurrentTime.Subscribe(shown.Add);
+        await movement.PlayAsync().WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.Multiple(() =>
+        {
+            // Between where the playhead was and where it goes back to.
+            Assert.That(shown.Skip(1).SkipLast(1), Has.All.InRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1.5)));
+            Assert.That(panel.Clock.CurrentTime.Value, Is.EqualTo(MediaTime.Zero));
         });
     }
 

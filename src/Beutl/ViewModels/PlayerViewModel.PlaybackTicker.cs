@@ -168,7 +168,7 @@ public partial class PlayerViewModel
                     {
                         // ループ用に endFrame で打ち切る場合、音声側にも停止を伝える。
                         // ただし停止要求中はループの自然終端とみなさず、再開させない。
-                        if (!_owner._stopRequested && _owner.IsLoopEnabled.Value && reachedEnd
+                        if (!_owner._stopRequested && _owner.Loops && reachedEnd
                             && (_loop == null || _loop.ReachedNaturalEnd))
                         {
                             ReachedNaturalEnd = true;

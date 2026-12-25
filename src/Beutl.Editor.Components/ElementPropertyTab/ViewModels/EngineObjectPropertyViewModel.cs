@@ -147,8 +147,9 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
         {
             PropertyEditorGroupContext group => group.Properties.SelectMany(member => Names(member, isNested)).Prepend(group.GroupName),
             PropertyEditorViewModel editor => (isNested ? editor.EngineProperties.SelectMany(NestedNames) : []).Prepend(editor.Header),
-            ISharedEditorViewModel shared => shared.Properties.SelectMany(member => Names(member, isNested)),
-            _ => [],
+            null => [],
+            // An editor for several properties, such as the one that places a sound.
+            _ => PropertyEditorResolver.RegistrationOf(context)?.Properties.Select(property => property.DisplayName) ?? [],
         };
 
     // The names of the objects that property holds, and of their properties. An object it only refers to belongs elsewhere.
