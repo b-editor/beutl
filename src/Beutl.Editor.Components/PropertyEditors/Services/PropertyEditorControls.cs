@@ -239,10 +239,12 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
         if (viewModel is not (IConfigureUniformEditor { IsUniformEditorEnabled: { } isOne } and IVectorNumbers numbers)) return;
 
         editor.IsPoint = !numbers.IsSize;
+        int all = (1 << editor.Letters.Length) - 1;
         bool areSame = false;
-        viewModel.Own(numbers.AreSame.Subscribe(same =>
+        // One number cannot say that only the width of several elements is the same.
+        viewModel.Own(numbers.AreSame.CombineLatest(viewModel.DifferingComponents).Subscribe(sizes =>
         {
-            areSame = same;
+            areSame = sizes.First && ((sizes.Second & all) == 0 || (sizes.Second & all) == all);
             Part();
         }));
         isOne.Value = numbers.StartsAsOne && areSame;

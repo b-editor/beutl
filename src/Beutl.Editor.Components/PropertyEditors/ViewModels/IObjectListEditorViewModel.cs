@@ -19,6 +19,9 @@ internal interface IObjectListEditorViewModel : IObjectEditorCommands
     // Whether the property holds one object itself instead of a group of them, as older projects have it.
     IReadOnlyReactiveProperty<bool> HoldsOwnObject { get; }
 
+    // Whether the group it holds is off, and so are all objects in it.
+    IReadOnlyReactiveProperty<bool> IsGroupOff { get; }
+
     // Whether what the property holds could not be loaded, so that it can only be replaced or cleared.
     bool NeedsRepair { get; }
 

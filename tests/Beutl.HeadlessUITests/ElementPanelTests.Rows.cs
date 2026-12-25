@@ -170,6 +170,49 @@ public sealed partial class ElementPanelTests
     }
 
     [AvaloniaTest]
+    public async Task A_section_whose_objects_are_all_off_says_so_and_turns_them_on()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape { FilterEffect = { Value = new FilterEffectGroup { Children = { new Blur() } } } });
+        var shape = (RectShape)panel.Object;
+        foreach ((Control section, EngineObject group) in new (Control, EngineObject)[]
+                 {
+                     (panel.View.GetVisualDescendants().OfType<PlacementSection>().Single(), shape.Transform.Value!),
+                     (panel.View.GetVisualDescendants().OfType<ObjectListSection>().Single(), shape.FilterEffect.Value!),
+                 })
+        {
+            ToggleButton button = section.FindControl<ToggleButton>("groupVisibilityButton")!;
+            Assert.That(button.IsVisible, Is.False);
+            group.IsEnabled.Value = false;
+            panel.History.Commit("test setup");
+            HeadlessTestHelpers.Render(2);
+            Assert.That((button.IsVisible, button.IsChecked), Is.EqualTo((true, (bool?)false)));
+
+            HeadlessTestHelpers.Click(button);
+            HeadlessTestHelpers.Render(2);
+            Assert.That((group.IsEnabled.Value, button.IsVisible), Is.EqualTo((true, false)));
+            panel.History.Undo();
+            Assert.That(group.IsEnabled.Value, Is.False);
+            group.IsEnabled.Value = true;
+            HeadlessTestHelpers.Render(2);
+        }
+    }
+
+    [AvaloniaTest]
+    [TestCase(8, false)]
+    [TestCase(4, true)]
+    public async Task A_size_that_differs_between_elements_is_one_number_where_both_of_its_numbers_differ(float width, bool isOne)
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => Shape(8, 8), () => Shape(width, 4));
+        ((FilterEffectEditorViewModel)panel.EffectRows[0].DataContext!).IsExpanded.Value = true;
+        HeadlessTestHelpers.Render(4);
+        var sigma = (VectorEditorBase)panel.Field(((Blur)((RectShape)panel.Object).FilterEffect.Value!).Sigma);
+        Assert.That(sigma.IsUniformValue, Is.EqualTo(isOne));
+
+        static RectShape Shape(float width, float height)
+            => new() { FilterEffect = { Value = new Blur { Sigma = { Value = new Beutl.Graphics.Size(width, height) } } } };
+    }
+
+    [AvaloniaTest]
     public async Task A_row_that_the_search_hides_is_shown_when_it_is_asked_for()
     {
         using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
