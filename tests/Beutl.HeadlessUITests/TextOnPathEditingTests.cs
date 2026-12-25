@@ -65,7 +65,7 @@ public sealed class TextOnPathEditingTests
         ((FilterEffectGroup)text.FilterEffect.Value!).Children.Add(effect);
         await TestShell.AddElementAsync(editor, () => text, MediaTime.Zero, MediaTime.FromSeconds(4));
 
-        using var inspector = new ElementPropertyTabViewModel(editor);
+        using var inspector = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = true } };
         inspector.Element.Value = scene.Children.Single();
         var group = PropertyEditorTestHost.Flatten(inspector.Items.Single().Properties, includeGroups: false)
             .OfType<FilterEffectEditorViewModel>().Single();

@@ -1,6 +1,7 @@
 ﻿using Beutl.Audio.Effects;
 using Beutl.Editor.Components.EqualizerProperties.ViewModels;
 using Beutl.Editor.Components.EqualizerProperties.Views;
+using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.PropertyAdapters;
 
 namespace Beutl.Editor.Components.EqualizerProperties;
@@ -19,6 +20,6 @@ public sealed class EqualizerPropertiesExtension : PropertyEditorExtension
                 return eqProps.Length > 1 ? eqProps : [];
             },
             properties => new EqualizerPropertiesViewModel(properties),
-            _ => new EqualizerPropertiesEditor());
+            context => new EqualizerPropertiesEditor(PropertiesEditorViewModel.SurfaceOf(context)));
     }
 }

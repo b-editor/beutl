@@ -1,0 +1,163 @@
+<local:PresenterListItemEditor x:Class="Beutl.Editor.Components.PropertyEditors.Views.ObjectRow"
+                               xmlns="https://github.com/avaloniaui"
+                               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                               xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                               xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+                               xmlns:lang="using:Beutl.Language"
+                               xmlns:local="using:Beutl.Editor.Components.PropertyEditors.Views"
+                               xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                               xmlns:pe="using:Beutl.Controls.PropertyEditors"
+                               d:DesignHeight="450"
+                               d:DesignWidth="400"
+                               x:CompileBindings="False"
+                               mc:Ignorable="d">
+    <local:PresenterListItemEditor.Styles>
+        <!--  An object that is off keeps its row, which can turn it on again.  -->
+        <Style Selector="TextBlock.off">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+        </Style>
+    </local:PresenterListItemEditor.Styles>
+    <StackPanel>
+        <Grid x:Name="heading" IsVisible="{Binding !IsPresenter.Value, FallbackValue=True}">
+            <ToggleButton x:Name="reorderHandle"
+                          AutomationProperties.Name="{Binding ObjectName.Value}"
+                          IsChecked="{Binding IsExpanded.Value}"
+                          Theme="{StaticResource PropertyHeadingToggleButton}"
+                          ToolTip.Tip="{Binding HoverInfo.Value}" />
+
+            <!--  Over the button, which takes the clicks that no part of this wants.  -->
+            <Grid Margin="{StaticResource PropertyHeadingContentMargin}" ColumnDefinitions="Auto,*,Auto,Auto">
+                <TextBlock x:Name="nameText"
+                           VerticalAlignment="Center"
+                           Classes.off="{Binding !IsEnabled.Value}"
+                           IsHitTestVisible="False"
+                           Text="{Binding ObjectName.Value}"
+                           TextTrimming="CharacterEllipsis" />
+
+                <icons:FluentIcon x:Name="inactiveMark"
+                                  Grid.Column="2"
+                                  Margin="8,0,4,0"
+                                  VerticalAlignment="Center"
+                                  AutomationProperties.Name="{Binding InactiveReason.Value, FallbackValue={x:Null}}"
+                                  FontSize="16"
+                                  Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                  Icon="Warning"
+                                  IconVariant="Filled"
+                                  IsVisible="{Binding InactiveReason.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}"
+                                  ToolTip.Tip="{Binding InactiveReason.Value, FallbackValue={x:Null}}" />
+
+                <TextBlock x:Name="summaryText"
+                           Grid.Column="1"
+                           Margin="8,0,4,0"
+                           HorizontalAlignment="Right"
+                           VerticalAlignment="Center"
+                           FontSize="12"
+                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                           IsHitTestVisible="False"
+                           Text="{Binding Summary.Value}"
+                           TextTrimming="CharacterEllipsis" />
+
+                <StackPanel Grid.Column="3"
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="4">
+                    <Button x:Name="selectButton"
+                            Padding="0"
+                            AutomationProperties.Name="{x:Static lang:Strings.EditInFrame}"
+                            Classes="size-24x24"
+                            Click="SelectClick"
+                            IsVisible="{Binding CanSelectEffect.Value, FallbackValue=False}"
+                            Theme="{StaticResource TransparentButton}"
+                            ToolTip.Tip="{x:Static lang:Strings.EditInFrame}">
+                        <icons:FluentIcon FontSize="16" Icon="MyLocation" />
+                    </Button>
+
+                    <!--  What only an open row needs, so that shut rows stay quiet.  -->
+                    <Button x:Name="resetButton"
+                            Padding="0"
+                            AutomationProperties.Name="{x:Static lang:Strings.Reset}"
+                            Classes="size-24x24"
+                            Click="ResetClick"
+                            IsEnabled="{Binding CanEditProperty.Value}"
+                            Theme="{StaticResource TransparentButton}"
+                            ToolTip.Tip="{x:Static lang:Strings.Reset}">
+                        <Button.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="IsExpanded.Value" />
+                                <Binding FallbackValue="False" Path="CanResetProperties.Value" />
+                            </MultiBinding>
+                        </Button.IsVisible>
+                        <icons:FluentIcon FontSize="16" Icon="ArrowReset" />
+                    </Button>
+                    <Button x:Name="deleteButton"
+                            Padding="0"
+                            AutomationProperties.Name="{x:Static lang:Strings.Delete}"
+                            Classes="size-24x24"
+                            Click="DeleteClick"
+                            IsVisible="{Binding IsExpanded.Value}"
+                            Theme="{StaticResource TransparentButton}"
+                            ToolTip.Tip="{x:Static lang:Strings.Delete}">
+                        <icons:FluentIcon FontSize="16" Icon="Delete" />
+                    </Button>
+
+                    <ToggleButton x:Name="visibilityButton"
+                                  Padding="0"
+                                  Classes="size-24x24"
+                                  FontSize="16"
+                                  IsChecked="{Binding IsEnabled.Value}"
+                                  IsEnabled="{Binding CanEditProperty.Value}"
+                                  Theme="{StaticResource VisibilityToggleButtonStyle}" />
+                </StackPanel>
+            </Grid>
+
+            <local:FilterEffectComparisonHeader x:Name="comparisonHeader"
+                                                Margin="40,0,0,0"
+                                                AutomationProperties.Name="{Binding ObjectName.Value}"
+                                                IsVisible="{Binding CanCompareEffect.Value, FallbackValue=False}"
+                                                Theme="{StaticResource TransparentButton}" />
+        </Grid>
+
+        <Panel IsVisible="{Binding IsPresenter.Value, FallbackValue=False}">
+            <pe:ReferenceEditor x:Name="presenterEditor"
+                                Classes="list-row"
+                                EditorStyle="Field"
+                                Header="{Binding ObjectName.Value}"
+                                SelectTargetRequested="SelectTarget_Requested"
+                                TargetName="{Binding CurrentTargetName.Value, FallbackValue={x:Null}}"
+                                ToolTip.Tip="{Binding HoverInfo.Value}">
+                <pe:ReferenceEditor.MenuContent>
+                    <StackPanel Margin="0,0,5,0"
+                                Orientation="Horizontal"
+                                Spacing="4">
+                        <Button Padding="0"
+                                AutomationProperties.Name="{x:Static lang:Strings.Delete}"
+                                Classes="size-24x24"
+                                Click="DeleteClick"
+                                Theme="{StaticResource TransparentButton}"
+                                ToolTip.Tip="{x:Static lang:Strings.Delete}">
+                            <icons:FluentIcon FontSize="16" Icon="Delete" />
+                        </Button>
+                        <ToggleButton Padding="0"
+                                      Classes="size-24x24"
+                                      FontSize="16"
+                                      IsChecked="{Binding IsEnabled.Value}"
+                                      IsEnabled="{Binding CanEditProperty.Value}"
+                                      Theme="{StaticResource VisibilityToggleButtonStyle}" />
+                    </StackPanel>
+                </pe:ReferenceEditor.MenuContent>
+            </pe:ReferenceEditor>
+        </Panel>
+
+        <!--  On the plain panel, with the left and right edges of the fields around the row.  -->
+        <StackPanel x:Name="content">
+            <local:PropertiesEditor Margin="0,8,0,6"
+                                    Padding="0"
+                                    DataContext="{Binding Properties.Value}"
+                                    IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <local:ObjectRowList x:Name="rows"
+                                 Margin="0,8,0,6"
+                                 DataContext="{Binding Group.Value}"
+                                 IsVisible="{Binding !!Items.Count, FallbackValue=False}" />
+        </StackPanel>
+    </StackPanel>
+</local:PresenterListItemEditor>

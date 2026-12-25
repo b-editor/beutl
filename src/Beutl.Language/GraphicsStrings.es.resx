@@ -1955,6 +1955,15 @@
   <data name="Transform" xml:space="preserve">
     <value>Transformación</value>
   </data>
+  <data name="Placement" xml:space="preserve">
+    <value>Colocación</value>
+  </data>
+  <data name="Appearance" xml:space="preserve">
+    <value>Apariencia</value>
+  </data>
+  <data name="Effects" xml:space="preserve">
+    <value>Efectos</value>
+  </data>
   <data name="TransformOrigin" xml:space="preserve">
     <value>Origen de transformación</value>
   </data>

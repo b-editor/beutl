@@ -1,11 +1,15 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Data;
+using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Beutl.Api.Services;
 using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.PropertyEditors;
@@ -52,6 +56,8 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
         }
 
         control = null;
+        // The element panel says what a setting is for, not how it is stored.
+        if (surface == PropertyEditorSurface.Field && context is PropertyEditorViewModel field) field.TellsType = false;
         var resolved = PropertyEditorResolver.RegistrationOf(context);
         var notifications = ExtensionGuard.FindNotifications(context) ?? resolved?.Notifications;
         PropertyEditorRegistration? registration = resolved?.Registration ?? FindFor(context, surface, notifications);
@@ -64,6 +70,14 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
         control = registration.IsStandard
             ? ExtensionGuard.Call(registration.Owner, notifications, () => Prepare(context, created, registration, surface))
             : FitListItem(created, surface);
+        if (!registration.IsStandard && surface == PropertyEditorSurface.Field)
+        {
+            if (created is IFieldView view)
+                view.ShowAsField();
+            else
+                RemoveInset(created);
+        }
+
         return control != null;
     }
 
@@ -108,17 +122,10 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
         {
             case PropertyEditorSurface.Panel when control is PropertyEditor editor:
                 editor.MenuContent = new PropertyEditorMenu();
-                if (context is PropertyEditorViewModel { LinkedFrom: null } viewModel)
-                {
-                    IPropertyLinkSelection? linkSelection = viewModel.GetService<IPropertyLinkSelection>();
-                    IReadOnlyList<IProperty> engineProperties = viewModel.EngineProperties;
-                    if (linkSelection is not null
-                        || engineProperties.Count > 0
-                        && engineProperties.All(property => property is IExpressionProperty { IsReference: false }))
-                    {
-                        control = new PropertyLinkRow(editor, viewModel, linkSelection);
-                    }
-                }
+                control = FollowLinks(context, editor, surface);
+                break;
+            case PropertyEditorSurface.Field:
+                control = FitField(context, control);
                 break;
             case PropertyEditorSurface.Panel when context is PropertyEditorViewModel { LinkedFrom: null } expressionModel
                 && expressionModel.EngineProperties is { Count: > 0 } engineProperties
@@ -141,13 +148,159 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
         }
 
         if (context is PropertyEditorViewModel { CanSeparateComponents: true } model
-            && surface is PropertyEditorSurface.Panel or PropertyEditorSurface.Node)
+            && surface is PropertyEditorSurface.Panel or PropertyEditorSurface.Node or PropertyEditorSurface.Field)
         {
-            var components = new ComponentEditors(model, control);
+            var components = new ComponentEditors(model, control, surface);
             model.Own(components);
             control = components;
         }
         return control;
+    }
+
+    // Puts the editor of a property that can be linked in a row that shows the editor of the property its links end at. Any
+    // property editor can also be picked for something else than a link.
+    private static Control FollowLinks(IPropertyEditorContext context, Control editor, PropertyEditorSurface surface)
+    {
+        if (context is not PropertyEditorViewModel { LinkedFrom: null } viewModel) return editor;
+
+        IPropertyLinkSelection? linkSelection = viewModel.GetService<IPropertyLinkSelection>();
+        IReadOnlyList<IProperty> engineProperties = viewModel.EngineProperties;
+        return linkSelection is not null && editor is PropertyEditor
+            || engineProperties.Count > 0
+            && engineProperties.All(property => property is IExpressionProperty { IsReference: false })
+                ? new PropertyLinkRow(editor, viewModel, linkSelection, surface)
+                : editor;
+    }
+
+    // A field has its name inside the box and its unit after the value. Its button adds and removes keyframes, and a right
+    // click anywhere on it opens the menu that other rows have on their button. No row for links can be put around a control that
+    // is already in its place.
+    internal static Control FitField(IPropertyEditorContext context, Control control, bool isInPlace = false)
+    {
+        if (control.GetSelfAndLogicalDescendants().OfType<IFieldView>().FirstOrDefault() is { } view)
+        {
+            control.Margin = default;
+            view.ShowAsField();
+            return FollowLinks(context, control, PropertyEditorSurface.Field);
+        }
+
+        // The editors of files and references hold the property editor that shows them.
+        if ((control as PropertyEditor ?? control.GetLogicalDescendants().OfType<PropertyEditor>().FirstOrDefault()) is not { } editor)
+        {
+            RemoveInset(control);
+            return control;
+        }
+
+        editor.EditorStyle = PropertyEditorStyle.Field;
+        editor.ShowWindow = SideWindow.Show;
+        if (editor.MenuContent is Button { Flyout: { } ownMenu })
+        {
+            editor.MenuContent = null;
+            editor.ContextFlyout = ownMenu;
+            ShareRow(control, editor, context);
+            return control;
+        }
+
+        if (context is PropertyEditorViewModel viewModel)
+        {
+            editor.Header = viewModel.HeaderWithoutUnit;
+            editor[!PropertyFieldPanel.MixedTextProperty] = viewModel.ValueDifference
+                .Select(difference => difference is null ? null : Strings.PropertyPanel_Mixed)
+                .ToBinding();
+            editor[!PropertyEditor.UnitSymbolProperty] = viewModel.ValueDifference
+                .Select(difference => difference is null ? viewModel.UnitSymbol : null)
+                .ToBinding();
+        }
+
+        // While the pointer is on a field whose value moves, the time line above shows its keyframes alone.
+        if (context is PropertyEditorViewModel { PropertyAdapter: IAnimatablePropertyAdapter } animated)
+        {
+            editor.GetObservable(InputElement.IsPointerOverProperty)
+                .Skip(1)
+                .Subscribe(isOver => animated.GetService<ElementTimeLineViewModel>()?.Point(animated, isOver));
+        }
+
+        var menu = new PropertyEditorMenu { IsField = true, ShowsAtRest = editor.EditsNumbers };
+        editor.MenuContent = menu;
+        menu.OpenFrom(editor);
+        Control field = isInPlace ? control : FollowLinks(context, control, PropertyEditorSurface.Field);
+        if (editor is VectorEditorBase vector && context is PropertyEditorViewModel numbers)
+            FitNumbers(field, vector, numbers);
+        ShareRow(field, editor, context);
+        return field;
+    }
+
+    // Most sizes start as one number while theirs are the same. A field shows all of its numbers once they are not, but never
+    // while one of them is being edited.
+    private static void FitNumbers(Control field, VectorEditorBase editor, PropertyEditorViewModel viewModel)
+    {
+        viewModel.Own(viewModel.DifferingComponents.Subscribe(components => editor.MixedNumbers = components));
+        if (viewModel is not (IConfigureUniformEditor { IsUniformEditorEnabled: { } isOne } and IVectorNumbers numbers)) return;
+
+        editor.IsPoint = !numbers.IsSize;
+        int all = (1 << editor.Letters.Length) - 1;
+        bool areSame = false;
+        // One number cannot say that only the width of several elements is the same.
+        viewModel.Own(numbers.AreSame.CombineLatest(viewModel.DifferingComponents).Subscribe(sizes =>
+        {
+            areSame = sizes.First && ((sizes.Second & all) == 0 || (sizes.Second & all) == all);
+            Part();
+        }));
+        isOne.Value = numbers.StartsAsOne && areSame;
+        viewModel.Own(isOne.Skip(1).Subscribe(one =>
+        {
+            if (one && !areSame) numbers.Unite();
+            ShareRow(field, editor, viewModel);
+            // Numbers that may not be edited stay as they are.
+            Part();
+        }));
+        // After the edit has been confirmed, which the box does that is about to go.
+        editor.GetObservable(InputElement.IsKeyboardFocusWithinProperty).Skip(1).Subscribe(_ => Dispatcher.UIThread.Post(Part));
+
+        void Part()
+        {
+            if (isOne.Value && !areSame && !editor.IsKeyboardFocusWithin && !viewModel.IsDisposed) isOne.Value = false;
+        }
+    }
+
+    // Lets the field share a row of the panel with another, as far as its editor can.
+    private static void ShareRow(Control field, PropertyEditor editor, IPropertyEditorContext context)
+    {
+        PropertyFieldsPanel.SetNumbersRow(
+            field,
+            editor is VectorEditorBase { IsUniformValue: false } numbers
+                ? new NumbersRowField(
+                    editor.FieldName, string.Join(' ', numbers.Letters), numbers.Letters.Length,
+                    context is PropertyEditorViewModel { PropertyAdapter: IAnimatablePropertyAdapter })
+                : null);
+        PropertyFieldsPanel.SetSharedRow(
+            field,
+            editor.SharedValueWidth is { } valueWidth
+                ? new SharedRowField(editor.FieldName, valueWidth, StartsPair(context))
+                : null);
+    }
+
+    private static bool StartsPair(IPropertyEditorContext context)
+        => (context as PropertyEditorViewModel)?.PropertyAdapter.GetEngineProperty() is { } property
+           && property.GetOwnerObject() is { } owner
+           && CombinedEditorAttribute.FindMembers(owner, property) is [var first, ..]
+           && ReferenceEquals(first, property);
+
+    // An editor that opens below its name has a margin around that and one behind its menu, which the rows of the element
+    // panel do without.
+    private static void RemoveInset(Control control)
+    {
+        if (control is PropertyEditor
+            || control.GetLogicalDescendants().OfType<ToggleButton>().FirstOrDefault() is not { } heading)
+        {
+            return;
+        }
+
+        heading.Margin = default;
+        foreach (Control part in (heading.Parent as Panel)?.Children ?? [])
+            part.MinHeight = 0;
+        foreach (PropertyEditorMenu menu in ((heading.Tag as Control)?.GetSelfAndLogicalDescendants() ?? []).OfType<PropertyEditorMenu>())
+            menu.Margin = default;
     }
 
     // A list shows its items in a host with the reorder handle and the delete button, unless the item's control has them.

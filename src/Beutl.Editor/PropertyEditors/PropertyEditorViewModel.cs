@@ -22,6 +22,9 @@ using Reactive.Bindings.Extensions;
 
 namespace Beutl.Editor.PropertyEditors;
 
+// An item that the host of a row adds to the row's menu while isAvailable says so.
+internal sealed record PropertyEditorHostCommand(string Text, Action Run, Func<bool> IsAvailable);
+
 // The view model of a property editor, without Avalonia: the host binds its control and adds the menu.
 public abstract class PropertyEditorViewModel : IPropertyEditorContext, IServiceProvider
 {
@@ -43,6 +46,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     private IPropertyEditorMirror? _mirror;
     private IDisposable? _differenceSubscription;
     private readonly ReactivePropertySlim<string?> _valueDifference = new();
+    private readonly ReactivePropertySlim<int> _differingComponents = new();
     private IServiceProvider? _parentServices;
     private IPropertyEditorControlHost? _propertyEditorControlHost;
     // The ExtensionProvider Accept injects; editors that build child contexts wait for it.
@@ -50,7 +54,9 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     private readonly ReactivePropertySlim<bool> _editsSeveralElements = new();
     private readonly ReactivePropertySlim<PropertyEditorViewModel?> _linkedFrom = new();
     private readonly ReactivePropertySlim<bool> _isPreviewing = new();
+    private readonly ReactivePropertySlim<bool> _tellsType = new(true);
     private readonly string _header;
+    private readonly string _displayName;
 
     protected PropertyEditorViewModel(IPropertyAdapter property)
     {
@@ -58,19 +64,16 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         PropertyAdapter = property;
 
         Attribute[] attributes = property.GetAttributes();
-        _unitSymbol = attributes.OfType<UnitAttribute>().FirstOrDefault()?.Unit switch
-        {
-            PropertyUnit.Percent => "%",
-            PropertyUnit.Degrees => "°",
-            PropertyUnit.Ratio => "×",
-            _ => null
-        };
-        _header = FormatHeader(property.DisplayName);
+        _unitSymbol = FindUnitSymbol(attributes);
+        _displayName = property.DisplayName;
+        _header = FormatHeader(_displayName);
         Description = new ReactivePropertySlim<string?>(property.Description).AddTo(Disposables);
         Type propertyType = property.PropertyType;
         HoverInfo = new ReactivePropertySlim<string?>().AddTo(Disposables);
         Description
-            .Select(description => PropertyHoverInfoFormatter.Format(propertyType, description, attributes))
+            .CombineLatest(_tellsType, (description, tellsType) => tellsType
+                ? PropertyHoverInfoFormatter.Format(propertyType, description, attributes)
+                : description)
             .Subscribe(value => HoverInfo.Value = value)
             .DisposeWith(Disposables);
 
@@ -282,6 +285,9 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
 
     internal void Own(IDisposable disposable) => Disposables.Add(disposable);
 
+    // What the host of the row adds to its menu, as the element panel does to scale the width and height separately.
+    internal PropertyEditorHostCommand? HostCommand { get; set; }
+
     // These act on the properties of the row itself, which an editor that takes its place in the row leaves to it.
     internal void LinkToSceneInput(SceneInput input)
     {
@@ -340,11 +346,33 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
 
     public string Header => LinkedFrom?.Header ?? (RowName is { } name ? FormatHeader(name) : _header);
 
+    // The row's name without the unit, for a row that shows the unit after the value.
+    internal string HeaderWithoutUnit => LinkedFrom?.HeaderWithoutUnit ?? RowName ?? _displayName;
+
+    // The unit of the value this editor shows, or null for one without.
+    internal string? UnitSymbol => _unitSymbol;
+
+    // The symbol of the unit a property with these attributes is in, or null for one without.
+    internal static string? FindUnitSymbol(IEnumerable<Attribute>? attributes)
+        => attributes?.OfType<UnitAttribute>().FirstOrDefault()?.Unit switch
+        {
+            PropertyUnit.Percent => "%",
+            PropertyUnit.Degrees => "°",
+            PropertyUnit.Ratio => "×",
+            _ => null
+        };
+
     public string FormatHeader(string displayName) => _unitSymbol is null ? displayName : $"{displayName} ({_unitSymbol})";
 
     public ReactivePropertySlim<string?> Description { get; }
 
     public ReactivePropertySlim<string?> HoverInfo { get; }
+
+    // Whether HoverInfo says of which type the value is and what range it has, besides what the property means.
+    internal bool TellsType
+    {
+        set => _tellsType.Value = value;
+    }
 
     public ReadOnlyReactivePropertySlim<bool> CanEdit { get; }
 
@@ -611,7 +639,11 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
             _editsSeveralElements.Value = _mirror != null;
             _differenceSubscription?.Dispose();
             _differenceSubscription = _mirror?.ObserveDifference(this)
-                .Subscribe(difference => _valueDifference.Value = difference);
+                .Subscribe(difference =>
+                {
+                    _differingComponents.Value = difference?.Components ?? 0;
+                    _valueDifference.Value = difference?.Text;
+                });
             _extensionProvider.Value = serviceProvider.GetService<ExtensionProvider>();
 
             if (_clock != null)
@@ -667,6 +699,9 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     // While the editor shows one of several elements: how the values of the others differ from the one it shows, or
     // null when they do not.
     public IReadOnlyReactiveProperty<string?> ValueDifference => _valueDifference;
+
+    // Which numbers of the value differ then, by their bits.
+    internal IReadOnlyReactiveProperty<int> DifferingComponents => _differingComponents;
 
     // Whether MatchOtherElements can write the value shown to the other elements.
     public virtual bool CanMatchOtherElements => false;
@@ -730,6 +765,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         _differenceSubscription?.Dispose();
         _differenceSubscription = null;
         _valueDifference.Dispose();
+        _differingComponents.Dispose();
         _mirror = null;
         _linkedFrom.Value = null;
 
@@ -740,6 +776,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         _linkedFrom.Dispose();
         _editsSeveralElements.Dispose();
         _isPreviewing.Dispose();
+        _tellsType.Dispose();
         NewKeyTime.Dispose();
         IsAtKeyFrame.Dispose();
         _parentServices = null;
@@ -759,6 +796,11 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     }
 
     public virtual void PrepareToEditAnimation()
+    {
+    }
+
+    // Starts the movement of a value that has none: its first keyframe is at keyTime and holds the value it has.
+    internal virtual void StartAnimation(MediaTime keyTime)
     {
     }
 

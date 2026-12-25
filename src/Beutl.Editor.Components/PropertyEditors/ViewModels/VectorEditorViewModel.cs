@@ -15,9 +15,39 @@ public class VectorEditorViewModel<TValue, TElement, TEdit>(
     Func<TValue, TEdit> toEdit,
     Func<TEdit, TValue> fromEdit,
     params string[] headers)
-    : PropertyEditorViewModel<TValue, TEdit>(property), IConfigureUniformEditor
+    : PropertyEditorViewModel<TValue, TEdit>(property), IConfigureUniformEditor, IVectorNumbers
     where TElement : INumber<TElement>
 {
+    // Whether the numbers are the corners of a box, which headers then name only to a screen reader.
+    internal bool AreCorners { get; init; }
+
+    internal bool IsSize { get; init; }
+
+    internal bool StartsAsOne { get; init; }
+
+    bool IVectorNumbers.IsSize => IsSize;
+
+    bool IVectorNumbers.StartsAsOne => StartsAsOne;
+
+    IObservable<bool> IVectorNumbers.AreSame
+        => EditValue.Select(value => EqualityComparer<TEdit>.Default.Equals(value, United(value))).DistinctUntilChanged();
+
+    void IVectorNumbers.Unite()
+    {
+        if (Mirrors((editor, _) => ((IVectorNumbers)editor).Unite())) return;
+
+        TValue value = GetEditingValue()!;
+        SetValue(value, fromEdit(United(toEdit(value))));
+    }
+
+    private static TEdit United(TEdit value) => value switch
+    {
+        ValueTuple<TElement, TElement> two => (TEdit)(object)(two.Item1, two.Item1),
+        ValueTuple<TElement, TElement, TElement> three => (TEdit)(object)(three.Item1, three.Item1, three.Item1),
+        ValueTuple<TElement, TElement, TElement, TElement> four => (TEdit)(object)(four.Item1, four.Item1, four.Item1, four.Item1),
+        _ => value,
+    };
+
     protected override bool CanEditUnderExpression => true;
 
     // Each field shows its component of the expression's result; typing in one keeps the others' own values.
@@ -41,6 +71,7 @@ public class VectorEditorViewModel<TValue, TElement, TEdit>(
         if (visitor is VectorEditorBase vector)
         {
             vector.HapticReferenceValues = GetDefaultValue() is TValue value && ToEdit(value) is ITuple tuple ? tuple : null;
+            vector.MarksCorners = AreCorners;
             DragSession.Connect(vector, this, EndPreview, CompleteElementRepair);
         }
 
@@ -87,22 +118,23 @@ internal static class VectorEditors
         => new(p, v => (v.X, v.Y), e => new(e.Item1, e.Item2), "X", "Y");
 
     public static VectorEditorViewModel<Media.PixelSize, int, (int, int)> PixelSize(IPropertyAdapter<Media.PixelSize> p)
-        => new(p, v => (v.Width, v.Height), e => new(e.Item1, e.Item2), Strings.Width, Strings.Height);
+        => new(p, v => (v.Width, v.Height), e => new(e.Item1, e.Item2), Strings.Width, Strings.Height) { IsSize = true, StartsAsOne = true };
 
     public static VectorEditorViewModel<Graphics.Point, float, (float, float)> Point(IPropertyAdapter<Graphics.Point> p)
         => new(p, v => (v.X, v.Y), e => new(e.Item1, e.Item2), "X", "Y");
 
     public static VectorEditorViewModel<Graphics.Size, float, (float, float)> Size(IPropertyAdapter<Graphics.Size> p)
-        => new(p, v => (v.Width, v.Height), e => new(e.Item1, e.Item2), Strings.Width, Strings.Height);
+        => new(p, v => (v.Width, v.Height), e => new(e.Item1, e.Item2), Strings.Horizontal, Strings.Vertical) { IsSize = true, StartsAsOne = true };
 
     public static VectorEditorViewModel<Graphics.Vector, float, (float, float)> Vector(IPropertyAdapter<Graphics.Vector> p)
         => new(p, v => (v.X, v.Y), e => new(e.Item1, e.Item2), "X", "Y");
 
     public static VectorEditorViewModel<Vector2, float, (float, float)> Vector2(IPropertyAdapter<Vector2> p)
-        => new(p, v => (v.X, v.Y), e => new(e.Item1, e.Item2), "X", "Y");
+        => new(p, v => (v.X, v.Y), e => new(e.Item1, e.Item2), "X", "Y") { IsSize = IsRatio(p), StartsAsOne = IsRatio(p) };
 
+    // The scale of an object in space is a row of the same table as its position and its rotation.
     public static VectorEditorViewModel<Vector3, float, (float, float, float)> Vector3(IPropertyAdapter<Vector3> p)
-        => new(p, v => (v.X, v.Y, v.Z), e => new(e.Item1, e.Item2, e.Item3), "X", "Y", "Z");
+        => new(p, v => (v.X, v.Y, v.Z), e => new(e.Item1, e.Item2, e.Item3), "X", "Y", "Z") { IsSize = IsRatio(p) };
 
     public static VectorEditorViewModel<Media.PixelRect, int, (int, int, int, int)> PixelRect(IPropertyAdapter<Media.PixelRect> p)
         => new(p, v => (v.X, v.Y, v.Width, v.Height), e => new(e.Item1, e.Item2, e.Item3, e.Item4),
@@ -117,9 +149,15 @@ internal static class VectorEditors
 
     public static VectorEditorViewModel<Graphics.Thickness, float, (float, float, float, float)> Thickness(IPropertyAdapter<Graphics.Thickness> p)
         => new(p, v => (v.Left, v.Top, v.Right, v.Bottom), e => new(e.Item1, e.Item2, e.Item3, e.Item4),
-            Strings.Left, Strings.Top, Strings.Right, Strings.Bottom);
+            Strings.Left, Strings.Top, Strings.Right, Strings.Bottom)
+        { IsSize = true, StartsAsOne = true };
 
-    // Its theme names the corners.
     public static VectorEditorViewModel<Media.CornerRadius, float, (float, float, float, float)> CornerRadius(IPropertyAdapter<Media.CornerRadius> p)
-        => new(p, v => (v.TopLeft, v.TopRight, v.BottomRight, v.BottomLeft), e => new(e.Item1, e.Item2, e.Item3, e.Item4));
+        => new(p, v => (v.TopLeft, v.TopRight, v.BottomRight, v.BottomLeft), e => new(e.Item1, e.Item2, e.Item3, e.Item4),
+            Strings.TopLeft, Strings.TopRight, Strings.BottomRight, Strings.BottomLeft)
+        { IsSize = true, StartsAsOne = true, AreCorners = true };
+
+    // A scale, which is as many times as large in every direction.
+    private static bool IsRatio(IPropertyAdapter property)
+        => property.GetAttributes().OfType<UnitAttribute>().Any(attribute => attribute.Unit == PropertyUnit.Ratio);
 }

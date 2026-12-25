@@ -104,6 +104,41 @@
             </ToggleButton.Tag>
         </ToggleButton>
 
+        <!--  In a field of the element panel, in place of the row above: the whole of it opens the picker.  -->
+        <Border x:Name="fieldBorder" IsVisible="{Binding !IsPresenter.Value}" Theme="{StaticResource PropertyFieldBorder}">
+            <Button x:Name="fieldButton"
+                    Click="OpenFlyout_Click"
+                    IsEnabled="{Binding CanEdit.Value}"
+                    Theme="{StaticResource PropertyFieldButton}"
+                    ToolTip.Tip="{Binding HoverInfo.Value}">
+                <pe:PropertyFieldPanel Margin="0,0,11,0">
+                    <TextBlock Text="{Binding Header, FallbackValue=Brush}" Theme="{StaticResource PropertyFieldName}" />
+                    <!--  The middle of the swatch is under those of the icons that end other fields.  -->
+                    <StackPanel Margin="0,0,-2,0"
+                                Orientation="Horizontal"
+                                Spacing="8">
+                        <TextBlock VerticalAlignment="Center"
+                                   IsVisible="{Binding Value.Value, Converter={x:Static ObjectConverters.IsNull}}"
+                                   Text="{x:Static lang:StatusStrings.None}" />
+                        <Border x:Name="swatch"
+                                Width="16"
+                                Height="16"
+                                BorderBrush="{DynamicResource ColorPickerButtonOutline}"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Classes.none="{Binding Value.Value, Converter={x:Static ObjectConverters.IsNull}}">
+                            <Border.Styles>
+                                <Style Selector="Border:not(.none)">
+                                    <Setter Property="Background" Value="{StaticResource ColorControlCheckeredBackgroundBrush}" />
+                                </Style>
+                            </Border.Styles>
+                            <Border Background="{Binding SwatchBrush.Value}" CornerRadius="3" />
+                        </Border>
+                    </StackPanel>
+                </pe:PropertyFieldPanel>
+            </Button>
+        </Border>
+
         <controls:TreeLineDecorator x:Name="content"
                                     Grid.Row="1"
                                     IsVisible="False"

@@ -21,14 +21,22 @@ internal sealed class ComponentEditors : StackPanel, IDisposable
     private readonly PropertyEditorViewModel _owner;
     private readonly Control? _combined;
     private readonly bool _hasMenu;
+    private readonly PropertyEditorSurface _surface;
     private readonly List<IPropertyEditorContext> _contexts = [];
     private readonly IDisposable _subscription;
     // Built when the components are first separated, which most properties never are.
     private SeparatedChrome? _chrome;
 
     public ComponentEditors(PropertyEditorViewModel owner, Control? combined)
+        : this(owner, combined, PropertyEditorSurface.Panel)
+    {
+    }
+
+    public ComponentEditors(PropertyEditorViewModel owner, Control? combined, PropertyEditorSurface surface)
     {
         _owner = owner;
+        // A node shows the components as the panel does.
+        _surface = surface == PropertyEditorSurface.Field ? surface : PropertyEditorSurface.Panel;
         _combined = combined;
         _hasMenu = combined switch
         {
@@ -38,19 +46,35 @@ internal sealed class ComponentEditors : StackPanel, IDisposable
         };
         if (combined is not null)
             Children.Add(combined);
+        if (IsField && combined is not null)
+            combined.GetObservable(PropertyFieldsPanel.SharedRowProperty).Subscribe(_ => UpdateSharedRow());
         _subscription = owner.SeparatedProperties.Subscribe(Rebuild);
+    }
+
+    // The control shown while the components are together.
+    public Control? Combined => (_combined as PropertyLinkRow)?.Editor ?? _combined;
+
+    private bool IsField => _surface == PropertyEditorSurface.Field;
+
+    // The components take a row of their own, whatever the combined picker takes.
+    private void UpdateSharedRow()
+    {
+        Control? shown = _combined is { IsVisible: true } ? _combined : null;
+        PropertyFieldsPanel.SetSharedRow(this, shown is null ? null : PropertyFieldsPanel.GetSharedRow(shown));
+        PropertyFieldsPanel.SetNumbersRow(this, shown is null ? null : PropertyFieldsPanel.GetNumbersRow(shown));
     }
 
     private void Rebuild(IReadOnlyList<IPropertyAdapter>? properties)
     {
         if (_combined is not null)
             _combined.IsVisible = properties == null;
+        if (IsField) UpdateSharedRow();
         if (properties == null && _chrome == null) return;
 
         SeparatedChrome chrome = EnsureSeparatedChrome();
         chrome.Header.IsVisible = properties != null && _owner.ShowsSeparatedHeader;
         chrome.Tree.IsVisible = properties != null;
-        chrome.Tree.IndentLevel = _owner.ShowsSeparatedHeader ? 1 : 0;
+        chrome.Tree.IndentLevel = _owner.ShowsSeparatedHeader && !IsField ? 1 : 0;
         chrome.Components.Children.Clear();
         foreach (var context in _contexts) context.Dispose();
         _contexts.Clear();
@@ -59,7 +83,7 @@ internal sealed class ComponentEditors : StackPanel, IDisposable
         foreach (IPropertyAdapter adapter in properties)
         {
             var context = PropertyEditorResolver.CreateContext(adapter, [PropertyEditorExtension.Instance],
-                PropertyEditorSurface.Panel, _owner.GetService<INotificationService>());
+                _surface, _owner.GetService<INotificationService>());
             if (context == null) continue;
             _contexts.Add(context);
             context.Accept(new ChildVisitor(_owner));
@@ -71,7 +95,7 @@ internal sealed class ComponentEditors : StackPanel, IDisposable
                 if (_owner.UnseparatesFromNestedEditors)
                     nested.SeparatedFrom = _owner;
             }
-            if (PropertyEditorHost.TryCreateControl(context, PropertyEditorSurface.Panel, out Control? control))
+            if (PropertyEditorHost.TryCreateControl(context, _surface, out Control? control))
             {
                 control.DataContext = context;
                 chrome.Components.Children.Add(
@@ -87,25 +111,28 @@ internal sealed class ComponentEditors : StackPanel, IDisposable
     {
         if (_chrome != null) return _chrome;
 
-        var header = new DockPanel { Margin = new Thickness(8, 0, 4, 0) };
+        var header = new DockPanel { Margin = IsField ? new Thickness(0, 0, 2, 4) : new Thickness(8, 0, 4, 0) };
         if (_hasMenu)
         {
             var menu = new PropertyEditorMenu { DataContext = _owner };
             DockPanel.SetDock(menu, Dock.Right);
             header.Children.Add(menu);
         }
-        header.Children.Add(new TextBlock
+        var name = new TextBlock
         {
             Text = _owner.Header,
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center
-        });
-        var components = new StackPanel();
+        };
+        if (IsField) name[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("PropertyFieldNameForeground");
+        header.Children.Add(name);
+        Panel components = IsField ? new PropertyFieldsPanel() : new StackPanel();
         var tree = new TreeLineDecorator
         {
             [!TreeLineDecorator.LineBrushProperty] = new DynamicResourceExtension("DividerStrokeColorDefaultBrush"),
             Child = components
         };
+        if (IsField) tree.Margin = default;
         Children.Add(header);
         Children.Add(tree);
         var subscriptions = new CompositeDisposable();
@@ -165,5 +192,5 @@ internal sealed class ComponentEditors : StackPanel, IDisposable
     }
 
     private sealed record SeparatedChrome(
-        DockPanel Header, TreeLineDecorator Tree, StackPanel Components, EnumEditor? UnitEditor, CompositeDisposable Subscriptions);
+        DockPanel Header, TreeLineDecorator Tree, Panel Components, EnumEditor? UnitEditor, CompositeDisposable Subscriptions);
 }

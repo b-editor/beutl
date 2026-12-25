@@ -36,7 +36,8 @@
                 <icons:FluentIcon Icon="New" />
             </Button>
 
-            <Button Grid.Column="2"
+            <Button x:Name="deleteButton"
+                    Grid.Column="2"
                     Margin="4,0,8,0"
                     Padding="0"
                     Classes="size-24x24"
@@ -54,7 +55,8 @@
                             ToolTip.Tip="{Binding HoverInfo.Value}"
                             TargetName="{Binding CurrentTargetName.Value}">
             <pe:ReferenceEditor.MenuContent>
-                <Button Margin="4,0,8,0"
+                <Button x:Name="presenterDeleteButton"
+                        Margin="4,0,8,0"
                         Padding="0"
                         Classes="size-24x24"
                         Click="DeleteClick"
@@ -69,7 +71,8 @@
                IsVisible="{Binding !IsPresenter.Value}">
             <controls:TreeLineDecorator IsVisible="{Binding !IsFallback.Value}" Theme="{StaticResource ListItemTreeLine}" />
 
-            <local:PropertiesEditor Margin="{StaticResource ListItemContentMargin}"
+            <local:PropertiesEditor x:Name="properties"
+                                    Margin="{StaticResource ListItemContentMargin}"
                                     Padding="0"
                                     DataContext="{Binding Properties.Value}" />
         </Panel>

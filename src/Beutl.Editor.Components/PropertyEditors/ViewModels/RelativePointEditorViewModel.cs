@@ -7,6 +7,9 @@ namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 public sealed class RelativePointEditorViewModel(IPropertyAdapter<Graphics.RelativePoint> property)
     : RelativeValueEditorViewModel<Graphics.RelativePoint>(property)
 {
+    private protected override Graphics.RelativePoint United(Graphics.RelativePoint value)
+        => new(value.Point.X, value.Point.X, value.Unit);
+
     protected override Graphics.RelativeUnit GetUnit(Graphics.RelativePoint value) => value.Unit;
 
     protected override Graphics.RelativePoint WithUnit(Graphics.RelativePoint value, Graphics.RelativeUnit unit)

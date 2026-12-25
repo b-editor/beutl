@@ -1955,6 +1955,15 @@
   <data name="Transform" xml:space="preserve">
     <value>Трансформация</value>
   </data>
+  <data name="Placement" xml:space="preserve">
+    <value>Размещение</value>
+  </data>
+  <data name="Appearance" xml:space="preserve">
+    <value>Внешний вид</value>
+  </data>
+  <data name="Effects" xml:space="preserve">
+    <value>Эффекты</value>
+  </data>
   <data name="TransformOrigin" xml:space="preserve">
     <value>Центр трансформации</value>
   </data>

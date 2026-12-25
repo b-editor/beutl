@@ -1,5 +1,6 @@
 ﻿using System.Text.Json.Nodes;
 using Beutl.Animation;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.HtmlClipProperties.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Services;
@@ -17,9 +18,16 @@ namespace Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 
 public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditorContextVisitor, IServiceProvider, IFallbackObjectViewModel
 {
+    private const string PropertiesJsonKey = "properties";
+    private const string FieldsJsonKey = "fields";
     private ElementPropertyTabViewModel _parent;
     private readonly IDisposable _enabledSubscription;
     private bool _isDisposed;
+    private CoreList<IPropertyEditorContext?>? _properties;
+    private ObjectFieldsViewModel? _fields;
+    // What was saved for Properties and for Fields, until they are made.
+    private JsonObject? _pendingState;
+    private JsonObject? _pendingFieldsState;
 
     public EngineObjectPropertyViewModel(EngineObject model, ElementPropertyTabViewModel parent)
     {
@@ -51,8 +59,6 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
                 IsEnabled.Value = Model.IsEnabled.Value;
         });
 
-        Init();
-
         IsFallback = Observable.ReturnThenNever(model is IFallback)
             .ToReadOnlyReactivePropertySlim();
 
@@ -78,7 +84,26 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
 
     public ReadOnlyReactivePropertySlim<bool> CanReplace { get; }
 
-    public CoreList<IPropertyEditorContext?> Properties { get; } = [];
+    // Every property of the object as a row, for the list of all of them. Made when it is first asked for, as the panel
+    // shows Fields.
+    public CoreList<IPropertyEditorContext?> Properties => _properties ??= CreateProperties();
+
+    // The object's properties as the panel shows them.
+    internal ObjectFieldsViewModel Fields
+    {
+        get
+        {
+            if (_fields is null)
+            {
+                _fields = new ObjectFieldsViewModel(this);
+                if (_pendingFieldsState is { } pending)
+                    NestedEditorContextHelper.ReadEditorArray(pending, FieldsJsonKey, _fields.Contexts);
+                _pendingFieldsState = null;
+            }
+
+            return _fields;
+        }
+    }
 
     public IReadOnlyReactiveProperty<bool> IsFallback { get; }
 
@@ -94,6 +119,53 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
     // The names of the types of the objects this one stands for, when they are not all of its type.
     public string? TypeNames { get; }
 
+    // What the panel calls the object.
+    public string DisplayName => TypeNames ?? TypeDisplayHelpers.GetLocalizedName(Model.GetType());
+
+    // Whether the element has other objects besides this one.
+    public IReadOnlyReactiveProperty<bool> HasSiblings => _parent.HasSeveralObjects;
+
+    // What the list of all properties is searched for.
+    internal IReadOnlyReactiveProperty<string> SearchText => _parent.SearchText;
+
+    // The rows that a search for text finds: by their names, or by those of what is nested in them where no row has the name.
+    internal IReadOnlyCollection<IPropertyEditorContext?> FindRows(string text)
+    {
+        SearchWords words = SearchWords.Parse(text);
+        if (words.IsEmpty) return Properties;
+
+        IPropertyEditorContext?[] named = Find(isNested: false);
+        return named.Length > 0 ? named : Find(isNested: true);
+
+        IPropertyEditorContext?[] Find(bool isNested)
+            => [.. Properties.Where(context => words.Match([.. Names(context, isNested)]))];
+    }
+
+    // A group has the names of its rows as well as its own.
+    private static IEnumerable<string> Names(IPropertyEditorContext? context, bool isNested)
+        => context switch
+        {
+            PropertyEditorGroupContext group => group.Properties.SelectMany(member => Names(member, isNested)).Prepend(group.GroupName),
+            PropertyEditorViewModel editor => (isNested ? editor.EngineProperties.SelectMany(NestedNames) : []).Prepend(editor.Header),
+            null => [],
+            // An editor for several properties, such as the one that places a sound.
+            _ => PropertyEditorResolver.RegistrationOf(context)?.Properties.Select(property => property.DisplayName) ?? [],
+        };
+
+    // The names of the objects that property holds, and of their properties. An object it only refers to belongs elsewhere.
+    private static IEnumerable<string> NestedNames(IProperty property)
+    {
+        IEnumerable<EngineObject> objects = property switch
+        {
+            IExpressionProperty { IsReference: true } => [],
+            IListProperty list => list.OfType<EngineObject>(),
+            _ => property.Value is EngineObject held ? [held] : [],
+        };
+        return objects.SelectMany(obj => obj.GetDisplayProperties()
+            .SelectMany(nested => NestedNames(nested).Prepend(Property.GetLocalizedName(nested)))
+            .Prepend(TypeDisplayHelpers.GetLocalizedName(obj.GetType())));
+    }
+
     public void RestoreState(JsonNode json)
     {
         if (json is JsonObject obj)
@@ -103,14 +175,30 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
                 IsExpanded.Value = isExpanded;
             }
 
-            NestedEditorContextHelper.ReadEditorArray(obj, "properties", Properties);
+            if (_properties is null)
+                _pendingState = obj.DeepClone().AsObject();
+            else
+                NestedEditorContextHelper.ReadEditorArray(obj, PropertiesJsonKey, _properties);
+
+            if (_fields is null)
+                _pendingFieldsState = obj.DeepClone().AsObject();
+            else
+                NestedEditorContextHelper.ReadEditorArray(obj, FieldsJsonKey, _fields.Contexts);
         }
     }
 
     public JsonNode SaveState()
     {
         var json = new JsonObject { ["is-expanded"] = IsExpanded.Value };
-        NestedEditorContextHelper.WriteEditorArray(json, "properties", Properties);
+        if (_properties is not null)
+            NestedEditorContextHelper.WriteEditorArray(json, PropertiesJsonKey, _properties);
+        else if (_pendingState?[PropertiesJsonKey] is { } pending)
+            json[PropertiesJsonKey] = pending.DeepClone();
+
+        if (_fields is not null)
+            NestedEditorContextHelper.WriteEditorArray(json, FieldsJsonKey, _fields.Contexts);
+        else if (_pendingFieldsState?[FieldsJsonKey] is { } pendingFields)
+            json[FieldsJsonKey] = pendingFields.DeepClone();
         return json;
     }
 
@@ -118,12 +206,17 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
     {
         if (_isDisposed) return;
         _isDisposed = true;
-        foreach (IPropertyEditorContext? item in Properties.AsSpan())
+        if (_properties is not null)
         {
-            item?.Dispose();
+            foreach (IPropertyEditorContext? item in _properties.AsSpan())
+            {
+                item?.Dispose();
+            }
+
+            _properties.Clear();
         }
 
-        Properties.Clear();
+        _fields?.Dispose();
         _enabledSubscription.Dispose();
         IsEnabled.Dispose();
         CanReplace.Dispose();
@@ -136,12 +229,20 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
         _parent = null!;
     }
 
-    private void Init()
+    private CoreList<IPropertyEditorContext?> CreateProperties()
     {
+        if (_isDisposed) return [];
+
         var factory = this.GetRequiredService<IPropertyEditorFactory>();
         var adapters = PropertyAdapterFactory.CreateAdapters(Model);
-        var contexts = factory.CreatePropertyEditorContexts(adapters, this);
-        Properties.AddRange(contexts);
+        CoreList<IPropertyEditorContext?> properties = [.. factory.CreatePropertyEditorContexts(adapters, this)];
+        if (_pendingState is { } pending)
+        {
+            _pendingState = null;
+            NestedEditorContextHelper.ReadEditorArray(pending, PropertiesJsonKey, properties);
+        }
+
+        return properties;
     }
 
     public void Visit(IPropertyEditorContext context)
@@ -150,14 +251,23 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
 
     // Returns the top-level editor that shows `target` or its `propertyName`, or null when the
     // change concerns the whole object. Nested objects (a transform, an effect, an animation and
-    // its keyframes) resolve to the editor of the property that holds them.
-    internal IPropertyEditorContext? FindPropertyEditor(CoreObject target, string? propertyName)
+    // its keyframes) resolve to the editor of the property that holds them. rows are those to look in, or null for all.
+    internal IPropertyEditorContext? FindPropertyEditor(
+        CoreObject target, string? propertyName, IEnumerable<IPropertyEditorContext?>? rows = null)
     {
-        if (ReferenceEquals(target, Model) && propertyName is null)
-            return null;
+        return ReferenceEquals(target, Model) && propertyName is null
+            ? null
+            : FindEditor(
+                (rows ?? Properties).SelectMany(context => context is PropertyEditorGroupContext group ? group.Properties : [context]),
+                target,
+                propertyName);
+    }
 
-        foreach (IPropertyEditorContext? context in Properties.SelectMany(
-                     context => context is PropertyEditorGroupContext group ? group.Properties : [context]))
+    // The one of editors that shows `target`'s `propertyName`, or the property that holds `target`.
+    internal static IPropertyEditorContext? FindEditor(
+        IEnumerable<IPropertyEditorContext?> editors, CoreObject target, string? propertyName)
+    {
+        foreach (IPropertyEditorContext? context in editors)
         {
             foreach (IProperty property in GetEngineProperties(context))
             {
@@ -189,7 +299,7 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
         return adapters.Select(adapter => adapter.GetEngineProperty()).OfType<IProperty>();
     }
 
-    private static bool Holds(object? value, CoreObject target)
+    internal static bool Holds(object? value, CoreObject target)
         => value is IHierarchical holder && ElementPropertyTabViewModel.IsWithin(target, holder);
 
     public object? GetService(Type serviceType)

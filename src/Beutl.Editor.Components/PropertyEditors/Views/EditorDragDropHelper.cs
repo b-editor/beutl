@@ -44,17 +44,15 @@ internal static class EditorDragDropHelper
         return false;
     }
 
-    public static void HandleEditorDrop<T, TGroup, TFallback>(
-        DragEventArgs e, GroupableEditorViewModel<T, TGroup, TFallback> viewModel, DataFormat<string> dataFormat)
-        where T : EngineObject
-        where TGroup : T, new()
-        where TFallback : T
+    // Adds what is dropped on the editor of a list of objects to the list.
+    public static void HandleEditorDrop(DragEventArgs e, IObjectListEditorViewModel viewModel)
     {
-        if (TryHandleEditorDrop<T>(
-                viewModel.GetRequiredService<ObjectTemplateService>(), e,
-                dataFormat,
+        if (viewModel.PasteFormat is { } format
+            && TryHandleEditorDrop<object>(
+                ((IServiceProvider)viewModel).GetRequiredService<ObjectTemplateService>(), e,
+                format,
                 tryPasteJson: viewModel.TryPasteJson,
-                onTemplateInstance: instance => viewModel.AddItem(instance),
+                onTemplateInstance: instance => viewModel.TryAddItem(instance),
                 onTypePayload: (type, libraryItemId) =>
                 {
                     viewModel.AddItem(type, libraryItemId);

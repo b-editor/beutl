@@ -39,7 +39,7 @@ public sealed class FilterEffectInactiveMarkTests
         var blur = new Blur();
         var delay = new DelayAnimationEffect { Effect = { Value = new FilterEffectGroup { Children = { echo, stepped, motionBlur, blur } } } };
         using var history = new HistoryManager(new OperationSequenceGenerator());
-        using var tab = new ElementPropertyTabViewModel(Host(history));
+        using var tab = new ElementPropertyTabViewModel(Host(history)) { ShowsAllProperties = { Value = true } };
         var window = new Window { Content = new ElementPropertyTabView { DataContext = tab }, Width = 360, Height = 900 };
         try
         {
@@ -76,7 +76,7 @@ public sealed class FilterEffectInactiveMarkTests
     {
         var delay = new DelayAnimationEffect();
         using var history = new HistoryManager(new OperationSequenceGenerator());
-        using var tab = new ElementPropertyTabViewModel(Host(history));
+        using var tab = new ElementPropertyTabViewModel(Host(history)) { ShowsAllProperties = { Value = true } };
         tab.Element.Value = NewElement(new FilterEffectGroup { Children = { delay } });
         FilterEffectEditorViewModel delayEffect = DelayEffectEditor(Item(Expand(Flatten(tab.Items.Single().Properties, includeGroups: false)
             .OfType<FilterEffectEditorViewModel>().Single()), delay));
@@ -94,7 +94,7 @@ public sealed class FilterEffectInactiveMarkTests
     {
         var delay = new DelayAnimationEffect { Effect = { Value = new MotionBlur() } };
         using var history = new HistoryManager(new OperationSequenceGenerator());
-        using var tab = new ElementPropertyTabViewModel(Host(history));
+        using var tab = new ElementPropertyTabViewModel(Host(history)) { ShowsAllProperties = { Value = true } };
         var window = new Window { Content = new ElementPropertyTabView { DataContext = tab }, Width = 360, Height = 700 };
         try
         {
@@ -121,7 +121,7 @@ public sealed class FilterEffectInactiveMarkTests
     {
         var delay = new DelayAnimationEffect { Effect = { Value = new Blur() } };
         using var history = new HistoryManager(new OperationSequenceGenerator());
-        using var tab = new ElementPropertyTabViewModel(Host(history));
+        using var tab = new ElementPropertyTabViewModel(Host(history)) { ShowsAllProperties = { Value = true } };
         tab.Element.Value = NewElement(new FilterEffectGroup { Children = { delay } });
         FilterEffectEditorViewModel delayEffect = DelayEffectEditor(Item(Expand(Flatten(tab.Items.Single().Properties, includeGroups: false)
             .OfType<FilterEffectEditorViewModel>().Single()), delay));
@@ -143,7 +143,7 @@ public sealed class FilterEffectInactiveMarkTests
         var delay = new DelayAnimationEffect { Effect = { Value = new FilterEffectGroup { Children = { echo } } } };
         var chain = new FilterEffectGroup { Children = { delay } };
         using var history = new HistoryManager(new OperationSequenceGenerator());
-        using var tab = new ElementPropertyTabViewModel(Host(history));
+        using var tab = new ElementPropertyTabViewModel(Host(history)) { ShowsAllProperties = { Value = true } };
         tab.Element.Value = NewElement(chain);
         FilterEffectEditorViewModel chainEditor = Expand(Flatten(tab.Items.Single().Properties, includeGroups: false)
             .OfType<FilterEffectEditorViewModel>().Single());

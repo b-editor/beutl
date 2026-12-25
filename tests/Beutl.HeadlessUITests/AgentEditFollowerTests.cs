@@ -513,7 +513,7 @@ public sealed class AgentEditFollowerTests
 
     // Whether the control is the row of an element property tab that edits `property`.
     private static bool IsRowOf(Control target, IProperty property)
-        => target.FindAncestorOfType<EngineObjectPropertyView>() is not null
+        => target.FindAncestorOfType<ElementPropertyTabView>() is not null
            && target.DataContext is PropertyEditorViewModel row
            && row.EditedProperties.Any(adapter => ReferenceEquals(adapter.GetEngineProperty(), property));
 

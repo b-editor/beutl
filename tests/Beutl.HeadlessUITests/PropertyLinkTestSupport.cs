@@ -232,7 +232,7 @@ internal sealed class LinkHost : IDisposable
         editor.GetRequiredService<IEditorSelection>().Select(element);
         HeadlessTestHelpers.Settle();
 
-        var tab = new ElementPropertyTabViewModel(editor);
+        var tab = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = true } };
         tab.Element.Value = element;
         var view = new ElementPropertyTabView { DataContext = tab };
         var window = new Window
@@ -333,7 +333,7 @@ internal sealed class CrossElementHost : IDisposable
         editor.GetRequiredService<IEditorSelection>().Select(sourceElement);
         HeadlessTestHelpers.Settle();
 
-        var tab = new ElementPropertyTabViewModel(editor);
+        var tab = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = true } };
         tab.Element.Value = sourceElement;
         var view = new ElementPropertyTabView { DataContext = tab };
         var window = new Window

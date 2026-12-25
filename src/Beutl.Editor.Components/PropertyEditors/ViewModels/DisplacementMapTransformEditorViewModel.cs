@@ -72,7 +72,8 @@ public sealed class DisplacementMapTransformEditorViewModel : ValueEditorViewMod
 
                         if (v is not null)
                         {
-                            Properties.Value = new PropertiesEditorViewModel(v, GetExtensionProvider());
+                            Properties.Value = new PropertiesEditorViewModel(
+                                v, GetExtensionProvider(), PropertiesEditorViewModel.SurfaceOf(this));
                         }
 
                         AcceptChild();

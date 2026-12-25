@@ -23,7 +23,7 @@
                                     SelectedBandIndex="{Binding SelectedBandIndex.Value}" />
 
         <Panel IsVisible="{Binding SelectedBand.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <StackPanel DataContext="{Binding SelectedBand.Value}">
+            <StackPanel x:Name="bandRows" DataContext="{Binding SelectedBand.Value}">
                 <!--  Debug中だけだが、個別にDataContextを設定しないと、なぜかInvalidCastExceptionが発生する。  -->
                 <ContentControl Content="{Binding Converter={StaticResource ViewModelToViewConverter}}" DataContext="{Binding FrequencyEditor}" />
                 <ContentControl Content="{Binding Converter={StaticResource ViewModelToViewConverter}}"

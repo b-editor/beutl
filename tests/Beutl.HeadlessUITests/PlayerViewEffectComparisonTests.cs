@@ -632,8 +632,8 @@ public sealed class PlayerViewEffectComparisonTests
         return frame;
     }
 
-    private static FilterEffectListItemEditor FindRow(Window window, FilterEffect effect)
-        => window.GetVisualDescendants().OfType<FilterEffectListItemEditor>()
+    private static ObjectRow FindRow(Window window, FilterEffect effect)
+        => window.GetVisualDescendants().OfType<ObjectRow>()
             .Single(row => row.DataContext is FilterEffectEditorViewModel vm && ReferenceEquals(vm.Value.Value, effect));
 
     private static Button FindHeader(Window window, FilterEffect effect)
@@ -772,17 +772,13 @@ public sealed class PlayerViewEffectComparisonTests
                     window.SetRenderScaling(2);
                 HeadlessTestHelpers.Render(3);
                 var view = window.GetVisualDescendants().OfType<PlayerView>().Single();
-                var filterEditor = window.GetVisualDescendants().OfType<FilterEffectEditor>()
-                    .Single(control => control.DataContext is FilterEffectEditorViewModel vm && ReferenceEquals(vm.Value.Value, filters));
-                ((FilterEffectEditorViewModel)filterEditor.DataContext!).IsExpanded.Value = true;
-                HeadlessTestHelpers.Render(3);
                 ((FilterEffectEditorViewModel)FindRow(window, nested).DataContext!).IsExpanded.Value = true;
                 await HeadlessTestHelpers.WaitUntilAsync(() =>
-                    view.image.Bounds.Width > 0 && window.GetVisualDescendants().OfType<FilterEffectListItemEditor>()
+                    view.image.Bounds.Width > 0 && window.GetVisualDescendants().OfType<ObjectRow>()
                         .Any(row => row.IsEffectivelyVisible && row.DataContext is FilterEffectEditorViewModel vm
                             && ReferenceEquals(vm.Value.Value, blur)));
                 var scroll = window.GetVisualDescendants().OfType<ElementPropertyTabView>().Single()
-                    .FindControl<ScrollViewer>("scrollViewer")!;
+                    .FindControl<ScrollViewer>("fieldsScrollViewer")!;
                 double blurY = FindRow(window, blur).TranslatePoint(default, scroll)!.Value.Y;
                 scroll.Offset = new Avalonia.Vector(0, scroll.Offset.Y + blurY - (scroll.Bounds.Height * 0.65));
                 HeadlessTestHelpers.Render(3);

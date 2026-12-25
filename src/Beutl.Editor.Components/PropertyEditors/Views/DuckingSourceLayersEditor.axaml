@@ -7,9 +7,11 @@
              x:CompileBindings="False"
              x:DataType="vm:DuckingSourceLayersEditorViewModel">
     <StackPanel Spacing="6">
-        <TextBlock Text="{Binding Header}"
+        <TextBlock x:Name="headerText"
+                   Text="{Binding Header}"
                    ToolTip.Tip="{Binding HoverInfo.Value}" />
-        <Border Padding="4,2"
+        <Border x:Name="layers"
+                Padding="4,2"
                 BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
                 BorderThickness="1"
                 CornerRadius="4"

@@ -51,6 +51,14 @@ public sealed class CornerPinTests
     }
 
     [Test]
+    public void TheCornersAreListedAsTheyLieInThePicture()
+    {
+        var effect = new CornerPin();
+        Assert.That(effect.GetDisplayProperties().Where(property => property is IExpressionProperty<RelativePoint>),
+            Is.EqualTo(new IProperty[] { effect.TopLeft, effect.TopRight, effect.BottomLeft, effect.BottomRight }));
+    }
+
+    [Test]
     public void HomographyRejectsAStoredDivisorThatRoundsToZero()
     {
         var input = new Rect(8192, 0, 2, 16);

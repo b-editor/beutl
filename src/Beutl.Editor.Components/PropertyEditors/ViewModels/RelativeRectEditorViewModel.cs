@@ -7,6 +7,9 @@ namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 public sealed class RelativeRectEditorViewModel(IPropertyAdapter<Graphics.RelativeRect> property)
     : RelativeValueEditorViewModel<Graphics.RelativeRect>(property)
 {
+    private protected override Graphics.RelativeRect United(Graphics.RelativeRect value)
+        => new(value.Rect.X, value.Rect.X, value.Rect.X, value.Rect.X, value.Unit);
+
     protected override Graphics.RelativeUnit GetUnit(Graphics.RelativeRect value) => value.Unit;
 
     protected override Graphics.RelativeRect WithUnit(Graphics.RelativeRect value, Graphics.RelativeUnit unit)

@@ -17,5 +17,8 @@ internal interface IPropertyEditorMirror
     object? CopyValue(object? value);
 
     // How the values the other elements have where the editor shows one differ from it, or null when they do not.
-    IObservable<string?> ObserveDifference(PropertyEditorViewModel editor);
+    IObservable<ElementValueDifference?> ObserveDifference(PropertyEditorViewModel editor);
 }
+
+// Text lists the values; Components says which numbers of a value with several differ, by their bits.
+internal sealed record ElementValueDifference(string Text, int Components);

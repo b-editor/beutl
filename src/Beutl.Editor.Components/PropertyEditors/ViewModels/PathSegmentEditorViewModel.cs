@@ -24,7 +24,8 @@ public sealed class PathSegmentEditorViewModel : ValueEditorViewModel<PathSegmen
 
                         if (v != null)
                         {
-                            Properties.Value = new PropertiesEditorViewModel(v, GetExtensionProvider());
+                            Properties.Value = new PropertiesEditorViewModel(
+                                v, GetExtensionProvider(), PropertiesEditorViewModel.SurfaceOf(this));
                         }
 
                         AcceptProperties();

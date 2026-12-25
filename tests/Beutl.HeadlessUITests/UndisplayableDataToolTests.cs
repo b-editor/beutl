@@ -232,7 +232,7 @@ public sealed class UndisplayableDataToolTests
             });
             HeadlessTestHelpers.Click(RowControl<Button>(window, tool.Rows.Value.Single(), "LocateButton"));
             var properties = editor.FindToolTab<ElementPropertyTabViewModel>()!;
-            var fillEditor = properties.Items.Single().FindPropertyEditor(shape, nameof(Shape.Fill));
+            var fillEditor = properties.Items.Single().Fields.Find(shape, nameof(Shape.Fill));
             Assert.That(fillEditor, Is.Not.Null, "The Fill property must have a revealable editor.");
             await HeadlessTestHelpers.WaitUntilAsync(() => flashedProperties.Contains(fillEditor));
             Assert.Multiple(() =>

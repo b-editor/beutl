@@ -1,4 +1,5 @@
 ﻿using Beutl.Audio;
+using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.SoundPannerProperties.ViewModels;
 using Beutl.Editor.Components.SoundPannerProperties.Views;
 using Beutl.PropertyAdapters;
@@ -32,6 +33,6 @@ public sealed class SoundPannerPropertiesExtension : PropertyEditorExtension
                 return [];
             },
             properties => new SoundPannerViewModel(properties),
-            _ => new SoundPannerEditor());
+            context => new SoundPannerEditor(PropertiesEditorViewModel.SurfaceOf(context)));
     }
 }

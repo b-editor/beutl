@@ -1,8 +1,11 @@
 ﻿using System.Text.Json.Nodes;
 using Avalonia.Input;
+using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
+using Beutl.ProjectSystem;
 using Beutl.PropertyAdapters;
 using Beutl.Serialization;
 using Beutl.Services;
@@ -13,11 +16,16 @@ namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 
 // What the audio effect, filter effect and transform editors share: a value that may be a group of
 // values of its own kind, edited as a nested list, or a fallback for one that could not be read.
-public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEditorViewModel<T?>, IFallbackObjectViewModel, IObjectEditorCommands
+public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEditorViewModel<T?>, IFallbackObjectViewModel, IObjectListEditorViewModel, IObjectRowViewModel
     where T : EngineObject
     where TGroup : T, new()
     where TFallback : T
 {
+    private ReadOnlyReactivePropertySlim<string?>? _summary;
+    private ReadOnlyReactivePropertySlim<bool>? _canResetProperties;
+    private ReadOnlyReactivePropertySlim<bool>? _isGroupOff;
+    private ReadOnlyReactivePropertySlim<bool>? _canTurnGroupOn;
+
     protected GroupableEditorViewModel(IPropertyAdapter<T?> property)
         : base(property)
     {
@@ -28,6 +36,14 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
         (IsFallback, ActualTypeName, FallbackMessage) = FallbackEditorHelper.ObserveFallbackInfo(Value, Disposables);
 
         IsGroupOrNull = Value.Select(v => v is TGroup || v == null)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(Disposables);
+
+        HoldsOwnObject = Value.Select(v => v is not (null or TGroup))
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(Disposables);
+
+        ObjectName = Value.Select(v => v is null ? null : TypeDisplayHelpers.GetLocalizedName(v.GetType()))
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(Disposables);
 
@@ -51,7 +67,8 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
                     }
                     else if (v != null)
                     {
-                        Properties.Value = new PropertiesEditorViewModel(v, GetExtensionProvider());
+                        Properties.Value = new PropertiesEditorViewModel(
+                            v, GetExtensionProvider(), PropertiesEditorViewModel.SurfaceOf(this));
                     }
 
                     AcceptChild();
@@ -69,8 +86,11 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
             {
                 if (Value.Value is { } value && value.IsEnabled.Value != v)
                 {
-                    // A fallback that saves the JSON it was read from as it is would lose the change.
-                    if (!IsElementEditable || value is IFallback fallback && !fallback.SavesItsMembers())
+                    // What an expression gives is locked with the element that holds it, and a fallback that saves the
+                    // JSON it was read from as it is would lose the change.
+                    if (!IsElementEditable
+                        || !ElementEditability.IsEditable(value.FindHierarchicalParent<Element>())
+                        || value is IFallback fallback && !fallback.SavesItsMembers())
                     {
                         IsEnabled.Value = value.IsEnabled.Value;
                         return;
@@ -95,6 +115,47 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
     DataFormat<string>? IObjectEditorCommands.PasteFormat => PasteFormat;
 
     public ReadOnlyReactivePropertySlim<bool> IsGroupOrNull { get; }
+
+    public IReadOnlyReactiveProperty<bool> HoldsOwnObject { get; }
+
+    // The name of the object's type, for its row.
+    public ReadOnlyReactivePropertySlim<string?> ObjectName { get; }
+
+    // Made for the first row that shows it. An open row says nothing, as its properties do.
+    public IReadOnlyReactiveProperty<string?> Summary => _summary ??= Value
+        .CombineLatest(IsExpanded, (value, expanded) => expanded ? Observable.Return<string?>(null) : ObjectSummary.Observe(value))
+        .Switch()
+        .ToReadOnlyReactivePropertySlim()
+        .DisposeWith(Disposables);
+
+    // Made for the first row that shows it, as well.
+    public IReadOnlyReactiveProperty<bool> CanResetProperties => _canResetProperties ??= Properties
+        .Select(properties => properties?.Properties.Any(editor => editor is PropertyEditorViewModel or ISharedEditorViewModel) == true)
+        .ToReadOnlyReactivePropertySlim()
+        .DisposeWith(Disposables);
+
+    // Made for the first section that shows it. Of the group itself, as IsEnabled takes a change back that is not allowed.
+    public IReadOnlyReactiveProperty<bool> IsGroupOff => _isGroupOff ??= Value
+        .Select(value => value is TGroup ? value.IsEnabled.GetObservable() : Observable.ReturnThenNever(true))
+        .Switch()
+        .Select(isEnabled => !isEnabled)
+        .ToReadOnlyReactivePropertySlim()
+        .DisposeWith(Disposables);
+
+    public IReadOnlyReactiveProperty<bool> CanTurnGroupOn => _canTurnGroupOn ??= Value
+        .Select(value => ElementEditability.Observe(value?.FindHierarchicalParent<Element>()))
+        .Switch()
+        .CombineLatest(CanEditProperty, (isOpen, canEdit) => isOpen && canEdit)
+        .ToReadOnlyReactivePropertySlim()
+        .DisposeWith(Disposables);
+
+    Type IObjectListEditorViewModel.ItemType => typeof(T);
+
+    public abstract string LibraryFormat { get; }
+
+    public virtual bool ShowsThumbnails => false;
+
+    public virtual Func<IReadOnlyList<TargetObjectInfo>>? FindTargets => null;
 
     // Replacing or clearing the whole value is how the user repairs what could not be loaded, so the editor offers
     // it only then.
@@ -157,10 +218,68 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
             AddItem(instance);
     }
 
+    public void MakeRows()
+    {
+        // The editors follow the value from the first time the list is open. A single object's row starts shut.
+        bool open = IsExpanded.Value;
+        IsExpanded.Value = true;
+        IsExpanded.Value = open || !HoldsOwnObject.Value;
+    }
+
+    public IPropertyEditorContext? FindRow(CoreObject target, string? propertyName)
+    {
+        // What the list itself is, for a value that has been replaced.
+        if (propertyName is not null && EngineProperties.Any(property => property.Name == propertyName && ReferenceEquals(property.GetOwnerObject(), target)))
+            return this;
+        if (!EngineObjectPropertyViewModel.Holds(Value.Value, target)) return null;
+
+        IsExpanded.Value = true;
+        IPropertyEditorContext? found = Group.Value is { } group
+            ? group.Items.Select(item => (item.Context as IObjectListEditorViewModel)?.FindRow(target, propertyName))
+                .FirstOrDefault(row => row is not null)
+            : EngineObjectPropertyViewModel.FindEditor(Properties.Value?.Properties ?? [], target, propertyName);
+        return found ?? this;
+    }
+
+    public bool TryAddItem(object? item)
+    {
+        if (item is not T instance) return false;
+
+        AddItem(instance);
+        return true;
+    }
+
     public ICoreSerializable? GetCopyTarget()
         => Value.Value is T value and not TFallback ? value : null;
 
     public ICoreSerializable? GetTemplateTarget() => GetCopyTarget();
+
+    public void ResetProperties()
+    {
+        if (IsDisposed || !IsElementEditable || Properties.Value is not { } properties) return;
+
+        PropertyEditorViewModel[] editors =
+        [
+            .. properties.Properties
+                .SelectMany(editor => editor is ISharedEditorViewModel shared ? shared.Properties : [editor])
+                .OfType<PropertyEditorViewModel>(),
+        ];
+        foreach (PropertyEditorViewModel editor in editors)
+        {
+            bool defers = editor.DefersCommit;
+            editor.DefersCommit = true;
+            try
+            {
+                editor.Reset();
+            }
+            finally
+            {
+                editor.DefersCommit = defers;
+            }
+        }
+
+        Commit();
+    }
 
     public bool TryPasteJson(string json)
     {
@@ -207,6 +326,10 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
         {
             vm.IsExpanded.Value = true;
         }
+    }
+
+    public virtual void AddTarget(CoreObject target)
+    {
     }
 
     // A new item goes at the end by default; a transform group puts each kind in its fixed place.

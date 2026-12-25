@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls;
+﻿using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Beutl.Controls;
@@ -11,7 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
 
-public partial class PathFigureListItemEditor : UserControl, IListItemEditor
+public partial class PathFigureListItemEditor : UserControl, IListItemEditor, IFieldView
 {
     private INotificationService Notifications => ControlNotifications.FromDataContextOrDefault(this);
 
@@ -19,6 +20,15 @@ public partial class PathFigureListItemEditor : UserControl, IListItemEditor
     {
         InitializeComponent();
         ExpandTransitionHelper.Attach(reorderHandle, content);
+    }
+
+    void IFieldView.ShowAsField()
+    {
+        FieldLayout.FitHeading(reorderHandle, buttons, count: 3);
+        rows.Margin = FieldLayout.Content;
+        unsetText.Margin = new Thickness(0, PropertyFieldsPanel.Gap);
+        FieldLayout.FitRows(segments);
+        FieldLayout.Indent(segments);
     }
 
     private void Tag_Click(object? sender, RoutedEventArgs e)

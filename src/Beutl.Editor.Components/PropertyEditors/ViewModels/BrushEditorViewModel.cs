@@ -56,7 +56,7 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
             .Where(expanded => expanded)
             .Take(1)
             .SelectMany(_ => Value.CombineLatest(ObserveExtensionProvider()))
-            .Select(t => t.First != null ? new PropertiesEditorViewModel(t.First, t.Second) : null)
+            .Select(t => t.First != null ? new PropertiesEditorViewModel(t.First, t.Second, PropertiesEditorViewModel.SurfaceOf(this)) : null)
             .DisposePreviousValue()
             .Do(AcceptChildren)
             .ToReadOnlyReactivePropertySlim()

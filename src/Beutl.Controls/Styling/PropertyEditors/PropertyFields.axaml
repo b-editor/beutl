@@ -1,9 +1,11 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+                    xmlns:intv="using:Avalonia.Xaml.Interactivity"
                     xmlns:lang="using:Beutl.Language"
                     xmlns:local="using:Beutl.Controls.PropertyEditors"
-                    xmlns:sty="using:FluentAvalonia.Styling">
+                    xmlns:sty="using:FluentAvalonia.Styling"
+                    xmlns:styling="using:Beutl.Controls.Styling.PropertyEditors">
     <Design.PreviewWith>
         <Border Width="376" Padding="8">
             <StackPanel Spacing="8">
@@ -28,6 +30,7 @@
             <SolidColorBrush x:Key="PropertyFieldBorderBrush" Color="Transparent" />
             <!--  The heading of a row that opens, one step stronger than the fields below it.  -->
             <SolidColorBrush x:Key="PropertyHeadingBackground" Color="#0D000000" />
+            <SolidColorBrush x:Key="PropertyHeadingBackgroundPointerOver" Color="#14000000" />
             <!--  Behind one of several numbers in a field, under the pointer and while its text is edited.  -->
             <SolidColorBrush x:Key="PropertyFieldNumberPointerOver" Color="#16000000" />
             <SolidColorBrush x:Key="PropertyFieldNumberFocused" Color="#FFFFFFFF" />
@@ -38,6 +41,7 @@
             <SolidColorBrush x:Key="PropertyFieldBackgroundPointerOver" Color="#0CFFFFFF" />
             <SolidColorBrush x:Key="PropertyFieldBorderBrush" Color="Transparent" />
             <SolidColorBrush x:Key="PropertyHeadingBackground" Color="#0DFFFFFF" />
+            <SolidColorBrush x:Key="PropertyHeadingBackgroundPointerOver" Color="#14FFFFFF" />
             <SolidColorBrush x:Key="PropertyFieldNumberPointerOver" Color="#18FFFFFF" />
             <SolidColorBrush x:Key="PropertyFieldNumberFocused" Color="#66000000" />
         </ResourceDictionary>
@@ -47,6 +51,7 @@
             <SolidColorBrush x:Key="PropertyFieldBackgroundPointerOver" Color="Transparent" />
             <SolidColorBrush x:Key="PropertyFieldBorderBrush" Color="{DynamicResource ControlStrokeColorDefault}" />
             <SolidColorBrush x:Key="PropertyHeadingBackground" Color="Transparent" />
+            <SolidColorBrush x:Key="PropertyHeadingBackgroundPointerOver" Color="Transparent" />
             <SolidColorBrush x:Key="PropertyFieldNumberPointerOver" Color="Transparent" />
             <SolidColorBrush x:Key="PropertyFieldNumberFocused" Color="Transparent" />
         </ResourceDictionary>
@@ -55,6 +60,15 @@
     <x:Double x:Key="PropertyFieldHeight">32</x:Double>
     <!--  Where the name of a field starts, and the text of one without a name.  -->
     <Thickness x:Key="PropertyFieldNameMargin">10,0,8,0</Thickness>
+    <!--  Where the name in a heading lies, after the grip and the arrow, and where its buttons end.  -->
+    <Thickness x:Key="PropertyHeadingContentMargin">43,0,6,0</Thickness>
+
+    <!--  A window with fields leaves as much room around them as the panel.  -->
+    <ControlTheme x:Key="PropertyFieldFlyoutPresenter"
+                  BasedOn="{StaticResource {x:Type FlyoutPresenter}}"
+                  TargetType="FlyoutPresenter">
+        <Setter Property="Padding" Value="8" />
+    </ControlTheme>
 
     <ControlTheme x:Key="PropertyFieldBorder" TargetType="Border">
         <Setter Property="MinHeight" Value="{StaticResource PropertyFieldHeight}" />
@@ -443,6 +457,122 @@
         </Style>
         <Style Selector="^:disabled">
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+        </Style>
+    </ControlTheme>
+
+    <!--  The heading of a row that opens in place, such as an effect: a grip to move it by, the arrow, and its name, which a
+          row that shows more than that puts over it within PropertyHeadingContentMargin, as every row does its buttons.
+          The fill is the same open and shut, and what opens lies on the plain panel below.  -->
+    <ControlTheme x:Key="PropertyHeadingToggleButton" TargetType="ToggleButton">
+        <Setter Property="Height" Value="{StaticResource PropertyFieldHeight}" />
+        <Setter Property="Background" Value="{DynamicResource PropertyHeadingBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PropertyFieldBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+        <Setter Property="Padding" Value="42,0,5,0" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="Root"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                    <Panel>
+                        <icons:FluentIcon Margin="5,0,0,0"
+                                          HorizontalAlignment="Left"
+                                          VerticalAlignment="Center"
+                                          FontSize="14"
+                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                          Icon="ReOrderDotsVertical" />
+                        <icons:FluentIcon Name="Chevron"
+                                          Margin="24,0,0,0"
+                                          HorizontalAlignment="Left"
+                                          VerticalAlignment="Center"
+                                          FontSize="12"
+                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                          Icon="ChevronRight"
+                                          RenderTransform="none">
+                            <icons:FluentIcon.Transitions>
+                                <Transitions>
+                                    <TransformOperationsTransition Property="RenderTransform" Duration="00:00:00.167" />
+                                </Transitions>
+                            </icons:FluentIcon.Transitions>
+                        </icons:FluentIcon>
+                        <ContentPresenter Name="ContentPresenter"
+                                          Margin="{TemplateBinding Padding}"
+                                          HorizontalContentAlignment="Left"
+                                          VerticalContentAlignment="Center"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Foreground="{TemplateBinding Foreground}"
+                                          TextBlock.TextTrimming="CharacterEllipsis" />
+                    </Panel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover">
+            <Setter Property="Background" Value="{DynamicResource PropertyHeadingBackgroundPointerOver}" />
+        </Style>
+        <Style Selector="^:checked /template/ icons|FluentIcon#Chevron">
+            <Setter Property="RenderTransform" Value="rotate(90deg)" />
+        </Style>
+    </ControlTheme>
+
+    <!--  The same heading for the editors that open below their name, which have no grip. ObjectFieldsView gives it to them.  -->
+    <ControlTheme x:Key="PropertyFieldExpanderToggleButton" TargetType="ToggleButton">
+        <Setter Property="Height" Value="{StaticResource PropertyFieldHeight}" />
+        <Setter Property="Background" Value="{DynamicResource PropertyHeadingBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PropertyFieldBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <icons:FluentIcon Name="Chevron"
+                                          Margin="8,0,6,0"
+                                          VerticalAlignment="Center"
+                                          FontSize="12"
+                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                          Icon="ChevronRight"
+                                          RenderTransform="none">
+                            <icons:FluentIcon.Transitions>
+                                <Transitions>
+                                    <TransformOperationsTransition Property="RenderTransform" Duration="00:00:00.167" />
+                                </Transitions>
+                            </icons:FluentIcon.Transitions>
+                        </icons:FluentIcon>
+                        <ContentPresenter Name="ContentPresenter"
+                                          Grid.Column="1"
+                                          VerticalContentAlignment="Center"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Foreground="{TemplateBinding Foreground}" />
+                        <ContentPresenter Name="TagContentPresenter"
+                                          Grid.Column="2"
+                                          Margin="4,0,5,0"
+                                          VerticalContentAlignment="Center"
+                                          Content="{TemplateBinding Tag}">
+                            <intv:Interaction.Behaviors>
+                                <styling:MiniExpanderToggleButtonBehavior />
+                            </intv:Interaction.Behaviors>
+                        </ContentPresenter>
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover">
+            <Setter Property="Background" Value="{DynamicResource PropertyHeadingBackgroundPointerOver}" />
+        </Style>
+        <Style Selector="^:checked /template/ icons|FluentIcon#Chevron">
+            <Setter Property="RenderTransform" Value="rotate(90deg)" />
         </Style>
     </ControlTheme>
 

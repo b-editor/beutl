@@ -153,6 +153,9 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
     // The name that the field style shows, or null for one whose value says enough.
     internal virtual string? FieldName => Header;
 
+    // Opens the window of a picker for the field that is given, in place of the window's usual place below it.
+    internal Action<PopupFlyoutBase, Control>? ShowWindow { get; set; }
+
     // Whether the value is made of numbers, which people set in motion most.
     internal virtual bool EditsNumbers => false;
 

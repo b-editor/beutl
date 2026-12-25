@@ -30,6 +30,7 @@ public abstract partial class Drawable : EngineObject
     public Drawable()
     {
         ScanProperties<Drawable>();
+        MovePropertyBefore(Opacity, BlendMode);
         FilterEffect.Value = new FilterEffectGroup();
         Transform.Value = new TransformGroup();
     }
@@ -53,10 +54,12 @@ public abstract partial class Drawable : EngineObject
         GroupName = nameof(GraphicsStrings.FilterEffect))]
     public IExpressionProperty<FilterEffect?> FilterEffect { get; } = Property.CreateExpression<FilterEffect?>();
 
-    [Display(Name = nameof(GraphicsStrings.Drawable_BlendMode), ResourceType = typeof(GraphicsStrings))]
+    [Display(Name = nameof(GraphicsStrings.Drawable_BlendMode), ResourceType = typeof(GraphicsStrings),
+        GroupName = nameof(GraphicsStrings.Appearance))]
     public IExpressionProperty<BlendMode> BlendMode { get; } = Property.CreateAnimatable(Graphics.BlendMode.SrcOver);
 
-    [Display(Name = nameof(GraphicsStrings.Opacity), ResourceType = typeof(GraphicsStrings))]
+    [Display(Name = nameof(GraphicsStrings.Opacity), ResourceType = typeof(GraphicsStrings),
+        GroupName = nameof(GraphicsStrings.Appearance))]
     [Range(0, 100)]
     [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Opacity { get; } = Property.CreateAnimatable(100f);

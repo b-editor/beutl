@@ -479,6 +479,12 @@
   <data name="Height" xml:space="preserve">
     <value>Chiều cao</value>
   </data>
+  <data name="Horizontal" xml:space="preserve">
+    <value>Ngang</value>
+  </data>
+  <data name="Vertical" xml:space="preserve">
+    <value>Dọc</value>
+  </data>
   <data name="Reset" xml:space="preserve">
     <value>Đặt lại</value>
   </data>
@@ -622,6 +628,51 @@
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>Đặt mọi phần tử về giá trị này</value>
+  </data>
+  <data name="PropertyPanel_AddEffect" xml:space="preserve">
+    <value>Thêm hiệu ứng</value>
+  </data>
+  <data name="PropertyPanel_StackTransform" xml:space="preserve">
+    <value>Xếp chồng phép biến đổi</value>
+  </data>
+  <data name="PropertyPanel_ScaleSeparately" xml:space="preserve">
+    <value>Đổi tỉ lệ chiều rộng và chiều cao riêng</value>
+  </data>
+  <data name="PropertyPanel_StartMovement" xml:space="preserve">
+    <value>Thêm chuyển động</value>
+  </data>
+  <data name="PropertyPanel_Mixed" xml:space="preserve">
+    <value>Khác nhau</value>
+  </data>
+  <data name="PropertyPanel_Seconds" xml:space="preserve">
+    <value>{0} giây</value>
+  </data>
+  <data name="PropertyPanel_SelectedCount" xml:space="preserve">
+    <value>Đã chọn {0}</value>
+  </data>
+  <data name="PropertyPanel_Locked" xml:space="preserve">
+    <value>Đã khóa</value>
+  </data>
+  <data name="PropertyPanel_Unlock" xml:space="preserve">
+    <value>Mở khóa</value>
+  </data>
+  <data name="PropertyPanel_AllProperties" xml:space="preserve">
+    <value>Tất cả thuộc tính</value>
+  </data>
+  <data name="PropertyPanel_ShowAllProperties" xml:space="preserve">
+    <value>Xem tất cả thuộc tính</value>
+  </data>
+  <data name="PropertyPanel_SearchProperties" xml:space="preserve">
+    <value>Tìm thuộc tính</value>
+  </data>
+  <data name="PropertyPanel_NoPropertiesFound" xml:space="preserve">
+    <value>Không tìm thấy thuộc tính</value>
+  </data>
+  <data name="FlipHorizontally" xml:space="preserve">
+    <value>Lật ngang</value>
+  </data>
+  <data name="FlipVertically" xml:space="preserve">
+    <value>Lật dọc</value>
   </data>
   <data name="AlignTop" xml:space="preserve">
     <value>Căn trên</value>
@@ -1662,6 +1713,9 @@ Ví dụ: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   </data>
   <data name="UniformValue" xml:space="preserve">
     <value>Giá trị uniform</value>
+  </data>
+  <data name="SameValueForAll" xml:space="preserve">
+    <value>Cùng một giá trị cho tất cả</value>
   </data>
   <data name="Null" xml:space="preserve">
     <value>Null</value>
@@ -3833,6 +3887,9 @@ khi bật ghi lịch sử.</value>
   </data>
   <data name="BottomLeft" xml:space="preserve">
     <value>Dưới trái</value>
+  </data>
+  <data name="Center" xml:space="preserve">
+    <value>Giữa</value>
   </data>
   <data name="UnseparateComponents" xml:space="preserve">
     <value>Gộp thành phần</value>

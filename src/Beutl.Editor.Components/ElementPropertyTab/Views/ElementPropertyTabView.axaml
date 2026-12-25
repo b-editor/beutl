@@ -3,6 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:Beutl.Controls"
              xmlns:converters="using:Beutl.Controls.Converters"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language"
              xmlns:pe="using:Beutl.Controls.PropertyEditors"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:local="using:Beutl.Editor.Components.ElementPropertyTab.Views"
@@ -22,6 +24,14 @@
             <Setter Property="(controls:ImplicitMotion.AnimatesOffset)" Value="True" />
             <Setter Property="(controls:ImplicitMotion.Duration)" Value="{x:Static pev:ExpandTransitionHelper.DefaultDuration}" />
         </Style>
+        <!--  Every text in the tab has the same weight.  -->
+        <Style Selector="pe|ColorGradingWheel /template/ TextBlock#PART_HeaderTextBlock">
+            <Setter Property="FontWeight" Value="Normal" />
+        </Style>
+        <!--  The first object has the line of the head above it.  -->
+        <Style Selector="ItemsControl#fieldsControl > ContentPresenter:nth-child(n+2) Border.objectHeading">
+            <Setter Property="BorderThickness" Value="0,1,0,0" />
+        </Style>
     </UserControl.Styles>
     <DockPanel>
         <!--  Says what a click does while a property row is picked.  -->
@@ -40,20 +50,112 @@
             </controls:ToolTabBar>
         </controls:RevealHost>
 
-        <!--  A collapse near the end clamps the offset: the list comes down with the rows instead of jumping.  -->
-        <ScrollViewer x:Name="scrollViewer"
-                      controls:ImplicitMotion.AnimatesClamps="True"
-                      controls:ImplicitMotion.Duration="{x:Static pev:ExpandTransitionHelper.DefaultDuration}"
-                      controls:ImplicitMotion.UnclipsMoves="True">
-            <ItemsControl x:Name="itemsControl"
-                          controls:ItemsMotion.RevealsAddedItems="True"
-                          ItemsSource="{Binding Items}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="viewModel:EngineObjectPropertyViewModel">
-                        <local:EngineObjectPropertyView IsVisible="{Binding IsShown.Value}" />
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </ScrollViewer>
+        <!--  The settings of the element on one page. Every property of it is one page further.  -->
+        <controls:DrillDownPanel x:Name="pages" IsPageOpen="{Binding ShowsAllProperties.Value}">
+            <DockPanel x:Name="panelPage">
+                <local:ElementHeadView x:Name="head"
+                                       DataContext="{Binding Head.Value}"
+                                       DockPanel.Dock="Top"
+                                       IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+                <!--  Several elements: how many they are, and which. The margin and the top of the first section leave as
+                      much room below the line as other tabs do.  -->
+                <Border Height="{DynamicResource ToolTabBarMinHeight}"
+                        Margin="0,0,0,3"
+                        Padding="8,0"
+                        BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                        BorderThickness="0,0,0,1"
+                        DockPanel.Dock="Top"
+                        IsVisible="{Binding SelectionTitle.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <TextBlock x:Name="selectionHead"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"
+                               TextWrapping="NoWrap"
+                               ToolTip.Tip="{Binding SelectionNames.Value}"><Run Text="{Binding SelectionTitle.Value, Mode=OneWay}" /><Run Text="{x:Static local:ElementHeadView.Gap}" /><Run FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding SelectionNames.Value, Mode=OneWay}" /></TextBlock>
+                </Border>
+
+                <ScrollViewer x:Name="fieldsScrollViewer"
+                              controls:ImplicitMotion.AnimatesClamps="True"
+                              controls:ImplicitMotion.Duration="{x:Static pev:ExpandTransitionHelper.DefaultDuration}"
+                              controls:ImplicitMotion.UnclipsMoves="True">
+                    <StackPanel>
+                        <ItemsControl x:Name="fieldsControl"
+                                      controls:ItemsMotion.RevealsAddedItems="True"
+                                      ItemsSource="{Binding Items}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="viewModel:EngineObjectPropertyViewModel">
+                                    <local:ObjectFieldsView DataContext="{Binding Fields}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Button x:Name="unlockButton"
+                                Height="{StaticResource PropertyFieldHeight}"
+                                Margin="8,4,8,8"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                Click="UnlockClick"
+                                IsVisible="{Binding Head.Value.IsLocked.Value, FallbackValue=False}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <icons:FluentIcon FontSize="16" Icon="LockOpen" />
+                                <TextBlock Text="{x:Static lang:Strings.PropertyPanel_Unlock}" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+
+            <DockPanel x:Name="listPage">
+                <controls:ToolTabBar BorderThickness="0" DockPanel.Dock="Top">
+                    <Grid ColumnDefinitions="Auto,Auto,*">
+                        <Button x:Name="backButton"
+                                AutomationProperties.Name="{x:Static lang:Strings.Back}"
+                                Click="BackClick"
+                                Theme="{StaticResource ToolTabBarIconButtonTheme}"
+                                ToolTip.Tip="{x:Static lang:Strings.Back}">
+                            <icons:FluentIcon FontSize="16" Icon="ChevronLeft" />
+                        </Button>
+                        <TextBlock Grid.Column="1"
+                                   Text="{x:Static lang:Strings.PropertyPanel_AllProperties}"
+                                   Theme="{StaticResource ToolTabBarTitleTextBlockTheme}" />
+                        <TextBlock Grid.Column="2"
+                                   Margin="{DynamicResource ToolTabBarTitleMargin}"
+                                   HorizontalAlignment="Right"
+                                   VerticalAlignment="Center"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   Text="{Binding AllPropertiesTitle.Value}"
+                                   TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                </controls:ToolTabBar>
+                <TextBox x:Name="searchBox"
+                         Margin="8,0,8,8"
+                         DockPanel.Dock="Top"
+                         PlaceholderText="{x:Static lang:Strings.PropertyPanel_SearchProperties}"
+                         Text="{Binding SearchInput.Value, Mode=TwoWay}" />
+                <TextBlock x:Name="nothingFound"
+                           Margin="8"
+                           DockPanel.Dock="Top"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           IsVisible="{Binding IsNothingFound.Value}"
+                           Text="{x:Static lang:Strings.PropertyPanel_NoPropertiesFound}" />
+
+                <!--  A collapse near the end clamps the offset: the list comes down with the rows instead of jumping.  -->
+                <ScrollViewer x:Name="scrollViewer"
+                              controls:ImplicitMotion.AnimatesClamps="True"
+                              controls:ImplicitMotion.Duration="{x:Static pev:ExpandTransitionHelper.DefaultDuration}"
+                              controls:ImplicitMotion.UnclipsMoves="True">
+                    <ItemsControl x:Name="itemsControl"
+                                  controls:ItemsMotion.RevealsAddedItems="True"
+                                  ItemsSource="{Binding Items}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="viewModel:EngineObjectPropertyViewModel">
+                                <local:EngineObjectPropertyView IsVisible="{Binding IsShown.Value}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </controls:DrillDownPanel>
     </DockPanel>
 </UserControl>

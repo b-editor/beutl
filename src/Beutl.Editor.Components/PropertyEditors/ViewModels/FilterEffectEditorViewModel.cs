@@ -4,6 +4,7 @@ using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics.Effects;
 using Beutl.PropertyAdapters;
+using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
 
@@ -55,6 +56,12 @@ public sealed class FilterEffectEditorViewModel : GroupableEditorViewModel<Filte
 
     protected override DataFormat<string>? PasteFormat => BeutlDataFormats.FilterEffect;
 
+    public override string LibraryFormat => KnownLibraryItemFormats.FilterEffect;
+
+    public override bool ShowsThumbnails => true;
+
+    public override Func<IReadOnlyList<TargetObjectInfo>>? FindTargets => GetAvailableTargets;
+
     public ReadOnlyReactivePropertySlim<string?> FilterName { get; }
 
     public ReadOnlyReactivePropertySlim<bool> IsPresenter { get; }
@@ -93,11 +100,11 @@ public sealed class FilterEffectEditorViewModel : GroupableEditorViewModel<Filte
         }
     }
 
-    public void AddTarget(FilterEffect target)
+    public override void AddTarget(CoreObject target)
     {
-        if (!IsElementEditable) return;
+        if (!IsElementEditable || target is not FilterEffect effect) return;
         var presenter = new FilterEffectPresenter();
-        PresenterEditorHelper.AssignTarget(presenter, target);
+        PresenterEditorHelper.AssignTarget(presenter, effect);
         AddItem(presenter);
     }
 

@@ -5,6 +5,8 @@ using Avalonia.VisualTree;
 using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.HtmlClipProperties.ViewModels;
+using Beutl.Editor.Components.PropertyEditors.ViewModels;
+using Beutl.Editor.Components.PropertyEditors.Views;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.HtmlClipProperties.Views;
@@ -52,7 +54,7 @@ internal sealed partial class HtmlVariableItemView : UserControl
             return;
         }
 
-        if (!PropertyEditorHost.TryCreateControl(editor, PropertyEditorSurface.Panel, out Control? control))
+        if (!PropertyEditorHost.TryCreateControl(editor, PropertiesEditorViewModel.SurfaceOf(editor), out Control? control))
         {
             return;
         }
@@ -64,6 +66,7 @@ internal sealed partial class HtmlVariableItemView : UserControl
         }
 
         editorHost.Children.Add(control);
+        PropertyFieldsPanel.SetSharedRow(this, PropertyFieldsPanel.GetSharedRow(control));
     }
 
     private void OnDoubleTapped(object? sender, TappedEventArgs e)

@@ -43,7 +43,7 @@ public class ElementPropertyHeaderTests
         var secondObject = new EllipseShape();
         ((IElementObjectService)editor.GetService(typeof(IElementObjectService))!).Add(element, secondObject);
         ((IEditorSelection)editor.GetService(typeof(IEditorSelection))!).Select(element);
-        using var model = new ElementPropertyTabViewModel(editor);
+        using var model = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = true } };
         model.Element.Value = element;
         foreach (EngineObjectPropertyViewModel item in model.Items) item.IsExpanded.Value = false;
         var view = new ElementPropertyTabView { DataContext = model };

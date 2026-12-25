@@ -89,6 +89,7 @@ public sealed class AgentTabEditorActionsTests
 
             selection.Select(null);
             selection.Select(opening);
+            editor.FindToolTab<ElementPropertyTabViewModel>()!.ShowsAllProperties.Value = true;
             await HeadlessTestHelpers.WaitUntilAsync(() => Visible<EngineObjectPropertyView>(window)
                 .Any(view => ReferenceEquals((view.DataContext as EngineObjectPropertyViewModel)?.Model, title)));
             var objectView = Visible<EngineObjectPropertyView>(window)
@@ -267,7 +268,7 @@ public sealed class AgentTabEditorActionsTests
             ClickLink(agentView, objectLink);
             await HeadlessTestHelpers.WaitUntilAsync(() => revealed is not null);
             Assert.That(revealed!.Model, Is.SameAs(shape));
-            Assert.That(revealedProperty, Is.SameAs(revealed.FindPropertyEditor(shape, "Width")).And.Not.Null);
+            Assert.That(revealedProperty, Is.SameAs(revealed.Fields.Find(shape, "Width")).And.Not.Null);
             Assert.That(properties.IsSelected.Value, Is.True);
 
             ClickLink(agentView, keyFrameLink);

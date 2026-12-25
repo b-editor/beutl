@@ -12,8 +12,14 @@ public sealed class PropertiesEditorViewModel : IDisposable, IJsonSerializable, 
     private readonly ExtensionProvider _extensionProvider;
 
     public PropertiesEditorViewModel(ICoreObject obj, ExtensionProvider extensionProvider)
+        : this(obj, extensionProvider, PropertyEditorSurface.Panel)
+    {
+    }
+
+    internal PropertiesEditorViewModel(ICoreObject obj, ExtensionProvider extensionProvider, PropertyEditorSurface surface)
     {
         _extensionProvider = extensionProvider;
+        Surface = surface;
         Target = obj;
         if (obj is EngineObject engineObject)
         {
@@ -26,13 +32,29 @@ public sealed class PropertiesEditorViewModel : IDisposable, IJsonSerializable, 
     }
 
     public PropertiesEditorViewModel(EngineObject obj, ExtensionProvider extensionProvider, Func<IProperty, bool> predicate)
+        : this(obj, extensionProvider, predicate, PropertyEditorSurface.Panel)
+    {
+    }
+
+    internal PropertiesEditorViewModel(
+        EngineObject obj, ExtensionProvider extensionProvider, Func<IProperty, bool> predicate, PropertyEditorSurface surface)
     {
         _extensionProvider = extensionProvider;
+        Surface = surface;
         Target = obj;
         InitializeEngineObject(obj, predicate);
     }
 
     public ICoreObject Target { get; }
+
+    // Where the editors are shown, which decides how they look.
+    internal PropertyEditorSurface Surface { get; }
+
+    // The surface of the editors around the one that services belongs to, for the editors nested in it.
+    internal static PropertyEditorSurface SurfaceOf(IServiceProvider services)
+        => services.GetService(typeof(PropertyEditorSurface)) is PropertyEditorSurface surface
+            ? surface
+            : PropertyEditorSurface.Panel;
 
     public CoreList<IPropertyEditorContext> Properties { get; } = [];
 
@@ -84,6 +106,6 @@ public sealed class PropertiesEditorViewModel : IDisposable, IJsonSerializable, 
     private void AddContexts(List<IPropertyAdapter> props)
     {
         Properties.EnsureCapacity(props.Count);
-        CoreObjectPropertyEditorBuilder.CreateContexts(props, _extensionProvider, Properties.Add);
+        CoreObjectPropertyEditorBuilder.CreateContexts(props, _extensionProvider, Properties.Add, Surface);
     }
 }

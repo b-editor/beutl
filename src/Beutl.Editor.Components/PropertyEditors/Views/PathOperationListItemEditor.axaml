@@ -20,7 +20,8 @@
                           IsChecked="{Binding IsExpanded.Value}"
                           Theme="{StaticResource ListEditorMiniExpanderToggleButton}" />
 
-            <Button Grid.Column="1"
+            <Button x:Name="deleteButton"
+                    Grid.Column="1"
                     Margin="4,0,8,0"
                     Padding="0"
                     Classes="size-24x24"
@@ -33,11 +34,13 @@
         <Panel x:Name="content" Grid.Row="1">
             <controls:TreeLineDecorator Theme="{StaticResource ListItemTreeLine}" />
 
-            <TextBlock Margin="40,0,0,0"
+            <TextBlock x:Name="unsetText"
+                       Margin="40,0,0,0"
                        IsVisible="{Binding Value.Value, Converter={x:Static ObjectConverters.IsNull}}"
                        Text="{x:Static lang:MessageStrings.PropertyUnset}" />
 
-            <local:PropertiesEditor Margin="{StaticResource ListItemContentMargin}"
+            <local:PropertiesEditor x:Name="properties"
+                                    Margin="{StaticResource ListItemContentMargin}"
                                     Padding="0"
                                     DataContext="{Binding Properties.Value}" />
         </Panel>

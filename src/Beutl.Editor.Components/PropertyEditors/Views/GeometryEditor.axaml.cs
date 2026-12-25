@@ -13,7 +13,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
 
-public partial class GeometryEditor : UserControl
+public partial class GeometryEditor : UserControl, IFieldView
 {
     private INotificationService Notifications => ControlNotifications.FromDataContextOrDefault(this);
 
@@ -30,6 +30,14 @@ public partial class GeometryEditor : UserControl
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, DragOver);
         AddHandler(DragDrop.DropEvent, Drop);
+    }
+
+    void IFieldView.ShowAsField()
+    {
+        expandToggle.Margin = default;
+        content.MinHeight = 0;
+        FieldLayout.FitRows(figures);
+        FieldLayout.Indent(figures);
     }
 
     private void Drop(object? sender, DragEventArgs e)

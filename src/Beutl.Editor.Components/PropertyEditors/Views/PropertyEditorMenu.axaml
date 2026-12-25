@@ -36,6 +36,13 @@
                     <Style Selector="icons|FluentIcon">
                         <Setter Property="Icon" Value="MoreVertical" />
                     </Style>
+                    <Style Selector="icons|FluentIcon.field">
+                        <Setter Property="Icon" Value="Diamond" />
+                        <Setter Property="FontSize" Value="14" />
+                        <Setter Property="HorizontalAlignment" Value="Center" />
+                        <Setter Property="VerticalAlignment" Value="Center" />
+                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+                    </Style>
                     <Style Selector="icons|FluentIcon.atKeyFrame">
                         <Setter Property="IconVariant" Value="Filled" />
                     </Style>

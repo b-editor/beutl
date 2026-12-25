@@ -14,6 +14,9 @@ public sealed class PropertyEditorContextToViewConverter(bool hideMenu) : IValue
 {
     public static readonly PropertyEditorContextToViewConverter Instance = new(false);
     public static readonly PropertyEditorContextToViewConverter HideMenu = new(true);
+    public static readonly PropertyEditorContextToViewConverter Field = new(false) { Surface = PropertyEditorSurface.Field };
+
+    private PropertyEditorSurface Surface { get; init; } = PropertyEditorSurface.Panel;
 
     public Control? Build(object? param)
     {
@@ -29,7 +32,7 @@ public sealed class PropertyEditorContextToViewConverter(bool hideMenu) : IValue
 
     private Control CreateControl(IPropertyEditorContext viewModel)
     {
-        if (PropertyEditorHost.TryCreateControl(viewModel, PropertyEditorSurface.Panel, out var control))
+        if (PropertyEditorHost.TryCreateControl(viewModel, Surface, out var control))
         {
             if (hideMenu)
                 HideMenuOf(control);

@@ -6,6 +6,7 @@ using Avalonia.Data;
 using Avalonia.Data.Converters;
 using Avalonia.Xaml.Interactivity;
 
+using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
@@ -15,8 +16,14 @@ public partial class ListItemEditor : UserControl
     private readonly ListEditorDragBehavior _behavior = new();
 
     public ListItemEditor()
+        : this(ViewModelToViewConverter.Instance)
     {
-        Resources["ViewModelToViewConverter"] = ViewModelToViewConverter.Instance;
+    }
+
+    // rows makes the control of an item, an IListItemEditor, from the item's editor context.
+    private protected ListItemEditor(IValueConverter rows)
+    {
+        Resources["ViewModelToViewConverter"] = rows;
         InitializeComponent();
     }
 
@@ -28,10 +35,21 @@ public partial class ListItemEditor : UserControl
         {
             if (value is IPropertyEditorContext viewModel)
             {
+                bool isField = viewModel is IServiceProvider services
+                    && PropertiesEditorViewModel.SurfaceOf(services) == PropertyEditorSurface.Field;
+                if (isField
+                    && PropertyEditorResolver.RegistrationOf(viewModel)?.Registration is { HasListItemControl: false }
+                    && FieldListItem.TryCreate(viewModel) is { } row)
+                {
+                    row.DataContext = viewModel;
+                    return row;
+                }
+
                 if (PropertyEditorHost.TryCreateControl(viewModel, PropertyEditorSurface.ListItem, out Control? control)
                     && control is IListItemEditor)
                 {
                     control.DataContext = viewModel;
+                    if (isField) (control as IFieldView)?.ShowAsField();
                     return control;
                 }
                 else

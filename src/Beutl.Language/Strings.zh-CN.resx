@@ -428,6 +428,12 @@
   <data name="Height" xml:space="preserve">
     <value>高度</value>
   </data>
+  <data name="Horizontal" xml:space="preserve">
+    <value>水平</value>
+  </data>
+  <data name="Vertical" xml:space="preserve">
+    <value>垂直</value>
+  </data>
   <data name="Reset" xml:space="preserve">
     <value>重置</value>
   </data>
@@ -571,6 +577,51 @@
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>将所有元素设为此值</value>
+  </data>
+  <data name="PropertyPanel_AddEffect" xml:space="preserve">
+    <value>添加效果</value>
+  </data>
+  <data name="PropertyPanel_StackTransform" xml:space="preserve">
+    <value>叠加变换</value>
+  </data>
+  <data name="PropertyPanel_ScaleSeparately" xml:space="preserve">
+    <value>分别缩放宽和高</value>
+  </data>
+  <data name="PropertyPanel_StartMovement" xml:space="preserve">
+    <value>添加运动</value>
+  </data>
+  <data name="PropertyPanel_Mixed" xml:space="preserve">
+    <value>混合</value>
+  </data>
+  <data name="PropertyPanel_Seconds" xml:space="preserve">
+    <value>{0} 秒</value>
+  </data>
+  <data name="PropertyPanel_SelectedCount" xml:space="preserve">
+    <value>已选择 {0} 个</value>
+  </data>
+  <data name="PropertyPanel_Locked" xml:space="preserve">
+    <value>已锁定</value>
+  </data>
+  <data name="PropertyPanel_Unlock" xml:space="preserve">
+    <value>解除锁定</value>
+  </data>
+  <data name="PropertyPanel_AllProperties" xml:space="preserve">
+    <value>所有项目</value>
+  </data>
+  <data name="PropertyPanel_ShowAllProperties" xml:space="preserve">
+    <value>查看所有项目</value>
+  </data>
+  <data name="PropertyPanel_SearchProperties" xml:space="preserve">
+    <value>搜索项目</value>
+  </data>
+  <data name="PropertyPanel_NoPropertiesFound" xml:space="preserve">
+    <value>未找到项目</value>
+  </data>
+  <data name="FlipHorizontally" xml:space="preserve">
+    <value>水平翻转</value>
+  </data>
+  <data name="FlipVertically" xml:space="preserve">
+    <value>垂直翻转</value>
   </data>
   <data name="AlignTop" xml:space="preserve">
     <value>顶部对齐</value>
@@ -1578,6 +1629,9 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="UniformValue" xml:space="preserve">
     <value>统一值</value>
+  </data>
+  <data name="SameValueForAll" xml:space="preserve">
+    <value>全部使用相同的值</value>
   </data>
   <data name="Null" xml:space="preserve">
     <value>空</value>
@@ -3831,6 +3885,9 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="BottomLeft" xml:space="preserve">
     <value>左下</value>
+  </data>
+  <data name="Center" xml:space="preserve">
+    <value>中心</value>
   </data>
   <data name="UnseparateComponents" xml:space="preserve">
     <value>取消分离分量</value>

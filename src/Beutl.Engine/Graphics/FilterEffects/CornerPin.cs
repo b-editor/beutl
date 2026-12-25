@@ -16,7 +16,12 @@ public sealed partial class CornerPin : FilterEffect, IEditingStageProvider
 
     private readonly EffectEditingFrames _editingFrames = new();
 
-    public CornerPin() => ScanProperties<CornerPin>();
+    public CornerPin()
+    {
+        ScanProperties<CornerPin>();
+        // As they lie in a picture, row by row.
+        MovePropertyBefore(BottomLeft, BottomRight);
+    }
 
     [Display(Name = nameof(GraphicsStrings.CornerPin_TopLeft), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<RelativePoint> TopLeft { get; } = Property.CreateAnimatable(s_defaultCorners.TopLeft);

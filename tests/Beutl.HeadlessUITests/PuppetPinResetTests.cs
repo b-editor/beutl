@@ -47,7 +47,7 @@ public sealed class PuppetPinResetTests
         Element element = scene.Children.Single();
         editor.GetRequiredService<IEditorSelection>().Select(element);
 
-        using var inspector = new ElementPropertyTabViewModel(editor);
+        using var inspector = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = true } };
         inspector.Element.Value = element;
         var window = new Window { Width = 360, Height = 720, Content = new ElementPropertyTabView { DataContext = inspector } };
         window.Show();
@@ -143,7 +143,7 @@ public sealed class PuppetPinResetTests
         Element element = scene.Children.Single();
         editor.GetRequiredService<IEditorSelection>().Select(element);
 
-        using var inspector = new ElementPropertyTabViewModel(editor);
+        using var inspector = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = true } };
         inspector.Element.Value = element;
         var window = new Window { Width = 360, Height = 720, Content = new ElementPropertyTabView { DataContext = inspector } };
         window.Show();
@@ -280,7 +280,7 @@ public sealed class PuppetPinResetTests
         foreach (Element element in elements.Skip(1))
             selection.SelectedElements.Add(element);
 
-        var inspector = new ElementPropertyTabViewModel(editor);
+        var inspector = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = true } };
         inspector.Element.Value = elements[0];
         HeadlessTestHelpers.Settle();
         Assert.That(inspector.MultipleElements.Value?.Elements, Is.EqualTo(elements));

@@ -1,5 +1,7 @@
-﻿using Avalonia.Controls;
+﻿using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Avalonia.Xaml.Interactivity;
@@ -38,7 +40,7 @@ public sealed class ListEditorDragBehavior : GenericDragBehavior
     }
 }
 
-public partial class ListEditor : UserControl
+public partial class ListEditor : UserControl, IFieldView
 {
     private INotificationService Notifications => ControlNotifications.FromDataContextOrDefault(this);
 
@@ -62,6 +64,18 @@ public partial class ListEditor : UserControl
             headerActions.Children.Remove(removeButton);
             ExpandTransitionHelper.Attach(expandToggle, expandItem);
         }
+    }
+
+    void IFieldView.ShowAsField()
+    {
+        expandToggle.Margin = default;
+        fixedHeader.Margin = new Thickness(0, 0, 6, 0);
+        unsetText.Margin = new Thickness(0, PropertyFieldsPanel.Gap);
+        FieldLayout.FitRows(items);
+        if (fixedHeader.Parent is null)
+            FieldLayout.Indent(items);
+        else
+            headerLabel[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("PropertyFieldNameForeground");
     }
 
     internal Button AddButton => addButton;

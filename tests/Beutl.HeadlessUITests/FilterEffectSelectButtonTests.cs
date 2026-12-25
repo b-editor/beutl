@@ -52,7 +52,7 @@ public sealed class FilterEffectSelectButtonTests
         };
         var selection = new Selection();
         using var history = new HistoryManager(new OperationSequenceGenerator());
-        using var tab = new ElementPropertyTabViewModel(Host(selection, history));
+        using var tab = new ElementPropertyTabViewModel(Host(selection, history)) { ShowsAllProperties = { Value = true } };
         var window = new Window
         {
             Content = new ElementPropertyTabView { DataContext = tab },
@@ -138,7 +138,7 @@ public sealed class FilterEffectSelectButtonTests
         Element element = scene.Children.Single();
         var selection = (IEditorSelection)editor.GetService(typeof(IEditorSelection))!;
         selection.Select(element);
-        using var tab = new ElementPropertyTabViewModel(editor);
+        using var tab = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = true } };
         tab.Element.Value = element;
         var player = new PlayerView { DataContext = editor.Player };
         Grid.SetColumn(player, 1);
@@ -230,7 +230,7 @@ public sealed class FilterEffectSelectButtonTests
         var selection = (IEditorSelection)editor.GetService(typeof(IEditorSelection))!;
         selection.Select(elements[0]);
         selection.SelectedElements.Add(elements[1]);
-        using var tab = new ElementPropertyTabViewModel(editor);
+        using var tab = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = true } };
         tab.Element.Value = elements[0];
         HeadlessTestHelpers.Settle();
         Assert.That(tab.MultipleElements.Value, Is.Not.Null);
