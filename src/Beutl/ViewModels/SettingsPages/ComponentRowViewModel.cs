@@ -213,14 +213,25 @@ internal sealed class ComponentRowViewModel : IDisposable
         }
         catch (Exception ex)
         {
-            s_logger.LogWarning(ex, "Could not find out how large {Component} is, or what is new.", Component.Id);
+            s_logger.LogWarning(ex, "Could not find out what is new of {Component}.", Component.Id);
         }
     }
 
     private static long Measure(string directory)
-        => new DirectoryInfo(directory)
-            .EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint })
-            .Sum(file => file.Length);
+    {
+        try
+        {
+            return new DirectoryInfo(directory)
+                .EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint })
+                .Sum(file => file.Length);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Another Beutl can replace the files meanwhile. The row then goes without their size, and keeps its buttons.
+            s_logger.LogInformation(ex, "Could not find out how large {Directory} is.", directory);
+            return 0;
+        }
+    }
 
     private ComponentRowDisplay Describe(RuntimeComponentStatus status, Found? found, string? uninstallFailure)
     {
