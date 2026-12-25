@@ -252,6 +252,82 @@
             </Style>
         </Style>
 
+        <Style Selector="^:field">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="FieldBorder"
+                            Theme="{StaticResource PropertyFieldBorder}"
+                            ToolTip.Tip="{TemplateBinding HeaderTooltip}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Grid Margin="0,0,11,0" ColumnDefinitions="*,Auto">
+                                <local:PropertyFieldPanel>
+                                    <TextBlock Name="PART_HeaderTextBlock"
+                                           Text="{TemplateBinding Header}"
+                                           Theme="{StaticResource PropertyFieldName}" />
+                                    <TextBox x:Name="PART_InnerTextBox"
+                                             IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                                             Text="{TemplateBinding Text, Mode=TwoWay}" />
+                                </local:PropertyFieldPanel>
+
+                                <TextBlock Name="UnitText"
+                                           Grid.Column="1"
+                                           VerticalAlignment="Center"
+                                           IsVisible="{TemplateBinding UnitSymbol,
+                                                                       Converter={x:Static ObjectConverters.IsNotNull}}"
+                                           Text="{TemplateBinding UnitSymbol}" />
+                            </Grid>
+
+                            <ContentPresenter Name="PART_MenuContentPresenter"
+                                              Grid.Column="1"
+                                              VerticalAlignment="Center"
+                                              Content="{TemplateBinding MenuContent}"
+                                              ContentTemplate="{TemplateBinding MenuContentTemplate}" />
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+
+            <Style Selector="^:has-keyframes /template/ TextBlock#UnitText">
+                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+            </Style>
+            <Style Selector="^[IsReadOnly=True] /template/ TextBlock#UnitText">
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+            </Style>
+            <Style Selector="^:text-focused /template/ Border#FieldBorder">
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+            </Style>
+
+            <!--  The text is what the field is about, so its name shows only while there is none.  -->
+            <Style Selector="^.multiline">
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Border Name="FieldBorder"
+                                Theme="{StaticResource PropertyFieldBorder}"
+                                ToolTip.Tip="{TemplateBinding HeaderTooltip}">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBox x:Name="PART_InnerTextBox"
+                                         MaxHeight="160"
+                                         Margin="10,8,10,8"
+                                         HorizontalContentAlignment="Left"
+                                         IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                                         PlaceholderText="{TemplateBinding Header}"
+                                         Text="{TemplateBinding Text, Mode=TwoWay}" />
+
+                                <ContentPresenter Name="PART_MenuContentPresenter"
+                                                  Grid.Column="1"
+                                                  Margin="0,3,0,0"
+                                                  VerticalAlignment="Top"
+                                                  Content="{TemplateBinding MenuContent}"
+                                                  ContentTemplate="{TemplateBinding MenuContentTemplate}" />
+                            </Grid>
+                        </Border>
+                    </ControlTemplate>
+                </Setter>
+            </Style>
+        </Style>
+
         <Style Selector="^:not(:visible-left-button) /template/ Button#PART_LeftButton">
             <Setter Property="IsEnabled" Value="False" />
         </Style>
@@ -266,6 +342,14 @@
 
         <Style Selector="^:not(.multiline) /template/ TextBox#PART_InnerTextBox">
             <Setter Property="Theme" Value="{StaticResource SingleLinePropertyTextBoxTheme}" />
+        </Style>
+
+        <Style Selector="^:field /template/ TextBox#PART_InnerTextBox">
+            <Setter Property="Theme" Value="{StaticResource PropertyFieldTextBox}" />
+        </Style>
+        <!--  A value with keyframes, which the field shows as it is at the playhead.  -->
+        <Style Selector="^:field:has-keyframes /template/ TextBox#PART_InnerTextBox">
+            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
         </Style>
 
         <Style Selector="^.multiline /template/ TextBox#PART_InnerTextBox">

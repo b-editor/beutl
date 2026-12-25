@@ -188,6 +188,74 @@
             <Setter Property="FontSize" Value="18" />
         </Style>
 
+        <Style Selector="^:field">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="FieldBorder"
+                            Theme="{StaticResource PropertyFieldBorder}"
+                            ToolTip.Tip="{TemplateBinding HeaderTooltip}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <local:PropertyFieldPanel Margin="0,0,3,0">
+                                <TextBlock Name="PART_HeaderTextBlock"
+                                           Text="{TemplateBinding Header}"
+                                           Theme="{StaticResource PropertyFieldName}" />
+                                <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
+                                    <RadioButton Name="PART_OptionA"
+                                                 IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                                                 Theme="{StaticResource PropertyFieldIconRadioButton}">
+                                        <icons:FluentIcon Name="PART_IconA" FontSize="16" />
+                                    </RadioButton>
+                                    <RadioButton Name="PART_OptionB"
+                                                 IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                                                 Theme="{StaticResource PropertyFieldIconRadioButton}">
+                                        <icons:FluentIcon Name="PART_IconB" FontSize="16" />
+                                    </RadioButton>
+                                    <RadioButton Name="PART_OptionC"
+                                                 IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                                                 Theme="{StaticResource PropertyFieldIconRadioButton}">
+                                        <icons:FluentIcon Name="PART_IconC" FontSize="16" />
+                                    </RadioButton>
+                                </StackPanel>
+                            </local:PropertyFieldPanel>
+
+                            <ContentPresenter Name="PART_MenuContentPresenter"
+                                              Grid.Column="1"
+                                              VerticalAlignment="Center"
+                                              Content="{TemplateBinding MenuContent}"
+                                              ContentTemplate="{TemplateBinding MenuContentTemplate}" />
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+
+            <!--  The icons alone, for a row that several of these editors share.  -->
+            <Style Selector="^.icons-only">
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <StackPanel Orientation="Horizontal" ToolTip.Tip="{TemplateBinding Header}">
+                            <RadioButton Name="PART_OptionA"
+                                         IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                                         Theme="{StaticResource PropertyFieldIconRadioButton}">
+                                <icons:FluentIcon Name="PART_IconA" FontSize="16" />
+                            </RadioButton>
+                            <RadioButton Name="PART_OptionB"
+                                         IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                                         Theme="{StaticResource PropertyFieldIconRadioButton}">
+                                <icons:FluentIcon Name="PART_IconB" FontSize="16" />
+                            </RadioButton>
+                            <RadioButton Name="PART_OptionC"
+                                         IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                                         Theme="{StaticResource PropertyFieldIconRadioButton}">
+                                <icons:FluentIcon Name="PART_IconC" FontSize="16" />
+                            </RadioButton>
+                        </StackPanel>
+                    </ControlTemplate>
+                </Setter>
+            </Style>
+        </Style>
+
         <Style Selector="^:not(:visible-left-button) /template/ Button#PART_LeftButton">
             <Setter Property="IsEnabled" Value="False" />
         </Style>
@@ -214,6 +282,18 @@
         <Style Selector="^ /template/ icons|FluentIcon#PART_IconC">
             <Setter Property="Icon" Value="AlignRight" />
         </Style>
+        <Style Selector="^ /template/ RadioButton#PART_OptionA">
+            <Setter Property="ToolTip.Tip" Value="{x:Static lang:GraphicsStrings.TextAlignment_Left}" />
+            <Setter Property="AutomationProperties.Name" Value="{x:Static lang:GraphicsStrings.TextAlignment_Left}" />
+        </Style>
+        <Style Selector="^ /template/ RadioButton#PART_OptionB">
+            <Setter Property="ToolTip.Tip" Value="{x:Static lang:GraphicsStrings.TextAlignment_Center}" />
+            <Setter Property="AutomationProperties.Name" Value="{x:Static lang:GraphicsStrings.TextAlignment_Center}" />
+        </Style>
+        <Style Selector="^ /template/ RadioButton#PART_OptionC">
+            <Setter Property="ToolTip.Tip" Value="{x:Static lang:GraphicsStrings.TextAlignment_Right}" />
+            <Setter Property="AutomationProperties.Name" Value="{x:Static lang:GraphicsStrings.TextAlignment_Right}" />
+        </Style>
     </ControlTheme>
 
     <ControlTheme x:Key="{x:Type local:AlignmentYEditor}"
@@ -227,6 +307,18 @@
         </Style>
         <Style Selector="^ /template/ icons|FluentIcon#PART_IconC">
             <Setter Property="Icon" Value="AlignBottom" />
+        </Style>
+        <Style Selector="^ /template/ RadioButton#PART_OptionA">
+            <Setter Property="ToolTip.Tip" Value="{x:Static lang:Strings.AlignTop}" />
+            <Setter Property="AutomationProperties.Name" Value="{x:Static lang:Strings.AlignTop}" />
+        </Style>
+        <Style Selector="^ /template/ RadioButton#PART_OptionB">
+            <Setter Property="ToolTip.Tip" Value="{x:Static lang:Strings.AlignMiddle}" />
+            <Setter Property="AutomationProperties.Name" Value="{x:Static lang:Strings.AlignMiddle}" />
+        </Style>
+        <Style Selector="^ /template/ RadioButton#PART_OptionC">
+            <Setter Property="ToolTip.Tip" Value="{x:Static lang:Strings.AlignBottom}" />
+            <Setter Property="AutomationProperties.Name" Value="{x:Static lang:Strings.AlignBottom}" />
         </Style>
     </ControlTheme>
 

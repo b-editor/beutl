@@ -10,6 +10,8 @@ using Beutl.Audio;
 using Beutl.Configuration;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
+using Beutl.Editor.Components.SceneSettingsTab;
+using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Editor.PropertyEditors;
@@ -21,6 +23,7 @@ using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
+using Dock.Model.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Client;
 using Reactive.Bindings;
@@ -194,25 +197,56 @@ public sealed class AgentEditFollowerTests
         }
     }
 
+    // The tool in front can be the agent's own tab, which the user reads while it works. Only the timeline, the selection
+    // and the playhead go to the edit then.
     [AvaloniaTest]
-    public async Task A_closed_property_tab_reopens_when_the_selected_element_is_edited()
+    [TestCase(false, false)]
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    public async Task A_property_tab_that_is_not_in_front_stays_as_it_is(bool closed, bool anotherInFrontElsewhere)
     {
         Fixture fixture = await CreateFixtureAsync(follow: true);
         try
         {
-            fixture.Select(fixture.Far);
-            fixture.Editor.CloseToolTab(fixture.Editor.FindToolTab<ElementPropertyTabViewModel>()!);
+            ElementPropertyTabViewModel properties = fixture.PropertyTabs.Single();
+            int reveals = 0;
+            using IDisposable revealing = properties.RevealRequested.Subscribe(_ => reveals++);
+            Assert.That(fixture.Editor.DockHost.OpenToolTabFromExtension(SceneSettingsTabExtension.Instance, target: null), Is.True);
+            if (closed)
+                fixture.Editor.CloseToolTab(properties);
+            if (anotherInFrontElsewhere)
+            {
+                var pinned = new ElementPropertyTabViewModel(fixture.Editor) { Element = { Value = fixture.Near } };
+                pinned.IsPinned.Value = true;
+                Assert.That(fixture.Editor.DockHost.OpenToolTab(pinned, fixture.DockOf(DockAnchor.Left)), Is.True);
+            }
+
             HeadlessTestHelpers.Render(5);
-            Assert.That(fixture.Editor.FindToolTab<ElementPropertyTabViewModel>(), Is.Null);
+            IToolContext? left = fixture.FrontTool(DockAnchor.Left);
+            IToolContext? right = fixture.FrontTool(DockAnchor.Right);
+            Assert.That(right, Is.InstanceOf<SceneSettingsTabViewModel>());
+            ElementPropertyTabViewModel[] propertyTabs = fixture.PropertyTabs;
             await using AgentHostEndpoint host = fixture.CreateHost();
             await host.StartAsync();
             await using McpClient client = await ConnectAsync(host);
 
             Success(await client.CallToolAsync("apply_edit", Patch(fixture, new JsonObject { ["Width"] = 200 })));
-            HeadlessTestHelpers.Render(5);
+            // The element is selected by now, which must not bring the tab back either.
+            Success(await client.CallToolAsync("apply_edit", Patch(fixture, new JsonObject { ["Width"] = 300 })));
+            HeadlessTestHelpers.Render(60);
 
-            Assert.That(fixture.Editor.FindToolTab<ElementPropertyTabViewModel>()?.Element.Value, Is.SameAs(fixture.Far),
-                "the selection does not change, but following the edit still reopens the tab");
+            Assert.Multiple(() =>
+            {
+                Assert.That(fixture.FrontTool(DockAnchor.Right), Is.SameAs(right));
+                Assert.That(fixture.FrontTool(DockAnchor.Left), Is.SameAs(left));
+                Assert.That(fixture.PropertyTabs, Is.EqualTo(propertyTabs), "No property tab opens.");
+                Assert.That(reveals, Is.Zero);
+                Assert.That(fixture.Selection.Value, Is.SameAs(fixture.Far));
+                Assert.That(fixture.Clock.Value, Is.EqualTo(fixture.Far.Start.Value));
+                Assert.That(fixture.Timeline.Options.Value.Offset.X, Is.GreaterThan(0), "The timeline scrolls to the element.");
+            });
+            if (!closed)
+                Assert.That(properties.Element.Value, Is.SameAs(fixture.Far), "The tab shows the selection once the user brings it forward.");
         }
         finally
         {
@@ -221,15 +255,18 @@ public sealed class AgentEditFollowerTests
         }
     }
 
+    // The tab that comes forward covers another property tab alone, as when the user selects the element.
     [AvaloniaTest]
-    public async Task A_closed_property_tab_reopens_on_the_edited_row()
+    public async Task A_pinned_property_tab_in_front_gives_way_to_the_edited_element()
     {
         Fixture fixture = await CreateFixtureAsync(follow: true);
         try
         {
-            fixture.Editor.CloseToolTab(fixture.Editor.FindToolTab<ElementPropertyTabViewModel>()!);
+            fixture.Select(fixture.Near);
+            ElementPropertyTabViewModel pinned = fixture.PropertyTabs.Single();
+            pinned.IsPinned.Value = true;
             HeadlessTestHelpers.Render(5);
-            Assert.That(fixture.Editor.FindToolTab<ElementPropertyTabViewModel>(), Is.Null);
+            Assert.That(fixture.FrontTool(DockAnchor.Right), Is.SameAs(pinned));
             await using AgentHostEndpoint host = fixture.CreateHost();
             await host.StartAsync();
             await using McpClient client = await ConnectAsync(host);
@@ -240,10 +277,10 @@ public sealed class AgentEditFollowerTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(fixture.Editor.FindToolTab<ElementPropertyTabViewModel>()?.Items.Single()?.Model,
-                    Is.SameAs(fixture.FarRect));
+                Assert.That(pinned.Element.Value, Is.SameAs(fixture.Near));
+                Assert.That((fixture.FrontTool(DockAnchor.Right) as ElementPropertyTabViewModel)?.Element.Value, Is.SameAs(fixture.Far));
                 Assert.That(flashes.Targets.Any(target => IsRowOf(target, fixture.FarRect.Width)),
-                    Is.True, "The reopened tab still flashes the edited row.");
+                    Is.True, "The tab that opened flashes the edited row.");
             });
         }
         finally
@@ -402,6 +439,13 @@ public sealed class AgentEditFollowerTests
         public void Seek(MediaTime time) => Editor.GetRequiredService<IEditorClock>().Seek(time);
 
         public TimelineTabViewModel Timeline => Editor.FindToolTab<TimelineTabViewModel>()!;
+
+        public ElementPropertyTabViewModel[] PropertyTabs
+            => [.. Editor.DockHost.Factory.EnumerateTools().Select(tool => tool.ToolContext).OfType<ElementPropertyTabViewModel>()];
+
+        public IToolDock DockOf(DockAnchor anchor) => Editor.DockHost.Factory.GetAnchoredDock(anchor)!;
+
+        public IToolContext? FrontTool(DockAnchor anchor) => DockOf(anchor).ActiveDockable?.Context as IToolContext;
 
         public AgentHostEndpoint CreateHost()
             => new(TestShell.Project, TestShell.Editor, Config);

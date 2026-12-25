@@ -446,6 +446,25 @@
             <Setter Property="Icon" Value="BorderBottom" />
         </Style>
 
+        <Style Selector="^:field">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="Template" Value="{StaticResource Vector4FieldTemplate}" />
+            <Style Selector="^:uniform">
+                <Setter Property="Template" Value="{StaticResource UniformVectorFieldTemplate}" />
+            </Style>
+            <Style Selector="^:has-keyframes /template/ TextBox">
+                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+            </Style>
+            <!--  Of several numbers the one that is edited has the outline.  -->
+            <Style Selector="^:uniform:focus-any-textbox /template/ Border#FieldBorder">
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+            </Style>
+            <Style Selector="^:error /template/ Border#FieldBorder">
+                <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+            </Style>
+        </Style>
+
         <Style Selector="^:border-pointerover /template/ Border#PART_BackgroundBorder">
             <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrushPointerOver}" />
             <Setter Property="Background" Value="{DynamicResource TextControlBackgroundPointerOver}" />

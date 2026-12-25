@@ -644,6 +644,15 @@
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>Tüm öğeleri bu değere ayarla</value>
   </data>
+  <data name="AlignTop" xml:space="preserve">
+    <value>Üste hizala</value>
+  </data>
+  <data name="AlignMiddle" xml:space="preserve">
+    <value>Dikey ortala</value>
+  </data>
+  <data name="AlignBottom" xml:space="preserve">
+    <value>Alta hizala</value>
+  </data>
   <data name="ProjectFile" xml:space="preserve">
     <value>Proje dosyası</value>
   </data>

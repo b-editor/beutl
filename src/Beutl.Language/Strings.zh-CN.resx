@@ -593,6 +593,15 @@
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>将所有元素设为此值</value>
   </data>
+  <data name="AlignTop" xml:space="preserve">
+    <value>顶部对齐</value>
+  </data>
+  <data name="AlignMiddle" xml:space="preserve">
+    <value>垂直居中</value>
+  </data>
+  <data name="AlignBottom" xml:space="preserve">
+    <value>底部对齐</value>
+  </data>
   <data name="ProjectFile" xml:space="preserve">
     <value>项目文件</value>
   </data>

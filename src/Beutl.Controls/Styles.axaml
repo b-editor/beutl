@@ -35,6 +35,7 @@
                 <ResourceInclude Source="/Styling/Player.axaml" />
 
                 <ResourceInclude Source="/Styling/PropertyEditors/PropertyEditorResources.axaml" />
+                <ResourceInclude Source="/Styling/PropertyEditors/PropertyFields.axaml" />
                 <ResourceInclude Source="/Styling/PropertyEditors/StringEditor.axaml" />
                 <ResourceInclude Source="/Styling/PropertyEditors/AutoCompleteStringEditor.axaml" />
                 <ResourceInclude Source="/Styling/PropertyEditors/Vector2Editor.axaml" />

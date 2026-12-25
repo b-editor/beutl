@@ -21,6 +21,8 @@ public partial class ReferenceEditor : PropertyEditor
 
     private readonly CompositeDisposable _eventRevokers = new(2);
 
+    internal override double? SharedValueWidth => ChoiceWidth;
+
     [GeneratedDirectProperty(DefaultBindingMode = BindingMode.TwoWay)]
     public partial string? TargetName { get; set; }
 

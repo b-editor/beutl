@@ -56,6 +56,10 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
         }
     }
 
+    internal override double? SharedValueWidth => NumberWidth;
+
+    internal override bool EditsNumbers => true;
+
     private protected abstract DirectPropertyBase<TValue> ValuePropertyCore { get; }
 
     // Whether the text being typed is no value yet, as "-" is, which a value that follows the playhead must not replace.
@@ -70,13 +74,17 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
     private TValue IncrementValue => _valueContext is { } context ? context.GetIncrementValue(Value) : Value;
 
     private string FormatDisplayValue(TValue value)
-        => InnerTextBox?.IsKeyboardFocusWithin == true
-           && _valueContext is { } context
-           && context.TryGetFocusedEditValue(out TValue? focusedValue)
-            ? Format(focusedValue)
-            : Format(value);
+        => InnerTextBox?.IsKeyboardFocusWithin == true ? FormatFocusedValue(value) : FormatAtRest(value);
+
+    private string FormatFocusedValue(TValue value)
+        => Format(_valueContext is { } context && context.TryGetFocusedEditValue(out TValue? focusedValue) ? focusedValue : value);
+
+    // The box of a field shares its row with a name, and a value that moves changes with each frame.
+    private string FormatAtRest(TValue value) => EditorStyle == PropertyEditorStyle.Field ? FormatShort(value) : Format(value);
 
     private protected abstract string Format(TValue value);
+
+    private protected virtual string FormatShort(TValue value) => Format(value);
 
     // The type's != operator, under which NaN differs from itself.
     private protected abstract bool Differs(TValue x, TValue y);
@@ -176,11 +184,9 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
         _oldValue = Value;
         if (!DataValidationErrors.GetHasErrors(InnerTextBox))
         {
-            if (_valueContext is { } context && context.TryGetFocusedEditValue(out TValue? focusedValue))
-            {
-                using var edit = new PropertyEditorEditScope(ref _editSource, this);
-                Text = Format(focusedValue);
-            }
+            using var edit = new PropertyEditorEditScope(ref _editSource, this);
+            using var selection = new WholeTextSelection(InnerTextBox);
+            Text = FormatFocusedValue(Value);
         }
     }
 
@@ -197,7 +203,17 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
         using var edit = new PropertyEditorEditScope(ref _editSource, this);
         // The value can have followed the playhead while the box had the focus, which is no edit.
         if (_previewed) ConfirmValue(_oldValue);
-        Text = Format(Value);
+        Text = FormatAtRest(Value);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == EditorStyleProperty && InnerTextBox?.IsKeyboardFocusWithin != true)
+        {
+            using var edit = new PropertyEditorEditScope(ref _editSource, this);
+            Text = FormatAtRest(Value);
+        }
     }
 
     protected override void OnTextBoxTextChanged(string newValue, string oldValue)

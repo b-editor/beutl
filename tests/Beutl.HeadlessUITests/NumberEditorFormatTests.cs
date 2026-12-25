@@ -20,6 +20,23 @@ public sealed class NumberEditorFormatTests
         });
     }
 
+    [TestCase(100, "100")]
+    [TestCase(-207.40738, "-207.41")]
+    [TestCase(0.125, "0.13")]
+    [TestCase(0.05, "0.05")]
+    [TestCase(0.004567, "0.0046")]
+    [TestCase(-0.0, "0")]
+    [TestCase(double.NaN, "NaN")]
+    [SetCulture("en-US")]
+    public void A_short_number_has_two_decimals_or_the_first_two_digits(double value, string expected)
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(NumberEditorHelper.FormatShort(value, null), Is.EqualTo(expected));
+            Assert.That(NumberEditorHelper.FormatShort((float)value, null), Is.EqualTo(expected));
+        });
+    }
+
     // A decimal zero keeps its places, which stepping and dragging keep, whatever its sign.
     [Test]
     [SetCulture("en-US")]

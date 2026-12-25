@@ -20,6 +20,9 @@ public class MediaTimeEditor : ValueStringEditor<MediaTime>
         Text = TimeSpan.Zero.ToString();
     }
 
+    // Hours, minutes and seconds.
+    internal override double? SharedValueWidth => 72;
+
     private protected override DirectPropertyBase<MediaTime> ValuePropertyCore => ValueProperty;
 
     private protected override string Format(MediaTime value)
