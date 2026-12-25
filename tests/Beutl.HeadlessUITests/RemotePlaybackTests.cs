@@ -56,7 +56,7 @@ public sealed class RemotePlaybackTests
             });
             var playback = harness.Service.Playbacks!.Active.Single();
             var frames = new ConcurrentQueue<(MediaTime Time, int Width, int Height)>();
-            playback.FrameRendered += (time, width, height) => frames.Enqueue((time, width, height));
+            playback.FrameRendered += (time, frame) => frames.Enqueue((time, frame.Width, frame.Height));
 
             var state = await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Seek, new RemotePlaybackSeekParams(id, 1.0));
             Assert.Multiple(() =>
@@ -145,7 +145,7 @@ public sealed class RemotePlaybackTests
             });
 
             int rendered = 0;
-            playback.FrameRendered += (_, _, _) => Interlocked.Increment(ref rendered);
+            playback.FrameRendered += (_, _) => Interlocked.Increment(ref rendered);
             await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Play, new RemotePlaybackParams(id));
             int background = await CountFramesAsync(() => Volatile.Read(ref rendered));
 
@@ -185,7 +185,7 @@ public sealed class RemotePlaybackTests
             var audio = new ConcurrentQueue<AudioFrameSnapshot>();
             playback.AudioPublished += block => audio.Enqueue(block);
             int rendered = 0;
-            playback.FrameRendered += (_, _, _) => Interlocked.Increment(ref rendered);
+            playback.FrameRendered += (_, _) => Interlocked.Increment(ref rendered);
             await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Play, new RemotePlaybackParams(id));
             await WaitForAudioAsync(audio, block => block.StartTime == MediaTime.Zero);
 
@@ -572,7 +572,7 @@ public sealed class RemotePlaybackTests
             await harness.WaitForSignalAsync(signal => signal.Type == RemotePreviewSignalType.Answer);
             var playback = harness.Service.Playbacks!.Active.Single();
             var frames = new ConcurrentQueue<(MediaTime Time, int Width, int Height)>();
-            playback.FrameRendered += (time, width, height) => frames.Enqueue((time, width, height));
+            playback.FrameRendered += (time, frame) => frames.Enqueue((time, frame.Width, frame.Height));
             await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Seek, new RemotePlaybackSeekParams(id, 4.0));
             await WaitForFrameAsync(frames, frame => frame.Time == MediaTime.FromSeconds(4));
 
@@ -606,7 +606,7 @@ public sealed class RemotePlaybackTests
             await harness.WaitForSignalAsync(signal => signal.Type == RemotePreviewSignalType.Answer);
             var playback = harness.Service.Playbacks!.Active.Single();
             var frames = new ConcurrentQueue<(MediaTime Time, int Width, int Height)>();
-            playback.FrameRendered += (time, width, height) => frames.Enqueue((time, width, height));
+            playback.FrameRendered += (time, frame) => frames.Enqueue((time, frame.Width, frame.Height));
             await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Seek, new RemotePlaybackSeekParams(id, 1.0));
             await WaitForFrameAsync(frames, frame => frame.Width == 160 && frame.Height == 90);
 
@@ -643,7 +643,7 @@ public sealed class RemotePlaybackTests
             await harness.WaitForSignalAsync(signal => signal.Type == RemotePreviewSignalType.Answer);
             var playback = harness.Service.Playbacks!.Active.Single();
             var frames = new ConcurrentQueue<(MediaTime Time, int Width, int Height)>();
-            playback.FrameRendered += (time, width, height) => frames.Enqueue((time, width, height));
+            playback.FrameRendered += (time, frame) => frames.Enqueue((time, frame.Width, frame.Height));
             await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Seek, new RemotePlaybackSeekParams(id, 1.0));
             await WaitForFrameAsync(frames, frame => frame.Time == MediaTime.FromSeconds(1));
             // Let the frames that were already asked for settle.
@@ -654,6 +654,45 @@ public sealed class RemotePlaybackTests
 
             await HeadlessTestHelpers.WaitUntilAsync(() => frames.Count > before, TimeSpan.FromSeconds(10),
                 "The paused picture kept the nested scene as it was.");
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    // The editor's preview follows the project's fonts as well (ProjectFontChangeTests).
+    [AvaloniaTest]
+    public async Task A_font_added_to_the_project_streams_a_new_paused_picture()
+    {
+        var (project, scene, _) = await TestShell.OpenNewSceneAsync("remote-font", 160, 90, duration: MediaTime.FromSeconds(5));
+        try
+        {
+            scene.Children.Add(CreateElement(new TextBlock
+            {
+                Text = { Value = "IIII" },
+                FontFamily = { Value = ProjectFontChangeTests.Family }
+            }));
+            await using var harness = await Harness.StartAsync(_directory);
+            string id = (await harness.ListAsync()).Single(item => item.Path == project.Uri!.LocalPath).Id;
+            await harness.OpenAsync(id);
+            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.Offer,
+                new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer));
+            await harness.WaitForSignalAsync(signal => signal.Type == RemotePreviewSignalType.Answer);
+            var playback = harness.Service.Playbacks!.Active.Single();
+            byte[]? shown = null;
+            playback.FrameRendered += (time, frame) =>
+            {
+                if (time == MediaTime.FromSeconds(1)) Volatile.Write(ref shown, frame.GetPixelSpan().ToArray());
+            };
+            await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Seek, new RemotePlaybackSeekParams(id, 1.0));
+            await HeadlessTestHelpers.WaitUntilAsync(() => Volatile.Read(ref shown) is not null);
+            byte[] fallback = Volatile.Read(ref shown)!;
+
+            ProjectFontChangeTests.WriteFont(Path.Combine(Path.GetDirectoryName(project.Uri!.LocalPath)!, "resources", "fonts"));
+
+            await HeadlessTestHelpers.WaitUntilAsync(() => !Volatile.Read(ref shown)!.SequenceEqual(fallback), TimeSpan.FromSeconds(10),
+                "The paused picture kept the text as it was.");
         }
         finally
         {
