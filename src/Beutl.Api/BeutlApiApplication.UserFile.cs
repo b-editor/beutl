@@ -87,7 +87,7 @@ public partial class BeutlApiApplication
                 }
                 stream.Flush(true);
             }
-            File.Move(temporaryPath, fileName, true);
+            PrivateDurableFile.MoveOverOpenFile(temporaryPath, fileName);
         }
         finally
         {
@@ -141,7 +141,7 @@ public partial class BeutlApiApplication
             // First the time: when another process saves in between, the file then looks changed and is read again.
             DateTime lastWriteTime = File.GetLastWriteTimeUtc(fileName);
             JsonNode? node;
-            // Share delete too: without it, Windows fails this read while another process's save is replacing the file.
+            // Share delete too: without it, Windows refuses this read during a save, and the save while this reads.
             using (var stream = new FileStream(fileName, FileMode.Open, FileAccess.Read,
                        FileShare.Read | FileShare.Delete, bufferSize: 4096, FileOptions.Asynchronous))
             {

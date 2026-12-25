@@ -483,7 +483,7 @@ public class NativeOAuthTests
         {
             File.WriteAllText(temporary, versions[version]);
             File.SetLastWriteTimeUtc(temporary, start.AddSeconds(version));
-            File.Move(temporary, UserFile, overwrite: true);
+            PrivateDurableFile.MoveOverOpenFile(temporary, UserFile);
         }
 
         Task otherProcess = Task.CompletedTask;
@@ -493,10 +493,7 @@ public class NativeOAuthTests
             otherProcess = Task.Run(() =>
             {
                 for (int version = 1; version < versions.Length; version++)
-                {
-                    // Windows does not replace a file that is being read.
-                    try { Save(version); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-                }
+                    Save(version);
             });
 
             do
@@ -539,6 +536,102 @@ public class NativeOAuthTests
         finally
         {
             File.Delete(UserFile);
+        }
+    }
+
+    // On Windows, File.Move cannot replace a file that another process has open, even one that shares deletion.
+    [Test]
+    [NonParallelizable]
+    public async Task Save_ReplacesTheSavedSignInWhileAnotherProcessReadsIt()
+    {
+        using var transport = new HttpClient(new CallbackHandler(_ => Task.FromResult(ProfileResponse())));
+        await using var app = CreateApp(transport);
+        string old = SavedUser("old", NativeProofKey.Create()).ToJsonString();
+        try
+        {
+            File.WriteAllText(UserFile, old);
+            using var reader = new StreamReader(
+                new FileStream(UserFile, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete));
+
+            await SaveAsync(app, "new");
+
+            string seenByReader = await reader.ReadToEndAsync();
+            Assert.Multiple(() =>
+            {
+                Assert.That((string?)JsonNode.Parse(File.ReadAllText(UserFile))!["refresh_token"], Is.EqualTo("new-refresh"));
+                Assert.That(seenByReader, Is.EqualTo(old));
+                Assert.That(TemporaryUserFiles(), Is.Empty);
+            });
+        }
+        finally
+        {
+            File.Delete(UserFile);
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    [Platform("Win")]
+    [NonParallelizable]
+    public async Task Save_IsStillRefusedAndKeepsTheOldFile(bool readOnly)
+    {
+        using var transport = new HttpClient(new CallbackHandler(_ => Task.FromResult(ProfileResponse())));
+        await using var app = CreateApp(transport);
+        string old = SavedUser("old", NativeProofKey.Create()).ToJsonString();
+        try
+        {
+            File.WriteAllText(UserFile, old);
+            if (readOnly)
+                File.SetAttributes(UserFile, FileAttributes.ReadOnly);
+
+            // Without FileShare.Delete, as a reader that does not let the file be replaced.
+            using (readOnly ? null : new FileStream(UserFile, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                await Assert.ThrowsAsync<UnauthorizedAccessException>(() => SaveAsync(app, "new"));
+            }
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(File.ReadAllText(UserFile), Is.EqualTo(old));
+                Assert.That(TemporaryUserFiles(), Is.Empty);
+            });
+        }
+        finally
+        {
+            if (File.Exists(UserFile))
+                File.SetAttributes(UserFile, FileAttributes.Normal);
+            File.Delete(UserFile);
+        }
+    }
+
+    [Test]
+    public void MoveOverOpenFile_TakesNamesOutsideAsciiAndADestinationThatIsNotThereYet()
+    {
+        DirectoryInfo folder = Directory.CreateTempSubdirectory("beutl 保存 ");
+        try
+        {
+            string destination = Path.Combine(folder.FullName, "サインイン ファイル.json");
+            string temporary = destination + ".tmp";
+            File.WriteAllText(temporary, "first");
+            PrivateDurableFile.MoveOverOpenFile(temporary, destination);
+            Assert.That(File.ReadAllText(destination), Is.EqualTo("first"));
+
+            // On Windows only the POSIX rename replaces a file that is open, so this shows that it took the names.
+            File.WriteAllText(temporary, "second");
+            using (new FileStream(destination, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+            {
+                PrivateDurableFile.MoveOverOpenFile(temporary, destination);
+            }
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(File.ReadAllText(destination), Is.EqualTo("second"));
+                Assert.That(File.Exists(temporary), Is.False);
+            });
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
         }
     }
 
@@ -784,6 +877,25 @@ public class NativeOAuthTests
     }
 
     private static string UserFile => Path.Combine(Helper.AppRoot, BeutlApiApplication.UserFileName);
+
+    private static string[] TemporaryUserFiles()
+        => Directory.GetFiles(Helper.AppRoot, $".{BeutlApiApplication.UserFileName}.*.tmp");
+
+    // Saves as a sign-in does.
+    private static Task SaveAsync(BeutlApiApplication app, string name)
+        => app.RunInteractiveAuthenticationAsync(
+            _ => Task.FromResult(new AuthenticatedUser(
+                new Profile(ApiTestAuthentication.CreateProfileResponse(), app),
+                new AuthResponse
+                {
+                    Token = $"{name}-access",
+                    RefreshToken = $"{name}-refresh",
+                    Expiration = DateTime.UtcNow.AddMinutes(10),
+                    DpopPrivateKey = NativeProofKey.Create(),
+                },
+                app,
+                DateTime.UtcNow)),
+            CancellationToken.None);
 
     private static JsonObject SavedUser(string name, string key) => new()
     {
