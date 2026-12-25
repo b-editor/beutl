@@ -47,7 +47,7 @@ public sealed class FFmpegDecoderInfoTests
     [Test]
     public void MarkMissing_ArmsReprobeCooldownBeforeNotifyingListeners()
     {
-        FFmpegInstallNotifier.MarkInstalled();
+        FFmpegLibraryState.MarkInstalled();
         bool cooldownArmedWhenNotified = false;
         EventHandler handler = (_, _) =>
             cooldownArmedWhenNotified = FFmpegLibraryState.ShouldSkipStartProbe(Environment.TickCount64);
@@ -63,7 +63,7 @@ public sealed class FFmpegDecoderInfoTests
         finally
         {
             FFmpegLibraryState.AvailabilityChanged -= handler;
-            FFmpegInstallNotifier.MarkInstalled();
+            FFmpegLibraryState.MarkInstalled();
         }
     }
 
@@ -86,7 +86,7 @@ public sealed class FFmpegDecoderInfoTests
         }
         finally
         {
-            FFmpegInstallNotifier.MarkInstalled();
+            FFmpegLibraryState.MarkInstalled();
         }
     }
 
@@ -99,7 +99,7 @@ public sealed class FFmpegDecoderInfoTests
             string root = Path.Combine(TestContext.CurrentContext.WorkDirectory, Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);
             var store = new ProxyStore(Path.Combine(root, "proxies"));
-            var generator = new FFmpegProxyGenerator(store, new Beutl.Services.NotificationService(), decoders: _decoders);
+            var generator = new FFmpegProxyGenerator(store, decoders: _decoders);
             string source = Path.Combine(root, "clip.mp4");
             File.WriteAllBytes(source, new byte[64]);
             // Fingerprint from the file itself so it matches the generator's pre-encode re-stat;
@@ -112,7 +112,7 @@ public sealed class FFmpegDecoderInfoTests
         }
         finally
         {
-            FFmpegInstallNotifier.MarkInstalled();
+            FFmpegLibraryState.MarkInstalled();
         }
     }
 
@@ -136,7 +136,7 @@ public sealed class FFmpegDecoderInfoTests
         _decoders.Register(decoder);
         string root = Path.Combine(TestContext.CurrentContext.WorkDirectory, Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
-        var generator = new FFmpegProxyGenerator(new ProxyStore(Path.Combine(root, "proxies")), new Beutl.Services.NotificationService(), decoders: _decoders);
+        var generator = new FFmpegProxyGenerator(new ProxyStore(Path.Combine(root, "proxies")), decoders: _decoders);
         string source = Path.Combine(root, "clip" + RecordingDecoderInfo.Extension);
         File.WriteAllBytes(source, new byte[64]);
         var job = new ProxyJob(ProxyFingerprint.FromFile(source), ProxyPreset.Quarter);

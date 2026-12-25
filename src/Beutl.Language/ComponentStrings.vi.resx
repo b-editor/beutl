@@ -20,8 +20,11 @@
   <data name="FailureDiskFull" xml:space="preserve"><value>Ổ đĩa không đủ dung lượng trống.</value></data>
   <data name="FailureInUse" xml:space="preserve"><value>Các tệp đang được sử dụng. Hãy đóng mọi cửa sổ Beutl, mở lại rồi thử lại.</value></data>
   <data name="InstallFailed" xml:space="preserve"><value>Không thể cài đặt. {0}</value></data>
+  <data name="InstallSucceeded" xml:space="preserve"><value>Đã cài đặt xong.</value></data>
   <data name="Cef" xml:space="preserve"><value>Chromium (CEF)</value></data>
   <data name="Cef_Purpose" xml:space="preserve"><value>Vẽ các clip HTML</value></data>
+  <data name="FFmpeg_Purpose" xml:space="preserve"><value>Đọc và ghi video và âm thanh</value></data>
   <data name="Node_Purpose" xml:space="preserve"><value>Chạy các tác nhân AI</value></data>
   <data name="Status_Label" xml:space="preserve"><value>Cài đặt</value></data>
+  <data name="ImportWaits" xml:space="preserve"><value>Đang cài đặt. Tệp sẽ được thêm khi hoàn tất.</value></data>
 </root>

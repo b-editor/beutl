@@ -16,6 +16,7 @@
     <InternalsVisibleTo Include="Beutl.Agents" />
     <InternalsVisibleTo Include="Beutl.AgentToolkit" />
     <InternalsVisibleTo Include="Beutl.Editor.Components" />
+    <InternalsVisibleTo Include="Beutl.Extensions.FFmpeg" />
     <InternalsVisibleTo Include="Beutl.Html" />
     <InternalsVisibleTo Include="Beutl.HeadlessUITests" />
   </ItemGroup>

@@ -1,17 +1,15 @@
-﻿using System.Diagnostics;
-using System.Reactive.Linq;
+﻿using System.Reactive.Linq;
 using System.Reflection;
 using Avalonia;
 using Avalonia.Headless;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Extensions.FFmpeg;
-using Beutl.Extensions.FFmpeg.Decoding;
 using Beutl.Extensions.FFmpeg.Encoding;
 using Beutl.Extensions.FFmpeg.PropertyEditors;
 using Beutl.FFmpegIpc;
 using Beutl.Logging;
-using Beutl.Media.Decoding;
+using Beutl.RuntimeComponents;
 using Beutl.Services;
 using Beutl.UnitTests.TestInfrastructure;
 using Microsoft.Extensions.Logging;
@@ -42,7 +40,7 @@ public sealed class FFmpegMissingLibrariesTests
     public void SetUp()
     {
         FFmpegWorkerCodecCache.Invalidate();
-        FFmpegInstallNotifier.MarkInstalled();
+        FFmpegLibraryState.MarkInstalled();
         _logs.Entries.Clear();
     }
 
@@ -50,7 +48,7 @@ public sealed class FFmpegMissingLibrariesTests
     public void TearDown()
     {
         FFmpegWorkerCodecCache.Invalidate();
-        FFmpegInstallNotifier.MarkInstalled();
+        FFmpegLibraryState.MarkInstalled();
     }
 
     [OneTimeTearDown]
@@ -134,106 +132,31 @@ public sealed class FFmpegMissingLibrariesTests
     }
 
     [Test]
-    public void DecoderLoad_WhenLibrariesMissing_OffersInstallationWithoutLogging()
+    public void The_extension_has_its_component_installed_and_reports_missing_libraries_until_it_is_unloaded()
     {
-        if (FFmpegWorkerProcess.DecodingInstance.IsRunning)
-            Assert.Ignore("A shared decoder is already running; the missing-library path cannot be exercised.");
-
-        var notifications = new Mock<INotificationServiceHandler>();
-        Notification? shown = null;
-        notifications.Setup(handler => handler.Show(It.IsAny<Notification>()))
-            .Callback<Notification>(notification => shown = notification);
-        var extension = new FFmpegDecodingExtension();
-        FFmpegLibraryState.MarkMissing();
-        using var services = new EditorServiceRegistry()
-            .AddOwned(() => new DecoderRegistry(new()))
-            .Add<INotificationService>(() => new NotificationService(notifications.Object));
+        string home = Directory.CreateTempSubdirectory("beutl-ffmpeg-extension-").FullName;
+        using var notifications = new NotificationCapture();
+        using var components = new RuntimeComponentManager(home, () => throw new AssertionException("Nothing is to be downloaded."));
+        using var services = new EditorServiceRegistry().Add<INotificationService>(() => notifications).Add(() => components);
         var context = new ExtensionContext(services);
+        var extension = new FFmpegComponentExtension();
         try
         {
             extension.Load(context);
-
-            Assert.That(shown, Is.Not.Null);
-            Assert.That(shown!.Actions, Has.Count.EqualTo(1));
-            Assert.That(shown.Actions![0].Text, Is.EqualTo(Beutl.Extensions.FFmpeg.Properties.Strings.Install));
-            Assert.That(FFmpegLibraryState.IsLibrariesMissing, Is.True);
-            Assert.That(_logs.Entries, Is.Empty);
-        }
-        finally
-        {
-            extension.Unload(context);
-        }
-    }
-
-    [Test]
-    public void Encoder_reports_missing_libraries_to_its_host_until_unloaded()
-    {
-        using var notifications = new NotificationCapture();
-        using var services = new EditorServiceRegistry().Add<INotificationService>(() => notifications);
-        var context = new ExtensionContext(services);
-        var extension = new FFmpegControlledEncodingExtension();
-        extension.Load(context);
-        try
-        {
+            Assert.That(components.Find(FFmpegComponent.ComponentId)?.Owner, Is.Null, "It is Beutl itself that needs it.");
             FFmpegLibraryState.NotifyMissing();
-            Assert.That(notifications.All.Single().Title, Is.EqualTo(Beutl.Extensions.FFmpeg.Properties.Strings.FFmpegError));
+            Assert.That(notifications.All.Single().Title, Is.EqualTo(Beutl.Extensions.FFmpeg.Properties.Strings.FFmpegMissing));
+
+            extension.Unload(context);
+            FFmpegLibraryState.MarkInstalled();
+            FFmpegLibraryState.NotifyMissing();
+            Assert.That(components.Installers, Is.Empty);
+            Assert.That(notifications.All, Has.Count.EqualTo(1));
         }
         finally
         {
             extension.Unload(context);
-        }
-
-        FFmpegInstallNotifier.MarkInstalled();
-        FFmpegLibraryState.NotifyMissing();
-        Assert.That(notifications.All, Has.Count.EqualTo(1));
-    }
-
-    [TestCase(true)]
-    [TestCase(false)]
-    public async Task InstallationVerification_ReportsFailureAndLogsOnlyUnexpectedFailures(bool missing)
-    {
-        var worker = FFmpegWorkerProcess.DecodingInstance;
-        if (worker.IsRunning)
-            Assert.Ignore("A shared decoder is already running; verification would reuse its connection.");
-
-        FieldInfo configureField = typeof(FFmpegWorkerProcess).GetField("_configureWorkerStart", InstanceFlags)!;
-        FieldInfo failureField = typeof(FFmpegWorkerProcess).GetField("_lastStartupFailure", InstanceFlags)!;
-        FieldInfo retryField = typeof(FFmpegWorkerProcess).GetField("_retryStartupAt", InstanceFlags)!;
-        object? previousConfigure = configureField.GetValue(worker);
-        object? previousFailure = failureField.GetValue(worker);
-        object? previousRetry = retryField.GetValue(worker);
-        Exception failure = missing
-            ? new FFmpegLibrariesNotFoundException("FFmpeg is not installed.")
-            : new InvalidOperationException("Worker startup failed.");
-        var installer = new FFmpegInstallService();
-        bool? completed = null;
-        var indeterminate = new List<bool>();
-        installer.Completed += success => completed = success;
-        installer.IndeterminateChanged += indeterminate.Add;
-        try
-        {
-            // Fail before launching a process, independent of installed libraries and the worker executable.
-            configureField.SetValue(worker, (Action<ProcessStartInfo>)(_ => throw failure));
-            failureField.SetValue(worker, null);
-            retryField.SetValue(worker, 0L);
-            var verification = (Task)typeof(FFmpegInstallService).GetMethod("VerifyAndCompleteAsync", InstanceFlags)!
-                .Invoke(installer, null)!;
-            await verification.WaitAsync(TimeSpan.FromSeconds(10));
-
-            Assert.That(completed, Is.False);
-            Assert.That(indeterminate, Is.EqualTo(new[] { true, false }));
-            Assert.That(FFmpegLibraryState.IsLibrariesMissing, Is.True);
-            Assert.That(FFmpegLibraryState.IsVerificationInProgress, Is.False);
-            if (missing)
-                Assert.That(_logs.Entries, Is.Empty);
-            else
-                Assert.That(_logs.Entries.ToArray(), Is.EqualTo(new[] { (LogLevel.Error, failure) }));
-        }
-        finally
-        {
-            configureField.SetValue(worker, previousConfigure);
-            failureField.SetValue(worker, previousFailure);
-            retryField.SetValue(worker, previousRetry);
+            Directory.Delete(home, recursive: true);
         }
     }
 

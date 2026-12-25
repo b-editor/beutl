@@ -9,6 +9,7 @@ using Beutl.Helpers;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
+using Beutl.RuntimeComponents;
 using Beutl.Services;
 using Beutl.Threading;
 using Microsoft.Extensions.DependencyInjection;
@@ -113,6 +114,27 @@ internal sealed partial class ElementAdderImpl
             _logger.LogWarning(ex, "Failed to open '{File}'; importing it as offline media.", filePath);
             return new MediaProbe(MediaProbeState.Unavailable, false, false);
         }
+    }
+
+    // The software that opens media and is being installed now.
+    private RuntimeComponentInstaller[] FindMediaComponentsBeingInstalled()
+        => _context.GetService<RuntimeComponentManager>() is { } components
+            ? [.. components.Installers.Where(installer => installer
+                is { Component.Refresh: RuntimeComponentRefresh.Media, Status.State: RuntimeComponentState.Installing })]
+            : [];
+
+    // Whether one of them is there in the end, so that a file that nothing could open is worth another try.
+    private async Task<bool> WaitForMediaComponentsAsync(RuntimeComponentInstaller[] installers, CancellationToken cancellationToken)
+    {
+        bool isInstalled = false;
+        foreach (RuntimeComponentInstaller installer in installers)
+        {
+            if (installer.Status.IsBusy)
+                _context.GetRequiredService<INotificationService>().ShowInformation(installer.Component.DisplayName, ComponentStrings.ImportWaits);
+            isInstalled |= (await installer.EnsureInstalledAsync(cancellationToken)).IsInstalled;
+        }
+
+        return isInstalled;
     }
 
     private static bool CanReadFile(string filePath)
@@ -349,9 +371,13 @@ internal sealed partial class ElementAdderImpl
                         $"The file '{fileName}' is not supported by a registered media decoder."));
             }
 
+            // Before the file is looked at, as the installation can end while it is.
+            RuntimeComponentInstaller[] beingInstalled = owner.FindMediaComponentsBeingInstalled();
             MediaProbe probe = kind == FileSourceKind.Image
                 ? new MediaProbe(MediaProbeState.Opened, true, false)
                 : await Task.Run(() => owner.ProbeMediaFile(fileName), cancellationToken);
+            if (probe.State == MediaProbeState.Unsupported && await owner.WaitForMediaComponentsAsync(beingInstalled, cancellationToken))
+                probe = await Task.Run(() => owner.ProbeMediaFile(fileName), cancellationToken);
             bool reject = probe.State == MediaProbeState.Unsupported;
             if (probe.State == MediaProbeState.Opened)
             {
