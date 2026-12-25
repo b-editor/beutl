@@ -75,7 +75,8 @@
               Grid.Row="1"
               IsVisible="False"
               RowDefinitions="Auto,Auto">
-            <TextBlock Grid.Row="1"
+            <TextBlock x:Name="unsetText"
+                       Grid.Row="1"
                        IsVisible="{Binding List.Value, Converter={x:Static ObjectConverters.IsNull}}"
                        Text="{x:Static lang:MessageStrings.PropertyUnset}" />
 

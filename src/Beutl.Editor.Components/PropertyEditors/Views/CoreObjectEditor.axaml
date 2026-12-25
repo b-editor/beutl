@@ -41,16 +41,16 @@
             </pe:ReferenceEditor>
         </DataTemplate>
         <DataTemplate x:Key="ContentTemplate" x:DataType="vm:ICoreObjectEditorViewModel">
-            <Panel>
-                <TextBlock Margin="16,0,0,0"
-                           IsVisible="{Binding IsNull.Value}"
-                           Text="{x:Static lang:MessageStrings.PropertyUnset}" />
+            <controls:TreeLineDecorator LineBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+                <Panel>
+                    <TextBlock Classes="unset"
+                               IsVisible="{Binding IsNull.Value}"
+                               Text="{x:Static lang:MessageStrings.PropertyUnset}" />
 
-                <controls:TreeLineDecorator LineBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
                     <local:PropertiesEditor Padding="0"
                                             DataContext="{Binding Properties.Value}" />
-                </controls:TreeLineDecorator>
-            </Panel>
+                </Panel>
+            </controls:TreeLineDecorator>
         </DataTemplate>
     </UserControl.Resources>
     <Grid x:Name="rootGrid" RowDefinitions="Auto,Auto">

@@ -148,7 +148,7 @@ public sealed class AgentPropertyEditorCardTests
             await HeadlessTestHelpers.WaitUntilAsync(() => revealed is not null);
             Assert.That(editor.GetRequiredService<IEditorSelection>().SelectedObject.Value, Is.SameAs(clip));
             Assert.That(revealed!.Value.Item.Model, Is.SameAs(shape));
-            Assert.That(revealed.Value.Property, Is.SameAs(revealed.Value.Item.FindPropertyEditor(shape, "Width")).And.Not.Null);
+            Assert.That(revealed.Value.Property, Is.SameAs(revealed.Value.Item.Fields.Find(shape, "Width")).And.Not.Null);
 
             // Deleting the clip leaves read-only rows and disposes the editors; undoing it brings them back.
             scene.RemoveChild(clip);

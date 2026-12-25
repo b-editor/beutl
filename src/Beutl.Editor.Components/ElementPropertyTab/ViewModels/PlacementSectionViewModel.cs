@@ -1,0 +1,283 @@
+﻿using Beutl.Animation;
+using Beutl.Api.Services;
+using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.PropertyEditors.ViewModels;
+using Beutl.Editor.PropertyEditors;
+using Beutl.Editor.Services;
+using Beutl.Graphics.Transformation;
+using Beutl.PropertyAdapters;
+using Microsoft.Extensions.DependencyInjection;
+using Reactive.Bindings;
+
+namespace Beutl.Editor.Components.ElementPropertyTab.ViewModels;
+
+// Where an object is: its position, scale and rotation, how it is aligned, and the transforms stacked on these. The first
+// three are the first enabled transform of each kind in the object's transform, as the handles on the preview take them.
+internal sealed class PlacementSectionViewModel : PropertySectionViewModel
+{
+    private readonly IProperty<Transform?> _property;
+    private readonly ExtensionProvider _extensionProvider;
+    private readonly Slot<TranslateTransform> _translate;
+    private readonly Slot<ScaleTransform> _scale;
+    private readonly Slot<RotationTransform> _rotation;
+    private readonly IPropertyEditorContext[] _others;
+    private bool _scalesSeparately;
+
+    public PlacementSectionViewModel(string title, TransformEditorViewModel transform, IEnumerable<IPropertyEditorContext> others)
+        : base(title)
+    {
+        Transform = transform;
+        _property = (IProperty<Transform?>)transform.PropertyAdapter.GetEngineProperty()!;
+        _extensionProvider = transform.GetRequiredService<ExtensionProvider>();
+        _translate = new(this);
+        _scale = new(this);
+        _rotation = new(this);
+
+        List<IPropertyEditorContext> rest = [.. others];
+        AlignmentX = Take<AlignmentXEditorViewModel>(rest);
+        AlignmentY = Take<AlignmentYEditorViewModel>(rest);
+        Origin = Take<RelativePointEditorViewModel>(rest);
+        _others = [.. rest];
+
+        Update();
+        _property.Edited += OnEdited;
+    }
+
+    public TransformEditorViewModel Transform { get; }
+
+    public CoreList<IPropertyEditorContext> Fields { get; } = [];
+
+    public AlignmentXEditorViewModel? AlignmentX { get; }
+
+    public AlignmentYEditorViewModel? AlignmentY { get; }
+
+    public RelativePointEditorViewModel? Origin { get; }
+
+    public ReactivePropertySlim<bool> IsFlippedHorizontally { get; } = new();
+
+    public ReactivePropertySlim<bool> IsFlippedVertically { get; } = new();
+
+    // Whether the transforms are more than the fields show: others are stacked on them, or they apply in another order.
+    public ReactivePropertySlim<bool> ShowsStack { get; } = new();
+
+    public override IPropertyEditorContext? Find(CoreObject target, string? propertyName)
+    {
+        // A side of the scale that is set apart, as by whoever asks for it, shows its field from now on.
+        if (ReferenceEquals(target, _scale.Target) && propertyName is nameof(ScaleTransform.ScaleX) or nameof(ScaleTransform.ScaleY))
+            ScaleSeparately();
+
+        return EngineObjectPropertyViewModel.FindEditor([.. Fields, AlignmentX, AlignmentY, Origin], target, propertyName)
+            ?? (ShowsStack.Value ? Transform.FindRow(target, propertyName) : null);
+    }
+
+    // Shows the fields of the width's and the height's own scale, which multiply the one they share.
+    public void ScaleSeparately()
+    {
+        _scalesSeparately = true;
+        UpdateFields();
+    }
+
+    public void FlipHorizontally() => Flip(_scale.Find(_scale.Target?.ScaleX));
+
+    public void FlipVertically() => Flip(_scale.Find(_scale.Target?.ScaleY));
+
+    public override void Dispose()
+    {
+        _property.Edited -= OnEdited;
+        Fields.Clear();
+        _translate.Dispose();
+        _scale.Dispose();
+        _rotation.Dispose();
+        IsFlippedHorizontally.Dispose();
+        IsFlippedVertically.Dispose();
+        ShowsStack.Dispose();
+    }
+
+    private static T? Take<T>(List<IPropertyEditorContext> contexts)
+        where T : class, IPropertyEditorContext
+    {
+        T? taken = contexts.OfType<T>().FirstOrDefault();
+        if (taken is not null) contexts.Remove(taken);
+        return taken;
+    }
+
+    // Raised for an edit anywhere in the transform, so also when one is added, moved, removed or turned off.
+    private void OnEdited(object? sender, EventArgs e) => Update();
+
+    private void Update()
+    {
+        Transform? value = _property.Value;
+        (RotationTransform? rotation, ScaleTransform? scale, TranslateTransform? translate)
+            = CanonicalTransformLayout.FindCanonicalTransforms(value);
+        _translate.Follow(translate);
+        if (_scale.Follow(scale))
+        {
+            _scalesSeparately = false;
+            if (_scale.Find(_scale.Target?.Scale) is { } editor)
+            {
+                editor.HostCommand = new PropertyEditorHostCommand(
+                    Strings.PropertyPanel_ScaleSeparately, ScaleSeparately, () => !_scalesSeparately);
+            }
+        }
+
+        _rotation.Follow(rotation);
+
+        // Once shown they stay, so that a field does not vanish while its value passes the default.
+        _scalesSeparately |= _scale.Target is { } shown && (IsOwnScale(shown.ScaleX) || IsOwnScale(shown.ScaleY));
+        UpdateFields();
+
+        IsFlippedHorizontally.Value = IsNegative(_scale.Target?.ScaleX);
+        IsFlippedVertically.Value = IsNegative(_scale.Target?.ScaleY);
+
+        Transform[] placed = [.. new Transform?[] { translate, rotation, scale }.OfType<Transform>()];
+        bool isStacked = value is TransformGroup group ? !group.Children.SequenceEqual(placed) : value is not null && placed.Length == 0;
+        if (isStacked) Transform.MakeRows();
+        ShowsStack.Value = isStacked;
+    }
+
+    private void UpdateFields()
+    {
+        List<IPropertyEditorContext> fields =
+        [
+            .. _translate.Editors,
+            .. _scale.Editors.Where(editor => _scalesSeparately || ReferenceEquals(editor, _scale.Find(_scale.Target?.Scale))),
+            .. _rotation.Editors,
+            .. _others,
+        ];
+        // A field that stays keeps its control, which can be in the middle of a drag.
+        for (int i = Fields.Count - 1; i >= 0; i--)
+        {
+            if (!fields.Contains(Fields[i])) Fields.RemoveAt(i);
+        }
+
+        for (int i = 0; i < fields.Count; i++)
+        {
+            if (i >= Fields.Count || !ReferenceEquals(Fields[i], fields[i])) Fields.Insert(i, fields[i]);
+        }
+
+        _translate.DisposeReplaced();
+        _scale.DisposeReplaced();
+        _rotation.DisposeReplaced();
+    }
+
+    private static bool IsOwnScale(IExpressionProperty<float> property)
+        => property.HasExpression || property.GetPropertyAnimation() is not null || MathF.Abs(property.Value) != 100;
+
+    private static bool IsNegative(IExpressionProperty<float>? property)
+        => property?.GetPropertyAnimation() is KeyFrameAnimation<float> { KeyFrames: [KeyFrame<float> key, ..] }
+            ? key.Value.Value < 0
+            : property?.Value < 0;
+
+    private static void Flip(PropertyEditorViewModel? editor)
+    {
+        if (editor is not PropertyEditorViewModel<float> { IsDisposed: false } scale
+            || scale.Mirrors((other, _) => Flip(other))
+            || !scale.CanEdit.Value)
+        {
+            return;
+        }
+
+        // A scale that moves is flipped all the way.
+        if (scale.GetAnimation() is { KeyFrames.Count: > 0 } animation)
+        {
+            foreach (KeyFrame<float> key in animation.KeyFrames.OfType<KeyFrame<float>>())
+                key.Value.Value = -key.Value.Value;
+        }
+        else
+        {
+            scale.PropertyAdapter.SetValue(-scale.PropertyAdapter.GetValue());
+        }
+
+        scale.Commit();
+    }
+
+    // One of the transforms the fields edit, and the editors of its properties.
+    private sealed class Slot<T>(PlacementSectionViewModel section) : IDisposable
+        where T : Transform, new()
+    {
+        private readonly List<IPropertyEditorContext> _replaced = [];
+        private bool _isDetached;
+
+        public T? Target { get; private set; }
+
+        public IReadOnlyList<IPropertyEditorContext> Editors { get; private set; } = [];
+
+        // Edits target from now on, and says whether that is another transform than before.
+        public bool Follow(T? target)
+        {
+            if (target is null)
+            {
+                if (_isDetached) return false;
+                target = CreateDetached();
+            }
+            else
+            {
+                _isDetached = false;
+            }
+
+            if (ReferenceEquals(Target, target)) return false;
+
+            _replaced.AddRange(Editors);
+            Target = target;
+            Editors = target is null ? [] : CreateEditors(target);
+            return true;
+        }
+
+        public PropertyEditorViewModel? Find(IProperty? property)
+            => property is null
+                ? null
+                : Editors.OfType<PropertyEditorViewModel>().FirstOrDefault(editor => editor.EngineProperties.Contains(property));
+
+        // Once no field shows them any more.
+        public void DisposeReplaced()
+        {
+            foreach (IPropertyEditorContext editor in _replaced)
+                editor.Dispose();
+            _replaced.Clear();
+        }
+
+        public void Dispose()
+        {
+            _replaced.AddRange(Editors);
+            Editors = [];
+            DisposeReplaced();
+            Target = null;
+        }
+
+        // Objects of older projects can lack one of the transforms. Its fields then edit one that joins the object's with
+        // the first edit, so that showing an object does not change it. The copy that stands for several elements shows
+        // only what they have.
+        private T? CreateDetached()
+        {
+            _isDetached = true;
+            if (section.Transform.EditsSeveralElements) return null;
+
+            var item = new T();
+            item.Edited += Join;
+            return item;
+
+            void Join(object? sender, EventArgs e)
+            {
+                item.Edited -= Join;
+                if (ReferenceEquals(Target, item) && _isDetached)
+                    CanonicalTransformLayout.Insert(section._property, item);
+            }
+        }
+
+        private List<IPropertyEditorContext> CreateEditors(T target)
+        {
+            var editors = new List<IPropertyEditorContext>();
+            var visitor = new ChildVisitor(section.Transform);
+            CoreObjectPropertyEditorBuilder.CreateContexts(
+                [.. target.GetDisplayProperties().Select(property => PropertyAdapterFactory.CreateAdapter(property, target))],
+                section._extensionProvider,
+                editor =>
+                {
+                    editors.Add(editor);
+                    editor.Accept(visitor);
+                },
+                PropertyEditorSurface.Field);
+            return editors;
+        }
+    }
+}

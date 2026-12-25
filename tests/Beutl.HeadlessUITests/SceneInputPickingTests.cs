@@ -1017,7 +1017,7 @@ public sealed class SceneInputPickingTests
             selection.Select(sourceElement);
             HeadlessTestHelpers.Settle();
 
-            var propertyTab = new ElementPropertyTabViewModel(editor);
+            var propertyTab = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = true } };
             propertyTab.Element.Value = sourceElement;
             var propertyView = new ElementPropertyTabView { DataContext = propertyTab };
             var settingsTab = new SceneSettingsTabViewModel(editor);

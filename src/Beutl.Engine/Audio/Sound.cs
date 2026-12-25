@@ -74,7 +74,8 @@ public abstract partial class Sound : EngineObject
     [SuppressResourceClassGeneration]
     public IExpressionProperty<float> Speed { get; } = Property.CreateAnimatable(100f);
 
-    [Display(Name = nameof(AudioStrings.AudioEffect), ResourceType = typeof(AudioStrings))]
+    [Display(Name = nameof(AudioStrings.AudioEffect), ResourceType = typeof(AudioStrings),
+        GroupName = nameof(AudioStrings.AudioEffect))]
     public IExpressionProperty<AudioEffect?> Effect { get; } = Property.CreateExpression<AudioEffect?>();
 
     public virtual void Compose(AudioContext context, Resource resource)

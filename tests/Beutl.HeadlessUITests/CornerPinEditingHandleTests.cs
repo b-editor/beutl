@@ -294,7 +294,7 @@ public sealed class CornerPinEditingHandleTests
         Control content = player;
         if (showInspector)
         {
-            inspector = new ElementPropertyTabViewModel(editor);
+            inspector = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = true } };
             inspector.Element.Value = element;
             Grid.SetColumn(player, 1);
             content = new Grid

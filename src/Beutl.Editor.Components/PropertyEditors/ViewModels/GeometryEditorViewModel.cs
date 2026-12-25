@@ -50,11 +50,12 @@ public sealed class GeometryEditorViewModel : ValueEditorViewModel<Geometry?>, I
                         };
 
                         Properties.Value = new PropertiesEditorViewModel(group, GetExtensionProvider(),
-                            p => ReferenceEquals(p, group.FillType));
+                            p => ReferenceEquals(p, group.FillType), PropertiesEditorViewModel.SurfaceOf(this));
                     }
                     else if (v is { } geometry)
                     {
-                        Properties.Value = new PropertiesEditorViewModel(geometry, GetExtensionProvider(), (p) => !ReferenceEquals(p, geometry.Transform));
+                        Properties.Value = new PropertiesEditorViewModel(geometry, GetExtensionProvider(),
+                            p => !ReferenceEquals(p, geometry.Transform), PropertiesEditorViewModel.SurfaceOf(this));
                     }
 
                     AcceptChild();

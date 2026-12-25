@@ -5,7 +5,7 @@ using FluentIcons.Common;
 namespace Beutl.Editor.Components.PropertyEditors.Views;
 
 // A property row whose button opens the property's own tool tab.
-public partial class OpenInTabEditor : UserControl
+public partial class OpenInTabEditor : UserControl, IFieldView
 {
     public static readonly RoutedEvent<RoutedEventArgs> ClickEvent =
         RoutedEvent.Register<OpenInTabEditor, RoutedEventArgs>(nameof(Click), RoutingStrategies.Bubble);
@@ -31,6 +31,15 @@ public partial class OpenInTabEditor : UserControl
     {
         get => TextElement.Text;
         set => TextElement.Text = value;
+    }
+
+    // Shows the row as a field of the element panel, whose menu opens with a right click.
+    void IFieldView.ShowAsField()
+    {
+        row.IsVisible = false;
+        field.IsVisible = true;
+        Margin = default;
+        new PropertyEditorMenu { IsField = true, DataContext = DataContext }.OpenFrom(this);
     }
 
     private void OnButtonClick(object? sender, RoutedEventArgs e)

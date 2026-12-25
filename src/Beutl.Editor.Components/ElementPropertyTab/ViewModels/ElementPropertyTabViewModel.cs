@@ -21,6 +21,7 @@ namespace Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropertyLinkSelectionHost
 {
     private const string PinnedElementJsonKey = "pinnedElementId";
+    private const string ShowsAllPropertiesJsonKey = "showsAllProperties";
     // A range selection changes the selection with each pointer move; the view of several elements waits for it to settle.
     private static readonly TimeSpan s_multipleSelectionDelay = TimeSpan.FromMilliseconds(100);
     private static readonly StringComparer s_pathComparer =
@@ -47,6 +48,18 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
     public ElementPropertyTabViewModel(IEditorContext editorContext)
     {
         _editorContext = editorContext;
+        HasSeveralObjects = Items.CollectionChangedAsObservable()
+            .Select(_ => Items.Count > 1)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+        SearchText = SearchInput.Select(input => input?.Trim() ?? "")
+            .ToReadOnlyReactivePropertySlim("")
+            .DisposeWith(_disposables);
+        IsNothingFound = SearchText
+            .CombineLatest(Items.CollectionChangedAsObservable().Select(_ => 0).StartWith(0), (text, _) => text)
+            .Select(text => text.Length > 0 && !Items.Any(item => item.HasProperty(text)))
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
         // A pin keeps one element, so there is nothing to pin while the tab shows several.
         _pin = new ToolTabPin(Element.CombineLatest(MultipleElements, (element, multiple) => element != null && multiple == null));
 
@@ -88,6 +101,24 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
                 foreach (var item in Items)
                     item.IsLastShown.Value = item == last;
             })
+            .DisposeWith(_disposables);
+
+        SelectionTitle = MultipleElements
+            .Select(multiple => multiple is null
+                ? null
+                : string.Format(CultureInfo.CurrentCulture, Strings.PropertyPanel_SelectedCount, multiple.Elements.Count))
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+        SelectionNames = MultipleElements
+            .Select(multiple => multiple is null
+                ? null
+                : string.Join(", ", multiple.Elements.Select(element => ToolTabHeaderHelper.ElementLabel(element.Name.Value, element))))
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+        AllPropertiesTitle = Element.Select(ToolTabHeaderHelper.ObserveElementLabel)
+            .Switch()
+            .CombineLatest(SelectionTitle, (label, selection) => selection ?? label)
+            .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
         Element.Subscribe(OnElementChanged).DisposeWith(_disposables);
@@ -160,6 +191,9 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
 
         _disposable1?.Dispose();
         _disposable1 = null;
+        ElementHeadViewModel? previousHead = Head.Value;
+        Head.Value = _stateOwner is null ? null : new ElementHeadViewModel(_stateOwner, this);
+        previousHead?.Dispose();
         ClearItems();
         if (element != null)
         {
@@ -288,6 +322,30 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
 
     public CoreList<EngineObjectPropertyViewModel> Items { get; } = [];
 
+    public ReadOnlyReactivePropertySlim<bool> HasSeveralObjects { get; }
+
+    // The first line of the panel while it shows one element.
+    internal ReactivePropertySlim<ElementHeadViewModel?> Head { get; } = new();
+
+    // The first line of the panel while it shows several elements: how many, and their names.
+    public ReadOnlyReactivePropertySlim<string?> SelectionTitle { get; }
+
+    public ReadOnlyReactivePropertySlim<string?> SelectionNames { get; }
+
+    // What the list of all properties belongs to.
+    public ReadOnlyReactivePropertySlim<string?> AllPropertiesTitle { get; }
+
+    // Whether the tab lists every property of the element, instead of showing the panel.
+    public ReactivePropertySlim<bool> ShowsAllProperties { get; } = new();
+
+    // What the user types to search that list.
+    public ReactivePropertySlim<string?> SearchInput { get; } = new("");
+
+    // The part of a name that the rows of that list have to hold; empty for all of them.
+    public ReadOnlyReactivePropertySlim<string> SearchText { get; }
+
+    public ReadOnlyReactivePropertySlim<bool> IsNothingFound { get; }
+
     public ToolTabExtension Extension => ElementPropertyTabExtension.Instance;
 
     IPropertyLinkSelection? IPropertyLinkSelectionHost.LinkSelection => _linkSelection;
@@ -310,6 +368,19 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
         {
             if (!IsWithin(target, item.Model))
                 continue;
+
+            if (!ShowsAllProperties.Value)
+            {
+                IPropertyEditorContext? field = item.Fields.Find(target, propertyName);
+                if (field is not null || (ReferenceEquals(target, item.Model) && propertyName is null))
+                {
+                    RevealRequested.Execute((item, field));
+                    return true;
+                }
+
+                // Only the list has what the panel does not show.
+                ShowsAllProperties.Value = true;
+            }
 
             item.IsExpanded.Value = true;
             RevealRequested.Execute((item, item.FindPropertyEditor(target, propertyName)));
@@ -338,6 +409,8 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
         _disposable1?.Dispose();
         // While the tab shows several elements, Element going null leaves the copy displayed, so its items stay.
         ClearItems();
+        Head.Value?.Dispose();
+        Head.Value = null;
         MultipleElements.Value?.Dispose();
         MultipleElements.Value = null;
 
@@ -521,6 +594,10 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
 
     public void ReadFromJson(JsonObject json)
     {
+        // Who works in the list of all properties finds it again.
+        if (json.TryGetPropertyValueAsJsonValue(ShowsAllPropertiesJsonKey, out bool showsAll))
+            ShowsAllProperties.Value = showsAll;
+
         // A pinned tab comes back on its element, or unpinned when that element is gone.
         if (ToolTabPin.WasPinned(json)
             && json.TryGetPropertyValueAsJsonValue(PinnedElementJsonKey, out Guid id)
@@ -542,6 +619,7 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
             SaveState(_stateOwner, flush: true);
         }
 
+        json[ShowsAllPropertiesJsonKey] = ShowsAllProperties.Value;
         _pin.WriteToJson(json);
         if (IsPinned.Value && Element.Value is { } element)
             json[PinnedElementJsonKey] = element.Id.Value;
@@ -557,6 +635,10 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
             return MultipleElements.Value?.Mirror;
         if (serviceType == typeof(MultiElementEditSession))
             return MultipleElements.Value;
+        if (serviceType == typeof(ElementTimeLineViewModel))
+            return Head.Value?.TimeLine;
+        if (serviceType == typeof(ElementPropertyTabViewModel))
+            return this;
 
         return _editorContext.GetService(serviceType);
     }

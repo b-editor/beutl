@@ -1,5 +1,6 @@
 ﻿using Beutl.Editor.Components.ColorGradingProperties.ViewModels;
 using Beutl.Editor.Components.ColorGradingProperties.Views;
+using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Graphics.Effects;
 
 namespace Beutl.Editor.Components.ColorGradingProperties;
@@ -18,6 +19,6 @@ public sealed class ColorGradingPropertiesExtension : PropertyEditorExtension
                 return colorGradingProps.Length > 1 ? colorGradingProps : [];
             },
             properties => new ColorGradingPropertiesViewModel(properties),
-            _ => new ColorGradingPropertiesEditor());
+            context => new ColorGradingPropertiesEditor(PropertiesEditorViewModel.SurfaceOf(context)));
     }
 }

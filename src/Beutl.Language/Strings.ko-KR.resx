@@ -428,6 +428,12 @@
   <data name="Height" xml:space="preserve">
     <value>높이</value>
   </data>
+  <data name="Horizontal" xml:space="preserve">
+    <value>가로</value>
+  </data>
+  <data name="Vertical" xml:space="preserve">
+    <value>세로</value>
+  </data>
   <data name="Reset" xml:space="preserve">
     <value>재설정</value>
   </data>
@@ -592,6 +598,51 @@
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>모든 요소를 이 값으로 설정</value>
+  </data>
+  <data name="PropertyPanel_AddEffect" xml:space="preserve">
+    <value>효과 추가</value>
+  </data>
+  <data name="PropertyPanel_StackTransform" xml:space="preserve">
+    <value>변형 겹치기</value>
+  </data>
+  <data name="PropertyPanel_ScaleSeparately" xml:space="preserve">
+    <value>가로와 세로를 따로 조절</value>
+  </data>
+  <data name="PropertyPanel_StartMovement" xml:space="preserve">
+    <value>움직임 추가</value>
+  </data>
+  <data name="PropertyPanel_Mixed" xml:space="preserve">
+    <value>혼합</value>
+  </data>
+  <data name="PropertyPanel_Seconds" xml:space="preserve">
+    <value>{0}초</value>
+  </data>
+  <data name="PropertyPanel_SelectedCount" xml:space="preserve">
+    <value>{0}개 선택됨</value>
+  </data>
+  <data name="PropertyPanel_Locked" xml:space="preserve">
+    <value>잠김</value>
+  </data>
+  <data name="PropertyPanel_Unlock" xml:space="preserve">
+    <value>잠금 해제</value>
+  </data>
+  <data name="PropertyPanel_AllProperties" xml:space="preserve">
+    <value>모든 항목</value>
+  </data>
+  <data name="PropertyPanel_ShowAllProperties" xml:space="preserve">
+    <value>모든 항목 보기</value>
+  </data>
+  <data name="PropertyPanel_SearchProperties" xml:space="preserve">
+    <value>항목 검색</value>
+  </data>
+  <data name="PropertyPanel_NoPropertiesFound" xml:space="preserve">
+    <value>찾은 항목 없음</value>
+  </data>
+  <data name="FlipHorizontally" xml:space="preserve">
+    <value>좌우로 뒤집기</value>
+  </data>
+  <data name="FlipVertically" xml:space="preserve">
+    <value>상하로 뒤집기</value>
   </data>
   <data name="AlignTop" xml:space="preserve">
     <value>위쪽 맞춤</value>
@@ -1599,6 +1650,9 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="UniformValue" xml:space="preserve">
     <value>유니폼 값</value>
+  </data>
+  <data name="SameValueForAll" xml:space="preserve">
+    <value>모두 같은 값으로</value>
   </data>
   <data name="Null" xml:space="preserve">
     <value>Null</value>
@@ -3852,6 +3906,9 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="BottomLeft" xml:space="preserve">
     <value>왼쪽 아래</value>
+  </data>
+  <data name="Center" xml:space="preserve">
+    <value>가운데</value>
   </data>
   <data name="UnseparateComponents" xml:space="preserve">
     <value>구성 요소 분리 해제</value>

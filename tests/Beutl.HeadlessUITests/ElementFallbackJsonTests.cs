@@ -37,7 +37,7 @@ public class ElementFallbackJsonTests
         };
         element.AddObject(fallback);
         editor.Scene.Children.Add(element);
-        using var model = new ElementPropertyTabViewModel(editor);
+        using var model = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = true } };
         model.Element.Value = element;
 
         string? json = await model.Items.Single(item => item.Model == fallback).GetJsonString().FirstAsync();
@@ -63,7 +63,7 @@ public class ElementFallbackJsonTests
         };
         element.AddObject(fallback);
         editor.Scene.Children.Add(element);
-        using var model = new ElementPropertyTabViewModel(editor);
+        using var model = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = true } };
         model.Element.Value = element;
         var window = new Window { Content = new ElementPropertyTabView { DataContext = model }, Width = 400, Height = 800 };
         try
@@ -107,7 +107,7 @@ public class ElementFallbackJsonTests
         };
         element.AddObject(fallback);
         editor.Scene.Children.Add(element);
-        using var model = new ElementPropertyTabViewModel(editor);
+        using var model = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = true } };
         model.Element.Value = element;
         var window = new Window { Content = new ElementPropertyTabView { DataContext = model }, Width = 400, Height = 800 };
         try

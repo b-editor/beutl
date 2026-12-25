@@ -525,7 +525,7 @@ public class MultiElementPropertyTests
         editor.HistoryManager.Commit("test setup");
         IEditorSelection selection = Selection(editor);
         selection.Select(elements[0]);
-        using var tab = new ElementPropertyTabViewModel(editor);
+        using var tab = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = true } };
         tab.Element.Value = elements[0];
         var view = new ElementPropertyTabView { DataContext = tab };
         var window = new Window { Content = view, Width = 480, Height = 640 };
@@ -534,7 +534,7 @@ public class MultiElementPropertyTests
             window.Show();
             HeadlessTestHelpers.Render(3);
             RevealHost banner = Banner(view);
-            var list = view.FindControl<ScrollViewer>("scrollViewer")!;
+            var list = view.FindControl<DrillDownPanel>("pages")!;
             Assert.That(banner.IsOpen, Is.False);
             using var clock = new FrameClock(window);
 
@@ -597,7 +597,7 @@ public class MultiElementPropertyTests
         editor.HistoryManager.Commit("test setup");
         IEditorSelection selection = Selection(editor);
         selection.Select(elements[0]);
-        using var tab = new ElementPropertyTabViewModel(editor);
+        using var tab = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = true } };
         tab.Element.Value = elements[0];
         HeadlessTestHelpers.Settle();
         Assert.That(tab.DisplayedElement.Value, Is.SameAs(elements[0]));
@@ -1538,7 +1538,7 @@ public class MultiElementPropertyTests
             selection.SelectedElements.Add(element);
         }
 
-        var tab = new ElementPropertyTabViewModel(editor);
+        var tab = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = true } };
         tab.Element.Value = elements[0];
         HeadlessTestHelpers.Settle();
         Assert.That(tab.MultipleElements.Value?.Elements, Is.EqualTo(elements));

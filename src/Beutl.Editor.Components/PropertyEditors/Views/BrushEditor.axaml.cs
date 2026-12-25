@@ -25,9 +25,17 @@ public sealed partial class BrushEditor : UserControl
     private readonly LiveEditDrag _drag = new();
     private Media.DrawableBrush? _followedBrush;
     private readonly LazyPresenterEditorParts _parts;
+    private readonly bool _isField;
 
-    public BrushEditor()
+    public BrushEditor() : this(isField: false)
     {
+    }
+
+    // isField shows the brush as a field of the element panel: a swatch that opens the picker, and the menu with a right
+    // click.
+    internal BrushEditor(bool isField)
+    {
+        _isField = isField;
         InitializeComponent();
         _parts = new LazyPresenterEditorParts(
             expandToggle,
@@ -44,6 +52,16 @@ public sealed partial class BrushEditor : UserControl
         var expandFlyout = (FAMenuFlyout)ExpandMenuButton.ContextFlyout!;
         AttachLazyBrushTypeItems(expandFlyout);
         EditorMenuHelper.AttachCopyPasteAndTemplateMenus(this, expandFlyout);
+        if (isField)
+        {
+            fieldBorder.ContextFlyout = expandFlyout;
+            rootGrid.Children.Remove(expandToggle);
+            rootGrid.Children.Remove(content);
+        }
+        else
+        {
+            rootGrid.Children.Remove(fieldBorder);
+        }
 
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, DragOver);
@@ -72,6 +90,12 @@ public sealed partial class BrushEditor : UserControl
             {
                 AttachLazyBrushTypeItems(refFlyout);
                 EditorMenuHelper.AttachCopyPasteAndTemplateMenus(this, refFlyout);
+                if (_isField)
+                {
+                    reference.EditorStyle = PropertyEditorStyle.Field;
+                    reference.MenuContent = null;
+                    reference.ContextFlyout = refFlyout;
+                }
             }
             rootGrid.Children.Insert(1, reference);
         }
@@ -242,7 +266,10 @@ public sealed partial class BrushEditor : UserControl
         _flyout.CanEditDrawable = (OriginalBrush as Media.DrawableBrush)?.Drawable.Value is not null;
 
         // Pointer placement keeps the native popup's initial size, but the spectrum and tabs change its height.
-        _flyout.ShowAt(BrushPreviewButton);
+        if (_isField)
+            SideWindow.Show(_flyout, fieldButton);
+        else
+            _flyout.ShowAt(BrushPreviewButton);
         FollowDrawable(OriginalBrush as Media.DrawableBrush);
     }
 

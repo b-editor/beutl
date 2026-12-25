@@ -11,6 +11,7 @@ using Beutl.Animation;
 using Beutl.Configuration;
 using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.HtmlClipProperties.ViewModels;
@@ -40,6 +41,7 @@ public sealed partial class PropertyEditorMenu : UserControl
 {
     private IDisposable? _componentSubscription;
     private IDisposable? _linkFailureSubscription;
+    private IDisposable? _fieldSubscription;
     private ExpressionEditorFlyout? _expressionFlyout;
     private int _deinterlaceProbeVersion;
     private bool _menuInitialized;
@@ -47,6 +49,11 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     // Menu items constructed lazily on first Menu_Opening so creating property rows does not build 35+ flyout items.
     private FAMenuFlyoutItem? resetItem;
+    // These four are only in the menu of a field.
+    private FAMenuFlyoutItem? startMovementItem;
+    private FAMenuFlyoutItem? hostCommandItem;
+    private FAMenuFlyoutSeparator? allPropertiesSeparator;
+    private FAMenuFlyoutItem? allPropertiesItem;
     private FAMenuFlyoutItem? matchOtherElementsItem;
     private FAMenuFlyoutItem? separateComponentsItem;
     private FAMenuFlyoutItem? unseparateComponentsItem;
@@ -86,6 +93,38 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     internal bool EditComponentsInFlyout { get; init; }
 
+    // In a field of the element panel. The button is a diamond that adds and removes keyframes, there while it has
+    // something to say or can start a movement, and the menu opens with a right click anywhere on the field.
+    internal bool IsField
+    {
+        get;
+        init
+        {
+            field = value;
+            // Tab goes from value to value.
+            menuButton.IsTabStop = !value;
+            symbolIcon.Classes.Set("field", value);
+            Margin = value ? new Avalonia.Thickness(-7, 0, 5, 0) : new Avalonia.Thickness(0, 0, 4, 0);
+            // The field itself says that the elements it stands for hold different values.
+            valueDifferenceBadge.Opacity = value ? 0 : 1;
+        }
+    }
+
+    // Whether a field shows the diamond while its value does not move, as those of numbers do.
+    internal bool ShowsAtRest { get; init; }
+
+    // Opens the menu with a right click anywhere on field, which holds this menu's button. A text being edited keeps the
+    // menu of its text box, which a right press on any other field must not start to edit.
+    internal void OpenFrom(Control field)
+    {
+        field.ContextFlyout = MenuFlyout;
+        field.AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (e.GetCurrentPoint(field).Properties.IsRightButtonPressed && !field.IsKeyboardFocusWithin)
+                e.Handled = true;
+        }, RoutingStrategies.Tunnel);
+    }
+
     public PropertyEditorMenu()
     {
         InitializeComponent();
@@ -101,7 +140,17 @@ public sealed partial class PropertyEditorMenu : UserControl
     // shows another property's editor.
     private static PropertyEditorViewModel RowEditor(PropertyEditorViewModel model) => model.LinkedFrom ?? model;
 
-    private static IObservable<string?> ObserveTipState(PropertyEditorViewModel viewModel)
+    private IObservable<string?> ObserveTipState(PropertyEditorViewModel viewModel)
+        => IsField ? ObserveFieldTip(viewModel) : ObserveRowTip(viewModel);
+
+    // Says what a click does: the menu is a right click away on every field, so the tip leaves that out.
+    private static IObservable<string?> ObserveFieldTip(PropertyEditorViewModel viewModel)
+        => viewModel.IsAtKeyFrame.CombineLatest(viewModel.HasAnimation, ObserveExpressionState(viewModel),
+            (atKeyFrame, hasAnimation, expression) => hasAnimation || expression is null
+                ? atKeyFrame ? CommandNames.RemoveKeyFrame : CommandNames.InsertKeyFrame
+                : expression);
+
+    private static IObservable<string?> ObserveRowTip(PropertyEditorViewModel viewModel)
         => viewModel.HasAnimation.CombineLatest(ObserveExpressionState(viewModel), (hasAnimation, expression) =>
         {
             if (!hasAnimation && expression is null) return null;
@@ -172,11 +221,28 @@ public sealed partial class PropertyEditorMenu : UserControl
             }
 
             SubscribeMarkers(model);
+            FollowFieldState(model);
         }
         else
         {
             SubscribeMarkers(null);
+            FollowFieldState(null);
         }
+    }
+
+    // A field whose value does not move and says nothing else has no button, unless it can start a movement here.
+    private void FollowFieldState(PropertyEditorViewModel? model)
+    {
+        _fieldSubscription?.Dispose();
+        _fieldSubscription = null;
+        if (!IsField || model is null) return;
+
+        bool animates = model.PropertyAdapter is IAnimatablePropertyAdapter;
+        _fieldSubscription = model.HasAnimation
+            .CombineLatest(model.HasExpression, model.IsLinked, _markerTip,
+                (hasAnimation, hasExpression, linked, markers) => hasAnimation || hasExpression || linked || markers is not null)
+            .Subscribe(says => IsVisible = says || (ShowsAtRest && animates));
+        model.Own(_fieldSubscription);
     }
 
     private FAMenuFlyout MenuFlyout => (FAMenuFlyout)menuButton.ContextFlyout!;
@@ -283,7 +349,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         {
             Name = nameof(uniformEditorToggle),
             IsVisible = false,
-            Text = Strings.UniformValue,
+            Text = IsField ? Strings.SameValueForAll : Strings.UniformValue,
             [!FAToggleMenuFlyoutItem.IsCheckedProperty] = new ReflectionBinding("IsUniformEditorEnabled.Value") { Mode = BindingMode.TwoWay }
         };
 
@@ -456,8 +522,72 @@ public sealed partial class PropertyEditorMenu : UserControl
         MenuFlyout.Items.Add(copyGetPropertyCodeItem);
         MenuFlyout.Items.Add(copyPropertyPathSubItem);
         MenuFlyout.Items.Add(copyGetPropertyCodeSubItem);
+        if (IsField) ArrangeFieldMenu();
 
         SyncMenuForDataContext();
+    }
+
+    // The menu of a field starts with what sets its value in motion, as the field has no button of its own for a menu, and
+    // ends with the reset and the way to every other property.
+    private void ArrangeFieldMenu()
+    {
+        startMovementItem = new FAMenuFlyoutItem
+        {
+            Name = nameof(startMovementItem),
+            Text = Strings.PropertyPanel_StartMovement,
+            IconSource = new FluentIconSource { Icon = Icon.Diamond },
+            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEdit.Value")
+        };
+        startMovementItem.Click += (_, _) =>
+        {
+            if (DataContext is PropertyEditorViewModel { IsDisposed: false } model && model.GetService<IEditorClock>() is { } clock)
+                model.StartAnimation(clock.CurrentTime.Value);
+        };
+        hostCommandItem = new FAMenuFlyoutItem { Name = nameof(hostCommandItem) };
+        hostCommandItem.Click += (_, _) => (DataContext as PropertyEditorViewModel)?.HostCommand?.Run();
+        resetItem!.IconSource = new FluentIconSource { Icon = Icon.ArrowReset };
+        var resetSeparator = new FAMenuFlyoutSeparator();
+        allPropertiesSeparator = new FAMenuFlyoutSeparator();
+        allPropertiesItem = new FAMenuFlyoutItem
+        {
+            Name = nameof(allPropertiesItem),
+            Text = Strings.PropertyPanel_ShowAllProperties
+        };
+        allPropertiesItem.Click += (_, _) =>
+        {
+            if ((DataContext as PropertyEditorViewModel)?.GetService<ElementPropertyTabViewModel>() is { } tab)
+                tab.ShowsAllProperties.Value = true;
+        };
+
+        MenuFlyout.Items.Remove(resetItem);
+        MenuFlyout.Items.Remove(matchOtherElementsItem!);
+        MenuFlyout.Items.Insert(0, startMovementItem);
+        MenuFlyout.Items.Insert(1, hostCommandItem);
+        MenuFlyout.Items.Add(resetSeparator);
+        MenuFlyout.Items.Add(resetItem);
+        MenuFlyout.Items.Add(matchOtherElementsItem!);
+        MenuFlyout.Items.Add(allPropertiesSeparator);
+        MenuFlyout.Items.Add(allPropertiesItem);
+    }
+
+    // What the field menu offers now.
+    private void RefreshFieldMenu()
+    {
+        if (startMovementItem is null) return;
+
+        var model = DataContext as PropertyEditorViewModel;
+        bool moves = model?.HasAnimation.Value == true;
+        startMovementItem.IsVisible = editAnimationItem!.IsVisible && !moves;
+        editAnimationItem.IsVisible &= moves;
+        editInlineAnimationItem!.IsVisible &= moves;
+        removeAnimationItem!.IsVisible &= moves;
+        PropertyEditorHostCommand? command = model?.HostCommand is { } offered && offered.IsAvailable() ? offered : null;
+        hostCommandItem!.IsVisible = command is not null;
+        hostCommandItem.Text = command?.Text ?? "";
+        hostCommandItem.IsEnabled = model?.CanEditProperty.Value == true;
+        bool hasList = model?.GetService<ElementPropertyTabViewModel>() is not null;
+        allPropertiesSeparator!.IsVisible = hasList;
+        allPropertiesItem!.IsVisible = hasList;
     }
 
     internal FAMenuFlyoutItem? FindMenuItem(string name)
@@ -600,6 +730,14 @@ public sealed partial class PropertyEditorMenu : UserControl
     private void Menu_Opening(object? sender, EventArgs e)
     {
         EnsureMenuInitialized();
+        if (IsField)
+        {
+            UpdateActionVisibility(
+                DataContext as PropertyEditorViewModel,
+                (DataContext as PropertyEditorViewModel)?.SeparatedComponents.Value is not null);
+            RefreshFieldMenu();
+        }
+
         if (sender is FAMenuFlyout menu)
             RefreshMarkerItems(menu);
         RefreshLutFoldersMenu();
@@ -895,6 +1033,12 @@ public sealed partial class PropertyEditorMenu : UserControl
             if (EditComponentsInFlyout && viewModel.SeparatedComponents.Value is not null)
             {
                 ShowComponentEditors(viewModel);
+            }
+            else if (IsField && !viewModel.HasAnimation.Value && !viewModel.HasExpression.Value && !viewModel.IsLinked.Value
+                && viewModel.PropertyAdapter is IAnimatablePropertyAdapter
+                && viewModel.GetService<IEditorClock>() is { } clock)
+            {
+                viewModel.StartAnimation(clock.CurrentTime.Value);
             }
             else if (viewModel.HasAnimation.Value && viewModel.GetService<IEditorClock>() is { } editorClock)
             {

@@ -145,8 +145,6 @@ public abstract class ColorPickerEditorBase<TColor, TPicker, TFlyout> : Property
 
         ShowColorInFlyout(Value);
 
-        _flyout.Placement = PlacementMode.Bottom;
-
         _flyout.ShowHideButtons(!IsLivePreviewEnabled);
 
         if (IsLivePreviewEnabled)
@@ -154,7 +152,15 @@ public abstract class ColorPickerEditorBase<TColor, TPicker, TFlyout> : Property
             SetLivePreview(_flyout, true);
         }
 
-        _flyout.ShowAt(this);
+        if (ShowWindow is { } showWindow)
+        {
+            showWindow(_flyout, this);
+        }
+        else
+        {
+            _flyout.Placement = PlacementMode.Bottom;
+            _flyout.ShowAt(this);
+        }
 
         _flyoutActive = true;
         _hasColorEdit = false;

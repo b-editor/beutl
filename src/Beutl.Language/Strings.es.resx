@@ -428,6 +428,12 @@
   <data name="Height" xml:space="preserve">
     <value>Altura</value>
   </data>
+  <data name="Horizontal" xml:space="preserve">
+    <value>Horizontal</value>
+  </data>
+  <data name="Vertical" xml:space="preserve">
+    <value>Vertical</value>
+  </data>
   <data name="Reset" xml:space="preserve">
     <value>Restablecer</value>
   </data>
@@ -592,6 +598,51 @@
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>Aplicar este valor a todos los elementos</value>
+  </data>
+  <data name="PropertyPanel_AddEffect" xml:space="preserve">
+    <value>Añadir un efecto</value>
+  </data>
+  <data name="PropertyPanel_StackTransform" xml:space="preserve">
+    <value>Superponer una transformación</value>
+  </data>
+  <data name="PropertyPanel_ScaleSeparately" xml:space="preserve">
+    <value>Escalar ancho y alto por separado</value>
+  </data>
+  <data name="PropertyPanel_StartMovement" xml:space="preserve">
+    <value>Añadir movimiento</value>
+  </data>
+  <data name="PropertyPanel_Mixed" xml:space="preserve">
+    <value>Mixto</value>
+  </data>
+  <data name="PropertyPanel_Seconds" xml:space="preserve">
+    <value>{0} s</value>
+  </data>
+  <data name="PropertyPanel_SelectedCount" xml:space="preserve">
+    <value>{0} seleccionados</value>
+  </data>
+  <data name="PropertyPanel_Locked" xml:space="preserve">
+    <value>Bloqueado</value>
+  </data>
+  <data name="PropertyPanel_Unlock" xml:space="preserve">
+    <value>Desbloquear</value>
+  </data>
+  <data name="PropertyPanel_AllProperties" xml:space="preserve">
+    <value>Todas las propiedades</value>
+  </data>
+  <data name="PropertyPanel_ShowAllProperties" xml:space="preserve">
+    <value>Ver todas las propiedades</value>
+  </data>
+  <data name="PropertyPanel_SearchProperties" xml:space="preserve">
+    <value>Buscar propiedades</value>
+  </data>
+  <data name="PropertyPanel_NoPropertiesFound" xml:space="preserve">
+    <value>No se encontraron propiedades</value>
+  </data>
+  <data name="FlipHorizontally" xml:space="preserve">
+    <value>Voltear horizontalmente</value>
+  </data>
+  <data name="FlipVertically" xml:space="preserve">
+    <value>Voltear verticalmente</value>
   </data>
   <data name="AlignTop" xml:space="preserve">
     <value>Alinear arriba</value>
@@ -1599,6 +1650,9 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   </data>
   <data name="UniformValue" xml:space="preserve">
     <value>Valor uniforme</value>
+  </data>
+  <data name="SameValueForAll" xml:space="preserve">
+    <value>Mismo valor para todos</value>
   </data>
   <data name="Null" xml:space="preserve">
     <value>Nulo</value>
@@ -3852,6 +3906,9 @@ cuando el registro del historial está activado.</value>
   </data>
   <data name="BottomLeft" xml:space="preserve">
     <value>Inferior izquierda</value>
+  </data>
+  <data name="Center" xml:space="preserve">
+    <value>Centro</value>
   </data>
   <data name="UnseparateComponents" xml:space="preserve">
     <value>Deshacer separación de componentes</value>

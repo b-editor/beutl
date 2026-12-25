@@ -520,6 +520,22 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
         }
     }
 
+    internal override void StartAnimation(MediaTime keyTime)
+    {
+        if (Mirrors((editor, shift) => editor.StartAnimation(keyTime + shift))) return;
+        if (SeparatedComponents.Value != null || !IsElementEditable) return;
+        if (PropertyAdapter is not IAnimatablePropertyAdapter<TValue> { Animation: not KeyFrameAnimation<TValue> } property)
+            return;
+
+        TValue value = property.GetValue()!;
+        var animation = new KeyFrameAnimation<TValue>();
+        // The property holds the animation before its key is placed, as the key's time counts from the object's start.
+        property.Animation = animation;
+        if (AnimationOperations.InsertKeyFrame(animation, null, keyTime, Logger, AnimationOwner, EditingScene) is { } key)
+            key.Value.Value = value;
+        Commit();
+    }
+
     public override void RemoveAnimation()
     {
         if (Mirrors((editor, _) => editor.RemoveAnimation())) return;

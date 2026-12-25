@@ -7,16 +7,17 @@
              xmlns:vm="using:Beutl.Editor.Components.SoundPannerProperties.ViewModels"
              x:CompileBindings="True"
              x:DataType="vm:SoundPannerViewModel">
-    <Grid RowDefinitions="Auto,Auto">
+    <Grid x:Name="rows" RowDefinitions="Auto,Auto,Auto">
         <ToggleButton x:Name="expandToggle"
+                      Grid.Row="1"
                       Margin="8,4"
                       Theme="{DynamicResource PropertyEditorMiniExpanderToggleButton}"
                       IsChecked="{Binding IsExpanded.Value}">
             <TextBlock Text="{x:Static lang:AudioStrings.Panner_Title}" />
         </ToggleButton>
-        <Panel x:Name="content" Grid.Row="1">
-            <controls:TreeLineDecorator LineBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
-                <StackPanel>
+        <Panel x:Name="content" Grid.Row="2">
+            <controls:TreeLineDecorator x:Name="treeLine" LineBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+                <StackPanel x:Name="controls">
                     <local:SoundPanner x:Name="Panner" Height="200" Margin="8,4" ViewModel="{Binding}"
                                       IsEnabled="{Binding CanDrag.Value}"
                                       ToolTip.Tip="{x:Static lang:AudioStrings.Panner_Help}" />

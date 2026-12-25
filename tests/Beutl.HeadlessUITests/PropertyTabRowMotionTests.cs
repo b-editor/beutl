@@ -307,7 +307,7 @@ public sealed class PropertyTabRowMotionTests
                 type == typeof(Beutl.Media.FontManager) ? TestShell.FontManager :
                 type == typeof(Beutl.Media.Decoding.DecoderRegistry) ? TestShell.Decoders :
                 type == typeof(Beutl.Services.INotificationService) ? TestShell.Notifications : null);
-            _model = new ElementPropertyTabViewModel(host.Object);
+            _model = new ElementPropertyTabViewModel(host.Object) { ShowsAllProperties = { Value = true } };
             View = new ElementPropertyTabView { DataContext = _model };
             _window = new Window { Content = View, Width = 400, Height = height };
             _model.Element.Value = element;

@@ -82,7 +82,7 @@ public sealed class PropertyEditorRegistry
             Match = match,
             CreateContext = properties => createContext(properties),
             CreateControl = (context, _) => createControl((TContext)context),
-            ShowsOn = surface => surface == PropertyEditorSurface.Panel,
+            ShowsOn = surface => surface is PropertyEditorSurface.Panel or PropertyEditorSurface.Field,
             Owner = Owner,
         });
     }

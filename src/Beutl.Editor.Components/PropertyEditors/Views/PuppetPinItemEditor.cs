@@ -25,6 +25,7 @@ internal sealed class PuppetPinItemEditor : ContentControl, IListItemEditor
     private readonly CompositeDisposable _subscriptions = [];
     private readonly CompositeDisposable _rowSubscriptions = [];
     private readonly CompositeDisposable _presentedSubscriptions = [];
+    private bool _isField;
 
     public static readonly DirectProperty<PuppetPinItemEditor, Control?> ReorderHandleProperty =
         AvaloniaProperty.RegisterDirect<PuppetPinItemEditor, Control?>(nameof(ReorderHandle), editor => editor.ReorderHandle);
@@ -83,7 +84,16 @@ internal sealed class PuppetPinItemEditor : ContentControl, IListItemEditor
             return;
 
         editor.DataContext = position;
-        editor.MenuContent = new PropertyEditorMenu { DataContext = position, EditComponentsInFlyout = true };
+        _isField = PropertiesEditorViewModel.SurfaceOf(model) == PropertyEditorSurface.Field;
+        var menu = new PropertyEditorMenu
+        {
+            DataContext = position,
+            EditComponentsInFlyout = true,
+            IsField = _isField,
+            ShowsAtRest = _isField,
+        };
+        editor.MenuContent = menu;
+        if (_isField) menu.OpenFrom(editor);
 
         var row = new PropertyLinkRow(
             editor,
@@ -108,6 +118,7 @@ internal sealed class PuppetPinItemEditor : ContentControl, IListItemEditor
 
         if (presented is PropertyEditor editor)
         {
+            if (_isField) editor.EditorStyle = PropertyEditorStyle.Field;
             editor.GetObservable(PropertyEditor.ReorderHandleProperty)
                 .Subscribe(handle => ReorderHandle = handle).DisposeWith(_presentedSubscriptions);
         }

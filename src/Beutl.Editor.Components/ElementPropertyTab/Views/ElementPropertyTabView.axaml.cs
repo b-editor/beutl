@@ -1,5 +1,6 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
@@ -39,8 +40,26 @@ public sealed partial class ElementPropertyTabView : UserControl
                 () => Reveal(request.Item, request.Property), DispatcherPriority.Background));
     }
 
+    private ElementPropertyTabViewModel? ViewModel => DataContext as ElementPropertyTabViewModel;
+
+    private void UnlockClick(object? sender, RoutedEventArgs e) => ViewModel?.Head.Value?.ToggleLocked();
+
+    private void BackClick(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel is not { } viewModel) return;
+
+        viewModel.ShowsAllProperties.Value = false;
+        viewModel.SearchInput.Value = "";
+    }
+
     private void Reveal(EngineObjectPropertyViewModel item, IPropertyEditorContext? property, bool retry = true)
     {
+        if (ViewModel?.ShowsAllProperties.Value == false)
+        {
+            RevealField(item, property, retry);
+            return;
+        }
+
         if (itemsControl.ContainerFromItem(item) is not { } container)
             return;
 
@@ -59,6 +78,30 @@ public sealed partial class ElementPropertyTabView : UserControl
             else if (retry)
             {
                 Dispatcher.UIThread.Post(() => Reveal(item, property, retry: false), DispatcherPriority.Background);
+                return;
+            }
+        }
+
+        target.BringIntoView();
+        EditFlash.Run(target);
+    }
+
+    private void RevealField(EngineObjectPropertyViewModel item, IPropertyEditorContext? property, bool retry)
+    {
+        if (fieldsControl.ContainerFromItem(item) is not { } container)
+            return;
+
+        Control target = container;
+        if (property is not null)
+        {
+            if (container.GetVisualDescendants().OfType<Control>()
+                    .FirstOrDefault(control => ReferenceEquals(control.DataContext, property)) is { } field)
+            {
+                target = field;
+            }
+            else if (retry)
+            {
+                Dispatcher.UIThread.Post(() => RevealField(item, property, retry: false), DispatcherPriority.Background);
                 return;
             }
         }

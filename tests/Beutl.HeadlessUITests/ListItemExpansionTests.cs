@@ -86,7 +86,7 @@ public class ListItemExpansionTests
             type == typeof(IPropertyEditorFactory) ? factory :
             type == typeof(ExtensionProvider) ? extensions :
             type == typeof(HistoryManager) ? history : null);
-        using var model = new ElementPropertyTabViewModel(host.Object);
+        using var model = new ElementPropertyTabViewModel(host.Object) { ShowsAllProperties = { Value = true } };
         var view = new ElementPropertyTabView { DataContext = model };
         var window = new Window
         {

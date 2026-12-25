@@ -644,7 +644,7 @@ public sealed class LinkedPropertyRowTests
         IEditorSelection selection = editor.GetRequiredService<IEditorSelection>();
         selection.Select(elements[0]);
         selection.SelectedElements.Add(elements[1]);
-        using var tab = new ElementPropertyTabViewModel(editor);
+        using var tab = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = true } };
         tab.Element.Value = elements[0];
         var view = new ElementPropertyTabView { DataContext = tab };
         var window = new Window { Content = view, Width = 720, Height = 860, RequestedThemeVariant = ThemeVariant.Light };
@@ -864,7 +864,7 @@ public sealed class LinkedPropertyRowTests
             string imagePath = Path.Combine(imageDirectory, "source.png");
             await File.WriteAllBytesAsync(imagePath, s_png);
 
-            var tab = new ElementPropertyTabViewModel(editor);
+            var tab = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = true } };
             tab.Element.Value = element;
             var view = new ElementPropertyTabView { DataContext = tab };
             var window = new Window

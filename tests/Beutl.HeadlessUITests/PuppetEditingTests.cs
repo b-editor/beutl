@@ -88,7 +88,7 @@ public sealed class PuppetEditingTests
         editor.HistoryManager.Commit("Add test time controller");
         editor.GetRequiredService<IEditorSelection>().Select(element);
 
-        using var inspector = new ElementPropertyTabViewModel(editor);
+        using var inspector = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = true } };
         inspector.Element.Value = element;
         var player = new PlayerView { DataContext = editor.Player };
         Grid.SetColumn(player, 1);

@@ -37,7 +37,8 @@ public sealed class PathFigureEditorViewModel : ValueEditorViewModel<PathFigure>
 
                             Properties.Value = new PropertiesEditorViewModel(group, GetExtensionProvider(),
                                 p => ReferenceEquals(p, group.StartPoint)
-                                     || ReferenceEquals(p, group.IsClosed));
+                                     || ReferenceEquals(p, group.IsClosed),
+                                PropertiesEditorViewModel.SurfaceOf(this));
                         }
 
                         AcceptChild();

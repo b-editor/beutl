@@ -23,6 +23,11 @@ public sealed partial class PropertyFieldPanel : Panel
     [GeneratedAttachedProperty(Inherits = true)]
     public static partial string? GetMixedText(Control control);
 
+    // How much further in than the panel's own fields those in this control start, as the ones of an effect in a group do. Two
+    // that share a row still meet where the panel's own do.
+    [GeneratedAttachedProperty(Inherits = true)]
+    internal static partial double GetIndent(Control control);
+
     // The room that a row of a list leaves before the names of its fields, for its grip.
     [GeneratedAttachedProperty(Inherits = true)]
     internal static partial double GetGripWidth(Control control);

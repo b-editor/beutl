@@ -50,15 +50,12 @@
         </Grid>
 
         <Panel x:Name="content" Grid.Row="1">
-            <controls:TreeLineDecorator Theme="{StaticResource ListItemTreeLine}" />
+            <controls:TreeLineDecorator x:Name="treeLine" Theme="{StaticResource ListItemTreeLine}" />
 
-            <ItemsControl Margin="{StaticResource ListItemContentMargin}" ItemsSource="{Binding Properties}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <ContentControl Content="{Binding Converter={x:Static editorConverters:PropertyEditorContextToViewConverter.Instance}}" />
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <ItemsControl x:Name="properties"
+                          Margin="{StaticResource ListItemContentMargin}"
+                          ItemTemplate="{x:Static editorConverters:PropertyEditorContextToViewConverter.Instance}"
+                          ItemsSource="{Binding Properties}" />
         </Panel>
     </Grid>
 </UserControl>

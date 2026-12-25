@@ -15,6 +15,7 @@ public static class ComponentAnimations
     private static readonly Dictionary<Type, object> s_replacements = [];
     private static readonly Dictionary<Type, object> s_maskedReplacements = [];
     private static readonly Dictionary<Type, Func<object, int, object?>> s_componentValues = [];
+    private static readonly Dictionary<Type, Func<object, object, int>> s_differences = [];
 
     static ComponentAnimations()
     {
@@ -107,6 +108,18 @@ public static class ComponentAnimations
         where TComponent : INumber<TComponent>
     {
         s_definitions[typeof(T)] = new ComponentSet<T, TComponent>(components, unitChanged);
+        s_differences[typeof(T)] = (x, y) =>
+        {
+            if (unitChanged?.Invoke((T)x, (T)y) == true) return AllComponents;
+
+            int differing = 0;
+            for (int i = 0; i < components.Length; i++)
+            {
+                if (components[i].Get((T)x) != components[i].Get((T)y)) differing |= 1 << i;
+            }
+
+            return differing;
+        };
         s_offsets[typeof(T)] = (Func<T, T, T, double, T>)((value, from, to, scale) =>
         {
             if (unitChanged?.Invoke(from, to) == true || unitChanged?.Invoke(value, from) == true)
@@ -274,6 +287,15 @@ public static class ComponentAnimations
         => component.GetOwnerObject() is IComponentAnimation { HierarchicalParent: CoreObject holder } animation
             ? holder.Properties.FirstOrDefault(property => ReferenceEquals(property.GetPropertyAnimation(), animation))
             : null;
+
+    private const int AllComponents = ~0;
+
+    // The components in which two values differ, by their bits. All of them do in values that are not of the same type or
+    // unit, or have no components.
+    internal static int FindDifferingComponents(object? x, object? y)
+        => x is not null && y is not null && x.GetType() == y.GetType() && s_differences.TryGetValue(x.GetType(), out var find)
+            ? find(x, y)
+            : Equals(x, y) ? 0 : AllComponents;
 
     // The value component takes from a whole value of the property it is a separated component of, as separating the
     // property splits its value; null when it is no such component.

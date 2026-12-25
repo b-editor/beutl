@@ -1,0 +1,198 @@
+﻿using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Templates;
+using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
+using Avalonia.VisualTree;
+using Beutl.Controls.PropertyEditors;
+
+namespace Beutl.Editor.Components.PropertyEditors.Views;
+
+// What a field needs to share a row with another: its whole name and, beside it, ValueWidth. StartsPair is true for the first
+// of the properties that belong together, such as a width and a height, which share a row of their own.
+public sealed record SharedRowField(string? Name, double ValueWidth, bool StartsPair = false);
+
+// A field with several numbers and what they are called. Three and more make a row of a table. HasButton is whether it has the
+// button for keyframes.
+internal sealed record NumbersRowField(string? Name, string Letters, int Count, bool HasButton)
+{
+    public bool IsTable => Count > 2;
+}
+
+// Lays out the fields of a section of the element panel. Two that can share a row do, in the order they come; any other takes
+// a row of its own, as does one whose name is too long for half a row or that has no other to share with.
+public sealed partial class PropertyFieldsPanel : Panel
+{
+    internal const double Gap = PropertyFieldPanel.ColumnGap;
+    internal const double MinTwoColumnsWidth = 300;
+    // On the two sides of the name.
+    private const double NameMargin = 18;
+
+    internal static readonly ITemplate<Panel?> Template = new FuncTemplate<Panel?>(() => new PropertyFieldsPanel());
+
+    private readonly Dictionary<string, double> _nameWidths = [];
+    // Of the fields with two numbers that end in the middle of the panel, and of those that end at its edge.
+    private readonly NumberColumns _middleColumns = new();
+    private readonly NumberColumns _edgeColumns = new();
+
+    static PropertyFieldsPanel()
+    {
+        AffectsMeasure<PropertyFieldsPanel>(PropertyFieldPanel.IndentProperty);
+        SharedRowProperty.Changed.AddClassHandler<Control>((control, _) => Invalidate(control));
+        NumbersRowProperty.Changed.AddClassHandler<Control>((control, _) => Invalidate(control));
+
+        static void Invalidate(Control control) => control.FindAncestorOfType<PropertyFieldsPanel>()?.InvalidateMeasure();
+    }
+
+    // What the control needs to share a row, or null for one that takes a row of its own.
+    [GeneratedAttachedProperty]
+    public static partial SharedRowField? GetSharedRow(Control control);
+
+    [GeneratedAttachedProperty]
+    internal static partial NumbersRowField? GetNumbersRow(Control control);
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == TextElement.FontFamilyProperty || change.Property == TextElement.FontSizeProperty)
+        {
+            _nameWidths.Clear();
+            InvalidateMeasure();
+        }
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        PlaceNumbers(availableSize.Width);
+        double height = 0;
+        double width = 0;
+        foreach (Row row in Rows(availableSize.Width))
+        {
+            double rowHeight = 0;
+            foreach (Cell cell in row.Cells)
+            {
+                cell.Control.Measure(new Size(cell.Width, double.PositiveInfinity));
+                rowHeight = Math.Max(rowHeight, cell.Control.DesiredSize.Height);
+                width = Math.Max(width, cell.Control.DesiredSize.Width);
+            }
+
+            height += (height > 0 ? GapAbove(row) : 0) + rowHeight;
+        }
+
+        return new Size(double.IsFinite(availableSize.Width) ? availableSize.Width : width, height);
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        double y = 0;
+        foreach (Row row in Rows(finalSize.Width))
+        {
+            if (y > 0) y += GapAbove(row);
+            double rowHeight = row.Cells.Max(cell => cell.Control.DesiredSize.Height);
+            foreach (Cell cell in row.Cells)
+                cell.Control.Arrange(new Rect(cell.X, y, cell.Width, rowHeight));
+
+            y += rowHeight;
+        }
+
+        return finalSize;
+    }
+
+    private IEnumerable<Row> Rows(double width)
+    {
+        double indent = PropertyFieldPanel.GetIndent(this);
+        bool twoColumns = double.IsFinite(width) && width + indent >= MinTwoColumnsWidth;
+        double second = (width + indent - Gap) / 2;
+        double first = second - indent;
+        Control? waiting = null;
+        foreach (Control child in Children)
+        {
+            if (!child.IsVisible) continue;
+
+            SharedRowField? field = twoColumns ? GetSharedRow(Content(child)) : null;
+            double needed = field is null ? double.PositiveInfinity : MeasureName(field.Name) + field.ValueWidth;
+            if (waiting is not null && needed <= second && !field!.StartsPair)
+            {
+                yield return new Row([new Cell(waiting, 0, first), new Cell(child, first + Gap, second)]);
+                waiting = null;
+                continue;
+            }
+
+            if (waiting is not null)
+                yield return new Row([new Cell(waiting, 0, width)]);
+            waiting = needed <= first ? child : null;
+            if (waiting is null)
+                yield return new Row([new Cell(child, 0, width)]);
+        }
+
+        if (waiting is not null)
+            yield return new Row([new Cell(waiting, 0, width)]);
+    }
+
+    // Numbers stand under each other: those of all tables with as many columns, and those of all fields with two that end at the
+    // same edge. Rows of a table that follow each other with the same letters are one table.
+    private void PlaceNumbers(double width)
+    {
+        if (!double.IsFinite(width)) return;
+
+        (Control Control, NumbersRowField? Field)[] rows =
+            [.. Children.Where(child => child.IsVisible).Select(Content).Select(control => (control, GetNumbersRow(control)))];
+        Dictionary<int, TableRow> tables = rows.Where(row => row.Field is { IsTable: true })
+            .GroupBy(row => row.Field!.Count, row => row.Field!)
+            .ToDictionary(fields => fields.Key, fields => VectorFieldPanel.FindTable(
+                fields.Key, width, fields.Max(field => MeasureName(field.Name)), fields.Any(field => field.HasButton)));
+        for (int i = 0; i < rows.Length; i++)
+        {
+            VectorFieldPanel.SetTableRow(rows[i].Control, rows[i].Field is { IsTable: true } field
+                ? tables[field.Count] with { JoinsAbove = Joins(i - 1, i), JoinsBelow = Joins(i, i + 1) }
+                : null);
+        }
+
+        foreach (Control hidden in Children.Where(child => !child.IsVisible))
+            VectorFieldPanel.SetColumns((hidden as ContentPresenter)?.Child ?? hidden, null);
+        foreach (Cell cell in Rows(width).SelectMany(row => row.Cells))
+        {
+            Control control = Content(cell.Control);
+            VectorFieldPanel.SetColumns(control, GetNumbersRow(control) is { IsTable: false }
+                ? cell.X + cell.Width < width ? _middleColumns : _edgeColumns
+                : null);
+        }
+
+        bool Joins(int above, int below)
+            => above >= 0 && below < rows.Length
+               && rows[above].Field is { IsTable: true } field && !tables[field.Count].IsNarrow
+               && field.Letters == rows[below].Field?.Letters;
+    }
+
+    private static double GapAbove(Row row)
+        => VectorFieldPanel.GetTableRow(Content(row.Cells[0].Control)) is { JoinsAbove: true } ? VectorFieldPanel.RowGap : Gap;
+
+    // With the room on its two sides.
+    private double MeasureName(string? name)
+    {
+        if (string.IsNullOrEmpty(name)) return 0;
+        if (_nameWidths.TryGetValue(name, out double width)) return width;
+
+        using var text = new TextLayout(
+            name,
+            new Typeface(TextElement.GetFontFamily(this), TextElement.GetFontStyle(this), TextElement.GetFontWeight(this)),
+            TextElement.GetFontSize(this),
+            null);
+        return _nameWidths[name] = text.Width + NameMargin;
+    }
+
+    // The items control puts each field in a presenter, which makes it the first time it is measured.
+    private static Control Content(Control child)
+    {
+        if (child is not ContentPresenter presenter) return child;
+
+        presenter.ApplyTemplate();
+        return presenter.Child ?? child;
+    }
+
+    private readonly record struct Cell(Control Control, double X, double Width);
+
+    private readonly record struct Row(Cell[] Cells);
+}

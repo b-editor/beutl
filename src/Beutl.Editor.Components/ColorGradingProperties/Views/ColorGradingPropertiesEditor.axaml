@@ -15,10 +15,24 @@
              x:CompileBindings="True"
              x:DataType="vm:ColorGradingPropertiesViewModel"
              mc:Ignorable="d">
-    <StackPanel Margin="0,8,0,4" Spacing="8">
-        <Button HorizontalAlignment="Stretch"
+    <StackPanel x:Name="rows" Margin="0,8,0,4" Spacing="8">
+        <Button x:Name="openButton"
+                HorizontalAlignment="Stretch"
                 Click="OpenTabClick"
                 Content="{x:Static lang:Strings.EditInTab}" />
+
+        <!--  In the element panel, in place of the button above.  -->
+        <Border x:Name="openField" IsVisible="False" Theme="{StaticResource PropertyFieldBorder}">
+            <Button Click="OpenTabClick" Theme="{StaticResource PropertyFieldButton}">
+                <DockPanel Margin="10,0,9,0">
+                    <icons:FluentIcon DockPanel.Dock="Right"
+                                      FontSize="16"
+                                      Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                      Icon="Open" />
+                    <TextBlock VerticalAlignment="Center" Text="{x:Static lang:Strings.EditInTab}" />
+                </DockPanel>
+            </Button>
+        </Border>
 
         <ToggleButton x:Name="expandProps"
                       Height="24"

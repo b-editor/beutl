@@ -1,10 +1,7 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Platform.Storage;
-using Beutl.Audio.Effects;
 using Beutl.Controls;
-using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Services;
 using FluentAvalonia.UI.Controls;
@@ -35,7 +32,7 @@ public partial class AudioEffectEditor : UserControl
     {
         if (DataContext is not AudioEffectEditorViewModel { IsDisposed: false } viewModel) return;
 
-        EditorDragDropHelper.HandleEditorDrop(e, viewModel, BeutlDataFormats.AudioEffect);
+        EditorDragDropHelper.HandleEditorDrop(e, viewModel);
     }
 
     private void DragOver(object? sender, DragEventArgs e)
@@ -45,41 +42,15 @@ public partial class AudioEffectEditor : UserControl
 
     private async void Tag_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not AudioEffectEditorViewModel { IsDisposed: false } viewModel) return;
-
-        object? result = await SelectType(sender as Control);
-        if (result is not null)
-        {
-            try
-            {
-                switch (result)
-                {
-                    case Type type:
-                        viewModel.AddItem(type);
-                        break;
-                    case SingleTypeLibraryItem item:
-                        viewModel.AddItem(item.ImplementationType, item.Id);
-                        break;
-                }
-            }
-            catch (Exception ex)
-            {
-                Notifications.ShowError(Strings.Error, ex.Message);
-            }
-        }
-    }
-
-    private Task<object?> SelectType(Control? button)
-    {
-        return PickerGuard.RunAsync(this, button, async () => await CoreObjectPickerHelper.ShowTypeOrReferenceAsync(
-            this, DataContext, KnownLibraryItemFormats.AudioEffect, typeof(AudioEffect), captureThumbnails: false));
+        if (DataContext is AudioEffectEditorViewModel { IsDisposed: false } viewModel)
+            await ObjectListPicker.AddAsync(this, sender as Control, viewModel);
     }
 
     private async void ChangeEffectTypeClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not AudioEffectEditorViewModel { IsDisposed: false } viewModel) return;
 
-        object? result = await SelectType(null);
+        object? result = await ObjectListPicker.PickAsync(this, null, viewModel);
         if (result is not null)
         {
             try

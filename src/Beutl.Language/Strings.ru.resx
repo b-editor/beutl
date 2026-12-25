@@ -479,6 +479,12 @@
   <data name="Height" xml:space="preserve">
     <value>Высота</value>
   </data>
+  <data name="Horizontal" xml:space="preserve">
+    <value>Горизонтально</value>
+  </data>
+  <data name="Vertical" xml:space="preserve">
+    <value>Вертикально</value>
+  </data>
   <data name="Reset" xml:space="preserve">
     <value>Сбросить</value>
   </data>
@@ -643,6 +649,51 @@
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>Задать это значение всем элементам</value>
+  </data>
+  <data name="PropertyPanel_AddEffect" xml:space="preserve">
+    <value>Добавить эффект</value>
+  </data>
+  <data name="PropertyPanel_StackTransform" xml:space="preserve">
+    <value>Наложить преобразование</value>
+  </data>
+  <data name="PropertyPanel_ScaleSeparately" xml:space="preserve">
+    <value>Менять ширину и высоту отдельно</value>
+  </data>
+  <data name="PropertyPanel_StartMovement" xml:space="preserve">
+    <value>Добавить движение</value>
+  </data>
+  <data name="PropertyPanel_Mixed" xml:space="preserve">
+    <value>Разные</value>
+  </data>
+  <data name="PropertyPanel_Seconds" xml:space="preserve">
+    <value>{0} с</value>
+  </data>
+  <data name="PropertyPanel_SelectedCount" xml:space="preserve">
+    <value>Выбрано: {0}</value>
+  </data>
+  <data name="PropertyPanel_Locked" xml:space="preserve">
+    <value>Заблокировано</value>
+  </data>
+  <data name="PropertyPanel_Unlock" xml:space="preserve">
+    <value>Разблокировать</value>
+  </data>
+  <data name="PropertyPanel_AllProperties" xml:space="preserve">
+    <value>Все параметры</value>
+  </data>
+  <data name="PropertyPanel_ShowAllProperties" xml:space="preserve">
+    <value>Показать все параметры</value>
+  </data>
+  <data name="PropertyPanel_SearchProperties" xml:space="preserve">
+    <value>Поиск параметров</value>
+  </data>
+  <data name="PropertyPanel_NoPropertiesFound" xml:space="preserve">
+    <value>Параметры не найдены</value>
+  </data>
+  <data name="FlipHorizontally" xml:space="preserve">
+    <value>Отразить по горизонтали</value>
+  </data>
+  <data name="FlipVertically" xml:space="preserve">
+    <value>Отразить по вертикали</value>
   </data>
   <data name="AlignTop" xml:space="preserve">
     <value>По верхнему краю</value>
@@ -1683,6 +1734,9 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="UniformValue" xml:space="preserve">
     <value>Единое значение</value>
+  </data>
+  <data name="SameValueForAll" xml:space="preserve">
+    <value>Одинаковое значение для всех</value>
   </data>
   <data name="Null" xml:space="preserve">
     <value>Null</value>
@@ -3854,6 +3908,9 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="BottomLeft" xml:space="preserve">
     <value>Внизу слева</value>
+  </data>
+  <data name="Center" xml:space="preserve">
+    <value>Центр</value>
   </data>
   <data name="UnseparateComponents" xml:space="preserve">
     <value>Объединить компоненты</value>

@@ -2,13 +2,10 @@
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Platform.Storage;
 using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
-using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Graphics.Effects;
-using Beutl.Models;
 using Beutl.Services;
 using FluentAvalonia.UI.Controls;
 
@@ -68,7 +65,7 @@ public partial class FilterEffectEditor : UserControl
     {
         if (DataContext is not FilterEffectEditorViewModel { IsDisposed: false } viewModel) return;
 
-        EditorDragDropHelper.HandleEditorDrop(e, viewModel, BeutlDataFormats.FilterEffect);
+        EditorDragDropHelper.HandleEditorDrop(e, viewModel);
     }
 
     private void DragOver(object? sender, DragEventArgs e)
@@ -78,43 +75,15 @@ public partial class FilterEffectEditor : UserControl
 
     private async void Tag_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not FilterEffectEditorViewModel { IsDisposed: false } viewModel) return;
-
-        object? result = await SelectTypeOrReference(viewModel, sender as Control);
-
-        try
-        {
-            switch (result)
-            {
-                case Type type:
-                    viewModel.AddItem(type);
-                    break;
-                case SingleTypeLibraryItem item:
-                    viewModel.AddItem(item.ImplementationType, item.Id);
-                    break;
-                case FilterEffect fe:
-                    viewModel.AddTarget(fe);
-                    break;
-            }
-        }
-        catch (Exception ex)
-        {
-            Notifications.ShowError(Strings.Error, ex.Message);
-        }
-    }
-
-    private Task<object?> SelectTypeOrReference(FilterEffectEditorViewModel viewModel, Control? button)
-    {
-        return PickerGuard.RunAsync(this, button, () => CoreObjectPickerHelper.ShowTypeOrReferenceAsync(
-            this, viewModel, KnownLibraryItemFormats.FilterEffect, typeof(FilterEffect), captureThumbnails: true,
-            viewModel.GetAvailableTargets));
+        if (DataContext is FilterEffectEditorViewModel { IsDisposed: false } viewModel)
+            await ObjectListPicker.AddAsync(this, sender as Control, viewModel);
     }
 
     private async void ChangeFilterTypeClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not FilterEffectEditorViewModel { IsDisposed: false } viewModel) return;
 
-        object? result = await SelectTypeOrReference(viewModel, null);
+        object? result = await ObjectListPicker.PickAsync(this, null, viewModel);
 
         try
         {

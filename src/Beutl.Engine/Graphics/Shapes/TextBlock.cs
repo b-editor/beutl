@@ -16,6 +16,7 @@ public partial class TextBlock : Drawable
     public TextBlock()
     {
         ScanProperties<TextBlock>();
+        ReorderProperties(Text, FontFamily, FontWeight, Size, Spacing, TextAlignment, FontStyle);
         Fill.Value = new SolidColorBrush(Colors.White);
     }
 

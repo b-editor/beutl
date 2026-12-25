@@ -30,7 +30,7 @@ public sealed class TextureSourceEditorViewModel : PropertyEditorViewModel
             .Where(expanded => expanded)
             .Take(1)
             .SelectMany(_ => Value.CombineLatest(ObserveExtensionProvider()))
-            .Select(t => t.First != null ? new PropertiesEditorViewModel(t.First, t.Second) : null)
+            .Select(t => t.First != null ? new PropertiesEditorViewModel(t.First, t.Second, PropertiesEditorViewModel.SurfaceOf(this)) : null)
             .DisposePreviousValue()
             .Do(AcceptChildren)
             .ToReadOnlyReactivePropertySlim()

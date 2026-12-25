@@ -12,13 +12,33 @@ namespace Beutl.Editor.Components.ColorGradingProperties.Views;
 public sealed partial class ColorGradingPropertiesEditor : UserControl
 {
     public ColorGradingPropertiesEditor()
+        : this(PropertyEditorSurface.Panel)
     {
-        Resources["ViewModelToViewConverter"] = PropertyEditorContextToViewConverter.Instance;
-        InitializeComponent();
+    }
 
-        // Opens and closes like the other editors in the property tab, and takes its first state, before the
-        // IsExpanded binding has a data context, without any motion.
-        ExpandTransitionHelper.Attach(expandProps, propsItemsControl);
+    internal ColorGradingPropertiesEditor(PropertyEditorSurface surface)
+    {
+        bool isField = surface == PropertyEditorSurface.Field;
+        Resources["ViewModelToViewConverter"] = isField
+            ? PropertyEditorContextToViewConverter.Field
+            : PropertyEditorContextToViewConverter.Instance;
+        InitializeComponent();
+        if (isField)
+        {
+            // The effect's own row opens and closes there, so its fields need no button for that.
+            rows.Margin = default;
+            openButton.IsVisible = false;
+            openField.IsVisible = true;
+            expandProps.IsVisible = false;
+            propsItemsControl.ItemsPanel = PropertyFieldsPanel.Template;
+            propsItemsControl.ItemTemplate = PropertyEditorContextToViewConverter.Field;
+        }
+        else
+        {
+            // Opens and closes like the other editors in the property tab, and takes its first state, before the
+            // IsExpanded binding has a data context, without any motion.
+            ExpandTransitionHelper.Attach(expandProps, propsItemsControl);
+        }
     }
 
     private void OpenTabClick(object? sender, RoutedEventArgs e)

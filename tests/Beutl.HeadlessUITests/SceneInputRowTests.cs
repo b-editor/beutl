@@ -551,7 +551,7 @@ public sealed class SceneInputRowTests
             editor.GetRequiredService<IEditorSelection>().Select(element);
             HeadlessTestHelpers.Settle();
 
-            var tab = new ElementPropertyTabViewModel(editor);
+            var tab = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = true } };
             tab.Element.Value = element;
             var view = new ElementPropertyTabView { DataContext = tab };
             var window = new Window

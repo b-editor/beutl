@@ -479,6 +479,12 @@
   <data name="Height" xml:space="preserve">
     <value>Yükseklik</value>
   </data>
+  <data name="Horizontal" xml:space="preserve">
+    <value>Yatay</value>
+  </data>
+  <data name="Vertical" xml:space="preserve">
+    <value>Dikey</value>
+  </data>
   <data name="Reset" xml:space="preserve">
     <value>Sıfırla</value>
   </data>
@@ -643,6 +649,51 @@
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>Tüm öğeleri bu değere ayarla</value>
+  </data>
+  <data name="PropertyPanel_AddEffect" xml:space="preserve">
+    <value>Efekt ekle</value>
+  </data>
+  <data name="PropertyPanel_StackTransform" xml:space="preserve">
+    <value>Dönüşüm ekle</value>
+  </data>
+  <data name="PropertyPanel_ScaleSeparately" xml:space="preserve">
+    <value>Genişlik ve yüksekliği ayrı ölçekle</value>
+  </data>
+  <data name="PropertyPanel_StartMovement" xml:space="preserve">
+    <value>Hareket ekle</value>
+  </data>
+  <data name="PropertyPanel_Mixed" xml:space="preserve">
+    <value>Karışık</value>
+  </data>
+  <data name="PropertyPanel_Seconds" xml:space="preserve">
+    <value>{0} sn</value>
+  </data>
+  <data name="PropertyPanel_SelectedCount" xml:space="preserve">
+    <value>{0} öğe seçildi</value>
+  </data>
+  <data name="PropertyPanel_Locked" xml:space="preserve">
+    <value>Kilitli</value>
+  </data>
+  <data name="PropertyPanel_Unlock" xml:space="preserve">
+    <value>Kilidi aç</value>
+  </data>
+  <data name="PropertyPanel_AllProperties" xml:space="preserve">
+    <value>Tüm özellikler</value>
+  </data>
+  <data name="PropertyPanel_ShowAllProperties" xml:space="preserve">
+    <value>Tüm özellikleri göster</value>
+  </data>
+  <data name="PropertyPanel_SearchProperties" xml:space="preserve">
+    <value>Özellik ara</value>
+  </data>
+  <data name="PropertyPanel_NoPropertiesFound" xml:space="preserve">
+    <value>Özellik bulunamadı</value>
+  </data>
+  <data name="FlipHorizontally" xml:space="preserve">
+    <value>Yatay çevir</value>
+  </data>
+  <data name="FlipVertically" xml:space="preserve">
+    <value>Dikey çevir</value>
   </data>
   <data name="AlignTop" xml:space="preserve">
     <value>Üste hizala</value>
@@ -1683,6 +1734,9 @@ GetProperty&lt;T&gt;("path", time) veya GetProperty&lt;T&gt;(guid, "propertyName
   </data>
   <data name="UniformValue" xml:space="preserve">
     <value>Tekdüze değer</value>
+  </data>
+  <data name="SameValueForAll" xml:space="preserve">
+    <value>Tümü için aynı değer</value>
   </data>
   <data name="Null" xml:space="preserve">
     <value>Boş</value>
@@ -3854,6 +3908,9 @@ indirilen medya burada görünür.</value>
   </data>
   <data name="BottomLeft" xml:space="preserve">
     <value>Sol alt</value>
+  </data>
+  <data name="Center" xml:space="preserve">
+    <value>Orta</value>
   </data>
   <data name="UnseparateComponents" xml:space="preserve">
     <value>Bileşenlerin ayrımını kaldır</value>

@@ -15,6 +15,9 @@ namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 
 public sealed class PenEditorViewModel : PropertyEditorViewModel, IObjectEditorCommands
 {
+    private ReadOnlyReactivePropertySlim<string?>? _thicknessText;
+    private ReactivePropertySlim<Avalonia.Media.Brush?>? _swatchBrush;
+
     public PenEditorViewModel(IPropertyAdapter<Pen?> property)
         : base(property)
     {
@@ -48,6 +51,7 @@ public sealed class PenEditorViewModel : PropertyEditorViewModel, IObjectEditorC
         MajorProperties.Clear();
         if (pen != null)
         {
+            PropertyEditorSurface surface = PropertiesEditorViewModel.SurfaceOf(this);
             using var props = new PooledList<IPropertyAdapter>();
             Span<IPropertyAdapter> span = props.AddSpan(5);
             span[0] = new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)pen.Thickness, pen);
@@ -55,8 +59,11 @@ public sealed class PenEditorViewModel : PropertyEditorViewModel, IObjectEditorC
             span[2] = new SimplePropertyAdapter<StrokeAlignment>((SimpleProperty<StrokeAlignment>)pen.StrokeAlignment, pen);
             span[3] = new SimplePropertyAdapter<StrokeOrder>((SimpleProperty<StrokeOrder>)pen.StrokeOrder, pen);
             span[4] = new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)pen.Brush, pen);
+            // Two fields share a row, and the thickness and the color are what is set most.
+            if (surface == PropertyEditorSurface.Field)
+                (span[1], span[4]) = (span[4], span[1]);
 
-            CoreObjectPropertyEditorBuilder.CreateContexts(props, extensionProvider, MajorProperties.Add);
+            CoreObjectPropertyEditorBuilder.CreateContexts(props, extensionProvider, MajorProperties.Add, surface);
         }
 
         AcceptMajorChildren();
@@ -79,7 +86,8 @@ public sealed class PenEditorViewModel : PropertyEditorViewModel, IObjectEditorC
             span[6] = new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)pen.TrimOffset, pen);
             span[7] = new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)pen.Offset, pen);
 
-            CoreObjectPropertyEditorBuilder.CreateContexts(props, extensionProvider, MinorProperties.Add);
+            CoreObjectPropertyEditorBuilder.CreateContexts(
+                props, extensionProvider, MinorProperties.Add, PropertiesEditorViewModel.SurfaceOf(this));
         }
 
         AcceptMinorChildren();
@@ -116,6 +124,39 @@ public sealed class PenEditorViewModel : PropertyEditorViewModel, IObjectEditorC
     public ReactivePropertySlim<bool> IsMinorExpanded { get; } = new(false);
 
     public ReadOnlyReactiveProperty<Pen?> Value { get; }
+
+    // How thick the stroke is, for the field that stands for it; null without a stroke. Made for the first field.
+    internal IReadOnlyReactiveProperty<string?> ThicknessText => _thicknessText ??= Value
+        .Select(pen => pen is null
+            ? Observable.Return<string?>(null)
+            : Observable.FromEventPattern(h => pen.Edited += h, h => pen.Edited -= h)
+                .Select(_ => 0)
+                .StartWith(0)
+                .Select(string? (_) => pen.Thickness.Value.ToString("0.##", CultureInfo.InvariantCulture)))
+        .Switch()
+        .ToReadOnlyReactivePropertySlim()
+        .DisposeWith(Disposables);
+
+    // The stroke's brush as the field shows it.
+    internal IReadOnlyReactiveProperty<Avalonia.Media.Brush?> SwatchBrush
+    {
+        get
+        {
+            if (_swatchBrush is not null) return _swatchBrush;
+
+            _swatchBrush = new ReactivePropertySlim<Avalonia.Media.Brush?>().DisposeWith(Disposables);
+            var shown = new SerialDisposable().DisposeWith(Disposables);
+            Value.Select(pen => pen?.Brush.GetObservable() ?? Observable.Return<Brush?>(null))
+                .Switch()
+                .Subscribe(brush =>
+                {
+                    (_swatchBrush.Value, IDisposable? follower, _) = brush.ToAvaBrushSync(CurrentTime, null, null);
+                    shown.Disposable = follower;
+                })
+                .DisposeWith(Disposables);
+            return _swatchBrush;
+        }
+    }
 
     public IReadOnlyReactiveProperty<bool> CanCopy { get; }
 

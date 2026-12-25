@@ -1,0 +1,19 @@
+<ItemsControl x:Class="Beutl.Editor.Components.PropertyEditors.Views.ObjectRowList"
+              xmlns="https://github.com/avaloniaui"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:controls="using:Beutl.Controls"
+              xmlns:local="using:Beutl.Editor.Components.PropertyEditors.Views"
+              controls:ItemsMotion.RevealsAddedItems="True"
+              x:CompileBindings="False"
+              ItemsSource="{Binding Items}">
+    <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+            <StackPanel Spacing="8" />
+        </ItemsPanelTemplate>
+    </ItemsControl.ItemsPanel>
+    <ItemsControl.ItemTemplate>
+        <DataTemplate>
+            <local:ObjectRowHost />
+        </DataTemplate>
+    </ItemsControl.ItemTemplate>
+</ItemsControl>

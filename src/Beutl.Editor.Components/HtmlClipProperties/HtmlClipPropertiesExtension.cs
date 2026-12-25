@@ -1,5 +1,6 @@
 ﻿using Beutl.Editor.Components.HtmlClipProperties.ViewModels;
 using Beutl.Editor.Components.HtmlClipProperties.Views;
+using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Graphics;
 using Beutl.PropertyAdapters;
 
@@ -36,6 +37,6 @@ public sealed class HtmlClipPropertiesExtension : PropertyEditorExtension
                     : [];
             },
             properties => new HtmlClipPropertiesViewModel(properties),
-            _ => new HtmlClipPropertiesEditor());
+            context => new HtmlClipPropertiesEditor(PropertiesEditorViewModel.SurfaceOf(context)));
     }
 }

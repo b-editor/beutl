@@ -9,27 +9,53 @@
              x:CompileBindings="True"
              x:DataType="vm:MeshWarpGridEditorViewModel"
              Margin="4,0">
-    <pe:PropertyEditorGrid ColumnDefinitions="*,Auto,*,Auto">
-        <TextBlock Margin="4,0,0,0"
-                   VerticalAlignment="Center"
-                   Text="{Binding Header}"
-                   TextTrimming="CharacterEllipsis"
-                   ToolTip.Tip="{Binding HoverInfo.Value}" />
-        <GridSplitter Grid.Column="1" Background="Transparent" />
-        <Grid Grid.Column="2" Margin="4" ColumnDefinitions="*,Auto">
-            <TextBlock VerticalAlignment="Center"
-                       Text="{Binding Summary.Value}"
-                       TextTrimming="CharacterEllipsis" />
-            <Button Grid.Column="1"
-                    x:Name="resetMeshButton"
-                    Padding="6"
-                    Command="{Binding ResetMesh}"
-                    IsEnabled="{Binding CanEdit.Value}"
-                    AutomationProperties.Name="{x:Static lang:GraphicsStrings.MeshWarp_Reset}"
-                    ToolTip.Tip="{x:Static lang:GraphicsStrings.MeshWarp_Reset}">
-                <icons:FluentIcon Icon="ArrowReset" FontSize="16" />
-            </Button>
-        </Grid>
-        <local:PropertyEditorMenu Grid.Column="3" />
-    </pe:PropertyEditorGrid>
+    <Panel>
+        <pe:PropertyEditorGrid x:Name="row" ColumnDefinitions="*,Auto,*,Auto">
+            <TextBlock Margin="4,0,0,0"
+                       VerticalAlignment="Center"
+                       Text="{Binding Header}"
+                       TextTrimming="CharacterEllipsis"
+                       ToolTip.Tip="{Binding HoverInfo.Value}" />
+            <GridSplitter Grid.Column="1" Background="Transparent" />
+            <Grid Grid.Column="2" Margin="4" ColumnDefinitions="*,Auto">
+                <TextBlock VerticalAlignment="Center"
+                           Text="{Binding Summary.Value}"
+                           TextTrimming="CharacterEllipsis" />
+                <Button Grid.Column="1"
+                        x:Name="resetMeshButton"
+                        Padding="6"
+                        Command="{Binding ResetMesh}"
+                        IsEnabled="{Binding CanEdit.Value}"
+                        AutomationProperties.Name="{x:Static lang:GraphicsStrings.MeshWarp_Reset}"
+                        ToolTip.Tip="{x:Static lang:GraphicsStrings.MeshWarp_Reset}">
+                    <icons:FluentIcon Icon="ArrowReset" FontSize="16" />
+                </Button>
+            </Grid>
+            <local:PropertyEditorMenu Grid.Column="3" />
+        </pe:PropertyEditorGrid>
+
+        <!--  In a field of the element panel, in place of the row above.  -->
+        <Border x:Name="field"
+                IsVisible="False"
+                Theme="{StaticResource PropertyFieldBorder}"
+                ToolTip.Tip="{Binding HoverInfo.Value}">
+            <DockPanel>
+                <Button Margin="0,0,5,0"
+                        Padding="0"
+                        AutomationProperties.Name="{x:Static lang:GraphicsStrings.MeshWarp_Reset}"
+                        Classes="size-24x24"
+                        Command="{Binding ResetMesh}"
+                        DockPanel.Dock="Right"
+                        IsEnabled="{Binding CanEdit.Value}"
+                        Theme="{StaticResource TransparentButton}"
+                        ToolTip.Tip="{x:Static lang:GraphicsStrings.MeshWarp_Reset}">
+                    <icons:FluentIcon FontSize="16" Icon="ArrowReset" />
+                </Button>
+                <pe:PropertyFieldPanel Margin="0,0,4,0">
+                    <TextBlock Text="{Binding Header}" Theme="{StaticResource PropertyFieldName}" />
+                    <TextBlock VerticalAlignment="Center" Text="{Binding Summary.Value}" />
+                </pe:PropertyFieldPanel>
+            </DockPanel>
+        </Border>
+    </Panel>
 </UserControl>

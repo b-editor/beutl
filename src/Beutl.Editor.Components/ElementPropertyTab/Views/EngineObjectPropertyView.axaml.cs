@@ -49,9 +49,16 @@ public sealed partial class EngineObjectPropertyView : UserControl
             await AgentComposerLauncher.SendObjectAsync(editor, obj);
     }
 
+    private IDisposable? _searchSubscription;
+
     public EngineObjectPropertyView()
     {
         InitializeComponent();
+        propertiesList.ContainerPrepared += (_, e) =>
+        {
+            if (DataContext is EngineObjectPropertyViewModel viewModel)
+                ShowRow(e.Container, viewModel.SearchText.Value);
+        };
         Interaction.SetBehaviors(this,
         [
             new _DragBehavior() { DragControl = dragBorder },
@@ -113,11 +120,27 @@ public sealed partial class EngineObjectPropertyView : UserControl
         }
     }
 
+    // Leaves the rows whose name is searched for, and nothing of an object without one.
+    private void Search(EngineObjectPropertyViewModel viewModel, string text)
+    {
+        bool found = text.Length == 0 || viewModel.HasProperty(text);
+        if (found && text.Length > 0) viewModel.IsExpanded.Value = true;
+        ((Control)Content!).IsVisible = found;
+        foreach (Control row in propertiesList.GetRealizedContainers())
+            ShowRow(row, text);
+    }
+
+    private void ShowRow(Control row, string text)
+        => row.IsVisible = EngineObjectPropertyViewModel.HasName(propertiesList.ItemFromContainer(row) as IPropertyEditorContext, text);
+
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
+        _searchSubscription?.Dispose();
+        _searchSubscription = null;
         if (DataContext is EngineObjectPropertyViewModel viewModel)
         {
+            _searchSubscription = viewModel.SearchText.Subscribe(text => Search(viewModel, text));
             if (!viewModel.IsFallback.Value)
             {
                 EngineObject obj = viewModel.Model;

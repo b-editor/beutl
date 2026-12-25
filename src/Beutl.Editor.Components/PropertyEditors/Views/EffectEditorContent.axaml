@@ -6,7 +6,8 @@
              xmlns:local="using:Beutl.Editor.Components.PropertyEditors.Views"
              x:CompileBindings="False">
     <Panel>
-        <TextBlock Margin="16,0,0,0"
+        <TextBlock x:Name="unsetText"
+                   Margin="16,0,0,0"
                    IsVisible="{Binding Value.Value, Converter={x:Static ObjectConverters.IsNull}}"
                    Text="{x:Static lang:MessageStrings.PropertyUnset}" />
 
@@ -15,7 +16,8 @@
                                     DataContext="{Binding Properties.Value}" />
         </controls:TreeLineDecorator>
 
-        <ItemsControl controls:ItemsMotion.RevealsAddedItems="True"
+        <ItemsControl x:Name="items"
+                      controls:ItemsMotion.RevealsAddedItems="True"
                       DataContext="{Binding Group.Value}"
                       ItemsSource="{Binding Items}">
             <ItemsControl.ItemTemplate>

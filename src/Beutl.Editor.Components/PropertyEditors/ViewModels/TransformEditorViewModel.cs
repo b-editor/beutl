@@ -4,6 +4,7 @@ using Beutl.Engine;
 using Beutl.Graphics.Transformation;
 using Beutl.NodeGraph;
 using Beutl.PropertyAdapters;
+using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
 
@@ -88,12 +89,15 @@ public sealed class TransformEditorViewModel : GroupableEditorViewModel<Transfor
             .DisposeWith(Disposables);
 
         // A row shows its values as soon as its group opens, and a saved state read afterwards overrides that. Opening
-        // builds the children, so it waits for Accept. A node stays compact.
+        // builds the children, so it waits for Accept. A node stays compact, and so does the element panel, which has the
+        // values of the common transforms in fields of their own.
         if (property is IListItemAccessor)
         {
             ObserveExtensionProvider()
                 .Take(1)
-                .Where(_ => this.GetService<GraphNode>() == null && Value.Value is not TransformGroup)
+                .Where(_ => this.GetService<GraphNode>() == null
+                    && PropertiesEditorViewModel.SurfaceOf(this) != PropertyEditorSurface.Field
+                    && Value.Value is not TransformGroup)
                 .Subscribe(_ => IsExpanded.Value = true)
                 .DisposeWith(Disposables);
         }
@@ -106,6 +110,8 @@ public sealed class TransformEditorViewModel : GroupableEditorViewModel<Transfor
     public ReadOnlyReactivePropertySlim<bool> ShowsName { get; }
 
     protected override DataFormat<string>? PasteFormat => BeutlDataFormats.Transform;
+
+    public override string LibraryFormat => KnownLibraryItemFormats.Transform;
 
     public ReadOnlyReactivePropertySlim<KnownTransformType> TransformType { get; }
 

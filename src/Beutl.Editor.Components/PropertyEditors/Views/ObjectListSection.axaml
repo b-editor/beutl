@@ -1,0 +1,36 @@
+<UserControl x:Class="Beutl.Editor.Components.PropertyEditors.Views.ObjectListSection"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:local="using:Beutl.Editor.Components.PropertyEditors.Views"
+             xmlns:ui="using:FluentAvalonia.UI.Controls"
+             x:Name="root"
+             x:CompileBindings="False"
+             Background="Transparent">
+    <StackPanel>
+        <!--  The background takes a right click anywhere on the title's row.  -->
+        <Grid x:Name="header" Background="Transparent">
+            <Grid.ContextFlyout>
+                <ui:FAMenuFlyout Placement="Pointer">
+                    <ui:FAMenuFlyoutItem Click="ClearClick" Text="{x:Static lang:Strings.ClearValue}" />
+                </ui:FAMenuFlyout>
+            </Grid.ContextFlyout>
+            <TextBlock Classes="sectionTitle" Text="{Binding #root.Title}" />
+            <Button x:Name="addButton"
+                    AutomationProperties.Name="{x:Static lang:Strings.PropertyPanel_AddEffect}"
+                    Classes="sectionButton"
+                    Click="AddClick"
+                    IsEnabled="{Binding CanEdit.Value}"
+                    Theme="{StaticResource TransparentButton}"
+                    ToolTip.Tip="{x:Static lang:Strings.PropertyPanel_AddEffect}">
+                <icons:FluentIcon Icon="Add" />
+            </Button>
+        </Grid>
+
+        <local:ObjectRowList DataContext="{Binding Group.Value}" IsVisible="{Binding !!Items.Count, FallbackValue=False}" />
+
+        <!--  The row of the property's own object, when that is no group.  -->
+        <Panel x:Name="ownRow" />
+    </StackPanel>
+</UserControl>

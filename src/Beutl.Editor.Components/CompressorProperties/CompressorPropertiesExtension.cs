@@ -1,6 +1,7 @@
 ﻿using Beutl.Audio.Effects;
 using Beutl.Editor.Components.CompressorProperties.ViewModels;
 using Beutl.Editor.Components.CompressorProperties.Views;
+using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.PropertyAdapters;
 
 namespace Beutl.Editor.Components.CompressorProperties;
@@ -32,6 +33,6 @@ public sealed class CompressorPropertiesExtension : PropertyEditorExtension
                 return [];
             },
             properties => new CompressorPropertiesViewModel(properties),
-            _ => new CompressorPropertiesEditor());
+            context => new CompressorPropertiesEditor(PropertiesEditorViewModel.SurfaceOf(context)));
     }
 }

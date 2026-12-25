@@ -1,0 +1,38 @@
+<UserControl x:Class="Beutl.Editor.Components.PropertyEditors.Views.OriginButton"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:Beutl.Editor.Components.PropertyEditors.Views"
+             xmlns:vm="using:Beutl.Editor.Components.PropertyEditors.ViewModels"
+             x:CompileBindings="True"
+             x:DataType="vm:RelativePointEditorViewModel">
+    <Button x:Name="button"
+            Margin="0,0,4,0"
+            Width="28"
+            Height="28"
+            Padding="0"
+            HorizontalContentAlignment="Center"
+            VerticalContentAlignment="Center"
+            AutomationProperties.Name="{Binding Header}"
+            Theme="{StaticResource TransparentButton}"
+            ToolTip.Tip="{Binding Header}">
+        <Button.Flyout>
+            <Flyout FlyoutPresenterTheme="{StaticResource PropertyFieldFlyoutPresenter}" Opened="FlyoutOpened" Placement="BottomEdgeAlignedRight">
+                <StackPanel Width="312" Spacing="8">
+                    <!--  A click on a place turns the object about it.  -->
+                    <UniformGrid x:Name="places"
+                                 HorizontalAlignment="Center"
+                                 Columns="3"
+                                 IsEnabled="{Binding CanEdit.Value}"
+                                 Rows="3" />
+                    <!--  Any other point, and its keyframes.  -->
+                    <ContentControl x:Name="field" />
+                </StackPanel>
+            </Flyout>
+        </Button.Flyout>
+        <local:OriginGlyph Width="16"
+                           Height="16"
+                           Accent="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           Origin="{Binding EditValue^}" />
+    </Button>
+</UserControl>

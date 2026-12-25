@@ -1,0 +1,186 @@
+﻿using Beutl.Animation;
+using Beutl.Controls;
+using Beutl.Editor.Components.TimelineTab.ViewModels;
+using Beutl.Editor.PropertyEditors;
+using Beutl.Editor.Services;
+using Beutl.Engine;
+using Beutl.ProjectSystem;
+using Microsoft.Extensions.DependencyInjection;
+using Reactive.Bindings;
+using Reactive.Bindings.Extensions;
+using Icon = FluentIcons.Common.Icon;
+
+namespace Beutl.Editor.Components.ElementPropertyTab.ViewModels;
+
+// The first line of the element panel: what the element is, whether it is shown and locked, and when its values move.
+internal sealed class ElementHeadViewModel : IDisposable
+{
+    private readonly CompositeDisposable _disposables = [];
+    private readonly IServiceProvider _services;
+
+    public ElementHeadViewModel(Element element, IServiceProvider services)
+    {
+        Element = element;
+        _services = services;
+        IObservable<EngineObject?> mainObject = element.Objects.CollectionChangedAsObservable()
+            .Select(_ => ElementKind.FindMainObject(element))
+            .StartWith(ElementKind.FindMainObject(element))
+            .DistinctUntilChanged();
+        IObservable<string> kind = mainObject.Select(ElementKind.GetName);
+
+        // An element without a name goes by what it is.
+        Name = element.Name.GetObservable()
+            .CombineLatest(kind, (name, what) => string.IsNullOrWhiteSpace(name) ? what : name)
+            .ToReadOnlyReactivePropertySlim("")
+            .AddTo(_disposables);
+        IsLocked = element.IsLocked.GetObservable()
+            .ToReadOnlyReactivePropertySlim()
+            .AddTo(_disposables);
+        IObservable<bool> canEdit = ElementEditability.Observe(element, services.GetService<Scene>());
+        Description = Name
+            .CombineLatest(kind, element.Length.GetObservable(), IsLocked,
+                (name, what, length, locked) => string.Join(" ・ ", new[]
+                {
+                    name == what ? null : what,
+                    locked ? Strings.PropertyPanel_Locked : ElementKind.FormatLength(length),
+                }.OfType<string>()))
+            .ToReadOnlyReactivePropertySlim("")
+            .AddTo(_disposables);
+        Icon = mainObject.Select(ElementKind.GetIcon)
+            .ToReadOnlyReactivePropertySlim()
+            .AddTo(_disposables);
+        Color = element.AccentColor.GetObservable()
+            .Select(color => color.ToAvaColor())
+            .ToReadOnlyReactivePropertySlim()
+            .AddTo(_disposables);
+        IsEnabled = element.IsEnabled.GetObservable()
+            .ToReadOnlyReactivePropertySlim()
+            .AddTo(_disposables);
+        CanEdit = canEdit
+            .ToReadOnlyReactivePropertySlim()
+            .AddTo(_disposables);
+        // Locking an element that recovery protects would not be saved; unlocking one stays possible.
+        CanToggleLock = IsLocked
+            .CombineLatest(
+                Observable.FromEventPattern(h => element.RecoveryProtectionChanged += h, h => element.RecoveryProtectionChanged -= h)
+                    .Select(_ => element.IsRecoveryProtected)
+                    .StartWith(element.IsRecoveryProtected),
+                (locked, isProtected) => locked || !isProtected)
+            .ToReadOnlyReactivePropertySlim()
+            .AddTo(_disposables);
+        TimeLine = new ElementTimeLineViewModel(element, services).AddTo(_disposables);
+    }
+
+    public Element Element { get; }
+
+    public ReadOnlyReactivePropertySlim<string> Name { get; }
+
+    // What the element is and how long it lasts.
+    public ReadOnlyReactivePropertySlim<string> Description { get; }
+
+    public ReadOnlyReactivePropertySlim<Icon> Icon { get; }
+
+    // The color of the element on the timeline.
+    public ReadOnlyReactivePropertySlim<Avalonia.Media.Color> Color { get; }
+
+    public ReadOnlyReactivePropertySlim<bool> IsEnabled { get; }
+
+    public ReadOnlyReactivePropertySlim<bool> IsLocked { get; }
+
+    public ReadOnlyReactivePropertySlim<bool> CanEdit { get; }
+
+    public ReadOnlyReactivePropertySlim<bool> CanToggleLock { get; }
+
+    public ElementTimeLineViewModel TimeLine { get; }
+
+    private IElementAttributeService? Attributes => _services.GetService<IElementAttributeService>();
+
+    public void ToggleEnabled() => Attributes?.SetEnabled(Element, !IsEnabled.Value);
+
+    public void ToggleLocked() => Attributes?.SetLocked(Element, !IsLocked.Value);
+
+    // An empty name leaves the element unnamed.
+    public void Rename(string name)
+    {
+        name = name.Trim();
+        if (CanEdit.Value && name != Element.Name.Value)
+            Attributes?.SetName(Element, name);
+    }
+
+    public void Dispose() => _disposables.Dispose();
+}
+
+// When an element's values move: the times of its keyframes, or of one field's, and the playhead between its two ends.
+internal sealed class ElementTimeLineViewModel : IDisposable
+{
+    private readonly CompositeDisposable _disposables = [];
+    private readonly Element _element;
+    private readonly IEditorClock? _clock;
+    private readonly ElementKeyTimes _keyTimes;
+    private PropertyEditorViewModel? _pointed;
+
+    public ElementTimeLineViewModel(Element element, IServiceProvider services)
+    {
+        _element = element;
+        _clock = services.GetService<IEditorClock>();
+        _keyTimes = new ElementKeyTimes(element).AddTo(_disposables);
+        Length = element.Length.GetObservable()
+            .ToReadOnlyReactivePropertySlim()
+            .AddTo(_disposables);
+        Position = (_clock is null
+                ? Observable.Return<MediaTime?>(null)
+                : _clock.CurrentTime.CombineLatest(element.Start.GetObservable(), MediaTime? (time, start) => time - start))
+            .ToReadOnlyReactivePropertySlim()
+            .AddTo(_disposables);
+        PointedTimes.AddTo(_disposables);
+    }
+
+    public IReadOnlyReactiveProperty<IReadOnlyList<MediaTime>> Times => _keyTimes.Times;
+
+    // The keyframes of the field the pointer is on, while its value moves; null otherwise.
+    public ReactivePropertySlim<IReadOnlyList<MediaTime>?> PointedTimes { get; } = new();
+
+    public ReadOnlyReactivePropertySlim<MediaTime> Length { get; }
+
+    // Where the playhead is from the element's start, which can be outside the element.
+    public ReadOnlyReactivePropertySlim<MediaTime?> Position { get; }
+
+    // The keyframes are read only while the line is on screen.
+    public bool IsShown
+    {
+        get => _keyTimes.IsShown;
+        set => _keyTimes.IsShown = value;
+    }
+
+    // Moves the playhead to a time counted from the element's start.
+    public void Seek(MediaTime position)
+    {
+        MediaTime end = Length.Value;
+        position = position < MediaTime.Zero ? MediaTime.Zero : position > end ? end : position;
+        _clock?.Seek(_element.Start.Value + position);
+    }
+
+    public void Point(PropertyEditorViewModel field, bool isPointed)
+    {
+        if (isPointed)
+        {
+            _pointed = field;
+            PointedTimes.Value = field is { IsDisposed: false } && field.GetAnimation() is { KeyFrames.Count: > 0 } animation
+                ? ReadTimes(animation)
+                : null;
+        }
+        else if (ReferenceEquals(_pointed, field))
+        {
+            _pointed = null;
+            PointedTimes.Value = null;
+        }
+    }
+
+    public void Dispose() => _disposables.Dispose();
+
+    private MediaTime[] ReadTimes(IKeyFrameAnimation animation)
+    {
+        MediaTime origin = AnimationOperations.GetTimeOrigin(animation) - _element.Start.Value;
+        return [.. animation.KeyFrames.Select(key => origin + key.KeyTime.Value)];
+    }
+}

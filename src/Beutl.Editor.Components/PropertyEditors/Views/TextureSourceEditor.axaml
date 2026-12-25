@@ -55,7 +55,9 @@
                            IsVisible="False"
                            LineBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
             <Panel>
-                <TextBlock IsVisible="{Binding Value.Value, Converter={x:Static ObjectConverters.IsNull}}" Text="{x:Static lang:MessageStrings.PropertyUnset}" />
+                <TextBlock Classes="unset"
+                           IsVisible="{Binding Value.Value, Converter={x:Static ObjectConverters.IsNull}}"
+                           Text="{x:Static lang:MessageStrings.PropertyUnset}" />
 
                 <local:PropertiesEditor Padding="0"
                                         DataContext="{Binding ChildContext.Value}"

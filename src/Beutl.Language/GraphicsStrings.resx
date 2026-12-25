@@ -580,7 +580,7 @@
     <value>Alignment Y</value>
   </data>
   <data name="Drawable_BlendMode" xml:space="preserve">
-    <value>Blend Mode</value>
+    <value>Blend</value>
   </data>
   <data name="DropShadow" xml:space="preserve">
     <value>Drop Shadow</value>
@@ -1102,16 +1102,16 @@
     <value>Font Family</value>
   </data>
   <data name="TextBlock_FontStyle" xml:space="preserve">
-    <value>Font Style</value>
+    <value>Style</value>
   </data>
   <data name="TextBlock_FontWeight" xml:space="preserve">
-    <value>Font Weight</value>
+    <value>Weight</value>
   </data>
   <data name="TextBlock_Size" xml:space="preserve">
     <value>Size</value>
   </data>
   <data name="TextBlock_Spacing" xml:space="preserve">
-    <value>Character Spacing</value>
+    <value>Spacing</value>
   </data>
   <data name="TextBlock_SplitByCharacters" xml:space="preserve">
     <value>Split by characters</value>
@@ -1120,7 +1120,7 @@
     <value>Text</value>
   </data>
   <data name="TextBlock_TextAlignment" xml:space="preserve">
-    <value>Text Alignment</value>
+    <value>Alignment</value>
   </data>
   <data name="Threshold" xml:space="preserve">
     <value>Threshold</value>
@@ -1956,6 +1956,15 @@
   <data name="Transform" xml:space="preserve">
     <value>Transform</value>
   </data>
+  <data name="Placement" xml:space="preserve">
+    <value>Placement</value>
+  </data>
+  <data name="Appearance" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="Effects" xml:space="preserve">
+    <value>Effects</value>
+  </data>
   <data name="TransformOrigin" xml:space="preserve">
     <value>Transform Origin</value>
   </data>
@@ -2401,7 +2410,7 @@
     <value>Fades the light along each ray. 0% keeps an even strength; higher values fade more quickly.</value>
   </data>
   <data name="TextBlock_WritingMode" xml:space="preserve">
-    <value>Writing mode</value>
+    <value>Direction</value>
   </data>
   <data name="WritingMode_HorizontalTb" xml:space="preserve">
     <value>Horizontal</value>
@@ -2821,7 +2830,7 @@
     <value>Remaps colors using a lookup table (color lookup, LUT, color grading).</value>
   </data>
   <data name="BlendEffect_LibraryDescription" xml:space="preserve">
-    <value>Blends a brush with the image. Use the object's Blend Mode to blend with layers below (color overlay, tint).</value>
+    <value>Blends a brush with the image. Use the object's Blend setting to blend with layers below (color overlay, tint).</value>
   </data>
   <data name="Negaposi_LibraryDescription" xml:space="preserve">
     <value>Subtracts image colors from a reference RGB color. With the default settings, the image appears black (color negative).</value>

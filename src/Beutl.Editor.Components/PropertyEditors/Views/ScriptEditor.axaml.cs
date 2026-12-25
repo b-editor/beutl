@@ -1,5 +1,6 @@
 ﻿using Avalonia.Controls;
 using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
@@ -11,6 +12,17 @@ public partial class ScriptEditor : UserControl
         InitializeComponent();
         ScriptStringEditor.AddHandler(PropertyEditor.ValueConfirmedEvent, OnValueConfirmed);
         ScriptStringEditor.AddHandler(PropertyEditor.ValueChangedEvent, OnValueChanged);
+    }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (DataContext is ScriptEditorViewModel { IsDisposed: false } viewModel
+            && PropertiesEditorViewModel.SurfaceOf(viewModel) == PropertyEditorSurface.Field
+            && ScriptStringEditor.EditorStyle != PropertyEditorStyle.Field)
+        {
+            PropertyEditorControls.FitField(viewModel, this);
+        }
     }
 
     private void OnValueConfirmed(object? sender, PropertyEditorValueChangedEventArgs e)

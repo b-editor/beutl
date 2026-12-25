@@ -60,13 +60,15 @@
                     MinHeight="24">
             <controls:TreeLineDecorator LineBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
                 <StackPanel x:Name="ownProperties">
-                    <TextBlock IsVisible="{Binding Value.Value, Converter={x:Static ObjectConverters.IsNull}}" Text="{x:Static lang:MessageStrings.PropertyUnset}" />
+                    <TextBlock Classes="unset"
+                               IsVisible="{Binding Value.Value, Converter={x:Static ObjectConverters.IsNull}}"
+                               Text="{x:Static lang:MessageStrings.PropertyUnset}" />
                     <local:PropertiesEditor Padding="0"
                                             DataContext="{Binding Properties.Value}" />
                 </StackPanel>
             </controls:TreeLineDecorator>
 
-            <ItemsControl DataContext="{Binding Group.Value}" ItemsSource="{Binding Items}">
+            <ItemsControl x:Name="figures" DataContext="{Binding Group.Value}" ItemsSource="{Binding Items}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <local:ListItemEditor />

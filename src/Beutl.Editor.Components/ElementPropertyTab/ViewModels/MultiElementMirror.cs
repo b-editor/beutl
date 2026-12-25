@@ -97,10 +97,10 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
 
     public object? CopyValue(object? value) => _replicator.CopyValue(value, exact: false);
 
-    public IObservable<string?> ObserveDifference(PropertyEditorViewModel editor)
+    public IObservable<ElementValueDifference?> ObserveDifference(PropertyEditorViewModel editor)
         => _valuesChanged
             .StartWith(Unit.Default)
-            .Select(_ => DescribeDifference(editor))
+            .Select(_ => FindDifference(editor))
             .DistinctUntilChanged();
 
     // Lets go of the editors of the other elements, after the elements or the playhead changed.
@@ -128,7 +128,7 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
         return targets;
     }
 
-    private string? DescribeDifference(PropertyEditorViewModel editor)
+    private ElementValueDifference? FindDifference(PropertyEditorViewModel editor)
     {
         if (editor.IsDisposed || _compared.Count == 0) return null;
 
@@ -164,7 +164,23 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
                 CultureInfo.CurrentCulture, MessageStrings.MultipleElements_MoreValues, differing.Count - (MaxListedElements - 1)));
         }
 
-        return text.ToString();
+        return new ElementValueDifference(
+            text.ToString(), differing.Aggregate(0, (components, other) => components | DifferingComponents(shown, other.Values)));
+    }
+
+    // One value has its components; several of them, such as an X and a Y, are the components.
+    private static int DifferingComponents(object?[] shown, object?[] values)
+    {
+        if (shown is [var value])
+        {
+            return (value, values[0]) switch
+            {
+                (ExpressionValue a, ExpressionValue b) when a.Source == b.Source => ComponentAnimations.FindDifferingComponents(a.Value, b.Value),
+                var (a, b) => ComponentAnimations.FindDifferingComponents(a, b),
+            };
+        }
+
+        return shown.Index().Where(part => !ValueComparer.Instance.Equals(part.Item, values[part.Index])).Sum(part => 1 << part.Index);
     }
 
     private object? OtherValue(IProperty property, Element element, MediaTime shift)

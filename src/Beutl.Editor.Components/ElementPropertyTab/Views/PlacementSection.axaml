@@ -1,0 +1,90 @@
+<UserControl x:Class="Beutl.Editor.Components.ElementPropertyTab.Views.PlacementSection"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:editorConverters="using:Beutl.Controls.Converters"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:pev="using:Beutl.Editor.Components.PropertyEditors.Views"
+             xmlns:ui="using:FluentAvalonia.UI.Controls"
+             xmlns:viewModel="using:Beutl.Editor.Components.ElementPropertyTab.ViewModels"
+             x:CompileBindings="True"
+             x:DataType="viewModel:PlacementSectionViewModel"
+             Background="Transparent">
+    <StackPanel>
+        <Grid x:Name="header" Background="Transparent">
+            <Grid.ContextFlyout>
+                <ui:FAMenuFlyout Placement="Pointer">
+                    <ui:FAMenuFlyoutItem Click="ClearClick" Text="{x:Static lang:Strings.ClearValue}" />
+                </ui:FAMenuFlyout>
+            </Grid.ContextFlyout>
+            <TextBlock Classes="sectionTitle" Text="{Binding Title}" />
+            <Button x:Name="addButton"
+                    AutomationProperties.Name="{x:Static lang:Strings.PropertyPanel_StackTransform}"
+                    Classes="sectionButton"
+                    Click="AddClick"
+                    IsEnabled="{Binding Transform.CanEdit.Value}"
+                    Theme="{StaticResource TransparentButton}"
+                    ToolTip.Tip="{x:Static lang:Strings.PropertyPanel_StackTransform}">
+                <icons:FluentIcon Icon="Add" />
+            </Button>
+        </Grid>
+
+        <ItemsControl x:Name="fields"
+                      ItemTemplate="{x:Static editorConverters:PropertyEditorContextToViewConverter.Field}"
+                      ItemsSource="{Binding Fields}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <pev:PropertyFieldsPanel />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+        </ItemsControl>
+
+        <!--  Icons alone, in the columns of the fields: what concerns X on the left and what concerns Y on the right.  -->
+        <pev:PropertyFieldsPanel Margin="0,8,0,0">
+            <DockPanel x:Name="iconsX">
+                <Button x:Name="flipHorizontallyButton"
+                        Margin="0,0,4,0"
+                        AutomationProperties.Name="{x:Static lang:Strings.FlipHorizontally}"
+                        Classes="iconButton"
+                        Classes.on="{Binding IsFlippedHorizontally.Value}"
+                        Click="FlipHorizontallyClick"
+                        DockPanel.Dock="Right"
+                        IsEnabled="{Binding Transform.CanEdit.Value}"
+                        Theme="{StaticResource TransparentButton}"
+                        ToolTip.Tip="{x:Static lang:Strings.FlipHorizontally}">
+                    <icons:FluentIcon Icon="FlipHorizontal" />
+                </Button>
+                <ContentControl x:Name="alignmentX"
+                                Margin="4,0,0,0"
+                                HorizontalAlignment="Left" />
+            </DockPanel>
+            <DockPanel x:Name="iconsY">
+                <pev:OriginButton DataContext="{Binding Origin}"
+                                  DockPanel.Dock="Right"
+                                  IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <Button x:Name="flipVerticallyButton"
+                        AutomationProperties.Name="{x:Static lang:Strings.FlipVertically}"
+                        Classes="iconButton"
+                        Classes.on="{Binding IsFlippedVertically.Value}"
+                        Click="FlipVerticallyClick"
+                        DockPanel.Dock="Right"
+                        IsEnabled="{Binding Transform.CanEdit.Value}"
+                        Theme="{StaticResource TransparentButton}"
+                        ToolTip.Tip="{x:Static lang:Strings.FlipVertically}">
+                    <icons:FluentIcon Icon="FlipVertical" />
+                </Button>
+                <ContentControl x:Name="alignmentY"
+                                Margin="4,0,0,0"
+                                HorizontalAlignment="Left" />
+            </DockPanel>
+        </pev:PropertyFieldsPanel>
+
+        <!--  Every transform, in the order they apply, once they are more than the fields above show.  -->
+        <StackPanel x:Name="stack"
+                    Margin="0,8,0,0"
+                    IsVisible="{Binding ShowsStack.Value}">
+            <pev:ObjectRowList DataContext="{Binding Transform.Group.Value}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <Panel x:Name="ownRow" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

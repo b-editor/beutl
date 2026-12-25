@@ -3,13 +3,10 @@ using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Platform.Storage;
 using Beutl.Controls.PropertyEditors;
-using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Graphics.Transformation;
-using Beutl.Models;
 using Beutl.Services;
 using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
@@ -73,7 +70,7 @@ public partial class TransformEditor : UserControl
 
     private void AttachLazyTransformTypes(FAMenuFlyout flyout, FAMenuFlyoutSubItem subMenu)
         => LazyPresenterEditorParts.PopulateOnFirstOpening(
-            flyout, () => subMenu.ItemsSource = CreateMenuItems(TransformTypeClicked));
+            flyout, () => subMenu.ItemsSource = CreateMenuItems(type => ViewModel?.ChangeType(type)));
 
     private void Drop(object? sender, DragEventArgs e)
     {
@@ -112,12 +109,14 @@ public partial class TransformEditor : UserControl
         EditorDragDropHelper.HandleEditorDragOver(e, BeutlDataFormats.Transform);
     }
 
-    private static FAMenuFlyoutItem[] CreateMenuItems(EventHandler<RoutedEventArgs> handler)
+    private TransformEditorViewModel? ViewModel => DataContext is TransformEditorViewModel { IsDisposed: false } viewModel ? viewModel : null;
+
+    internal static FAMenuFlyoutItem[] CreateMenuItems(Action<KnownTransformType> chosen)
     {
         return TransformEditorViewModel.KnownTransforms.Select(x =>
             {
                 var obj = new FAMenuFlyoutItem() { Tag = x.Kind, Text = x.Name() };
-                obj.Click += handler;
+                obj.Click += (_, _) => chosen(x.Kind);
 
                 if (x.IconKey != null)
                 {
@@ -134,32 +133,14 @@ public partial class TransformEditor : UserControl
 
     private void Tag_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is TransformEditorViewModel { IsDisposed: false })
+        if (ViewModel is not null)
         {
             _addFlyout ??= new FAMenuFlyout
             {
                 Placement = PlacementMode.Pointer,
-                ItemsSource = CreateMenuItems(AddTransformClick)
+                ItemsSource = CreateMenuItems(type => ViewModel?.AddItem(type))
             };
             _addFlyout.ShowAt(expandToggle);
-        }
-    }
-
-    private void AddTransformClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is FAMenuFlyoutItem { Tag: KnownTransformType type }
-            && DataContext is TransformEditorViewModel { IsDisposed: false } viewModel)
-        {
-            viewModel.AddItem(type);
-        }
-    }
-
-    private void TransformTypeClicked(object? sender, RoutedEventArgs e)
-    {
-        if (sender is FAMenuFlyoutItem { Tag: KnownTransformType type }
-            && DataContext is TransformEditorViewModel { IsDisposed: false } viewModel)
-        {
-            viewModel.ChangeType(type);
         }
     }
 

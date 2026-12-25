@@ -111,8 +111,8 @@ internal static class BuiltInPropertyEditors
         Add<CubeSource?>(registry, p => new CubeSourceEditorViewModel(p), () => new CubeSourceEditor());
         Add<HtmlSource?>(registry, p => new HtmlSourceEditorViewModel(p), () => new HtmlSourceEditor());
 
-        Add<Brush?>(registry, p => new BrushEditorViewModel(p), () => new BrushEditor());
-        Add<Pen?>(registry, p => new PenEditorViewModel(p), () => new PenEditor());
+        AddWithField<Brush?>(registry, p => new BrushEditorViewModel(p), () => new BrushEditor(), () => new BrushEditor(isField: true));
+        AddWithField<Pen?>(registry, p => new PenEditorViewModel(p), () => new PenEditor(), () => new PenField());
         Add<FilterEffect?>(registry, p => new FilterEffectEditorViewModel(p), () => new FilterEffectEditor());
         Add<Geometry?>(registry, p => new GeometryEditorViewModel(p), () => new GeometryEditor());
         Add<AudioEffect?>(registry, p => new AudioEffectEditorViewModel(p), () => new AudioEffectEditor());
@@ -217,7 +217,7 @@ internal static class BuiltInPropertyEditors
             CreateContext = properties => properties[0] is IPropertyAdapter<T> property
                 ? new NumberEditorViewModel<T>(property)
                 : null,
-            CreateControl = (_, surface) => surface == PropertyEditorSurface.Panel
+            CreateControl = (_, surface) => surface is PropertyEditorSurface.Panel or PropertyEditorSurface.Field
                 ? new NumberSliderEditor<T> { Theme = FindTheme("NumberSliderFieldEditorTheme") }
                 : new NumberEditor<T>(),
             Connect = Connect,
@@ -228,6 +228,30 @@ internal static class BuiltInPropertyEditors
 
     private static void Add<T>(PropertyEditorRegistry registry, Func<IPropertyAdapter<T>, IPropertyEditorContext> createContext, Func<Control> createControl)
         => Add(registry, typeof(T), p => p is IPropertyAdapter<T> typed ? createContext(typed) : null, _ => createControl());
+
+    // For an editor that has a control of its own in the element panel, which shows a swatch.
+    private static void AddWithField<T>(
+        PropertyEditorRegistry registry, Func<IPropertyAdapter<T>, IPropertyEditorContext> createContext,
+        Func<Control> createControl, Func<Control> createField)
+    {
+        registry.Add(new PropertyEditorRegistration
+        {
+            ValueType = typeof(T),
+            CreateContext = properties => properties[0] is IPropertyAdapter<T> typed ? createContext(typed) : null,
+            CreateControl = (context, surface) =>
+            {
+                if (surface != PropertyEditorSurface.Field) return createControl();
+
+                Control field = createField();
+                PropertyFieldsPanel.SetSharedRow(
+                    field, new SharedRowField((context as PropertyEditorViewModel)?.HeaderWithoutUnit, ValueWidth: 60));
+                return field;
+            },
+            Connect = Connect,
+            IsStandard = true,
+            Owner = registry.Owner,
+        });
+    }
 
     private static void AddListItem<T>(PropertyEditorRegistry registry, Func<IPropertyAdapter<T>, IPropertyEditorContext> createContext, Func<Control> createControl)
         => Add(registry, typeof(T), p => p is IPropertyAdapter<T> typed ? createContext(typed) : null, _ => createControl(), listItemOnly: true);
