@@ -75,7 +75,9 @@ public static class AgentToolkitMcpServer
         // File sessions leave the projects that a running Beutl has loaded to its live tools.
         services.AddSingleton<ILoadedProjectLocator>(provider => provider.GetRequiredService<LiveMcpBroker>());
         services.AddOptions<McpServerOptions>()
-            .Configure<LiveMcpBroker>((options, broker) => broker.ConfigureServer(options));
+            .Configure<LiveMcpBroker>((options, broker) => broker.ConfigureServer(options))
+            // Asked for as the server starts, as what nobody has asked for is not disposed at its end.
+            .Configure<RuntimeComponentManager>(static (_, _) => { });
 
         // The tools of the installed packages' extensions, loaded as the server starts. They are added after the built-in
         // tools, which win a name collision, and run here without an editor; calls that name an instanceId still go to the

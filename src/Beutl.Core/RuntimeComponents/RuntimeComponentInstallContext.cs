@@ -168,6 +168,10 @@ public sealed class RuntimeComponentInstallContext : IDisposable
                 ReportDownload(before, done, size);
             }
 
+            // A server that does not say how much it sends can stop early without anyone noticing.
+            if (download.Size is { } whole && DownloadedBytes - before != whole)
+                throw Damaged($"{DownloadedBytes - before} bytes arrived from {download.Url}, but {whole} were expected.");
+
             if (hash is not null)
             {
                 // One of several files is checked while the display goes on with the next.

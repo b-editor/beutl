@@ -77,6 +77,7 @@ public sealed class RuntimeComponentManagerTests
             RuntimeComponentInstaller installer = next.Register(component);
             next.Start();
             await Task.Delay(100, _timeout.Token);
+            Assert.That((await installer.EnsureInstalledAsync(_timeout.Token)).Failure?.Kind, Is.EqualTo(RuntimeComponentFailureKind.Declined));
             Assert.That(component.Installations, Is.Zero);
 
             await installer.InstallAsync(reinstall: false, _timeout.Token);
