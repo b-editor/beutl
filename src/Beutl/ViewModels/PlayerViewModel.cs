@@ -79,6 +79,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
     // Set by Pause(), cleared by Play(). Cancels a loop re-arm when a pause lands in the
     // brief IsPlaying=false window at a loop boundary that gating on IsPlaying would miss.
     private volatile bool _stopRequested;
+    private volatile bool _playsOnce;
     // A snapshot is published when its buffer is queued, ahead of the playhead, so the recent ones are
     // replayed to a visualizer tab opened mid-playback.
     private readonly ReplaySubject<AudioFrameSnapshot> _audioFramePushed = new(bufferSize: 8);
@@ -486,6 +487,9 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
 
     public ReactivePropertySlim<bool> IsLoopEnabled { get; } = new(false);
 
+    // Whether the playback that runs is looped.
+    private bool Loops => IsLoopEnabled.Value && !_playsOnce;
+
     public ReactiveProperty<MediaTime> CurrentFrame { get; }
 
     // The last frame's time, which is the seek slider's maximum.
@@ -571,7 +575,11 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         return Volatile.Read(ref _activeTicker)?.CurrentTime ?? _editorClock.CurrentTime.Value;
     }
 
-    public void Play()
+    public void Play() => Play(once: false);
+
+    void IPreviewPlayer.PlayOnce() => Play(once: true);
+
+    private void Play(bool once)
     {
         if (_isDisposing || _isPausing || IsPlaying.Value) return;
         if (!_isEnabled.Value || Scene == null) return;
@@ -585,6 +593,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         int generation = _sessionGuard.Claim(() =>
         {
             _stopRequested = false;
+            _playsOnce = once;
             IsPlaying.Value = true;
         });
 
@@ -706,7 +715,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
             startTime = _editorClock.CurrentTime.Value;
             // Computed once for the producer and the ticker, rounded as the paused preview rounds the playhead.
             range = PlaybackRange.From(startTime, scene.Start.Value, scene.Duration.Value, rate);
-            if (IsLoopEnabled.Value)
+            if (Loops)
             {
                 PlaybackRange? selected = GetSelectedLoopRange(scene, rate);
                 if (selected is { } selection)
@@ -825,7 +834,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
 
         // ループ再生が自然に終端へ達したら先頭に戻して再開を要求する。Pause() のタイムアウトで所有を
         // 失ったタスクは、停止したエディタや後のセッションの再生位置を戻さない。
-        if (_sessionGuard.Owns(generation) && IsLoopEnabled.Value && ticker is { ReachedNaturalEnd: true }
+        if (_sessionGuard.Owns(generation) && Loops && ticker is { ReachedNaturalEnd: true }
             && Scene is { } loopScene)
         {
             return await TryApplyOnUIThreadAsync(generation, () =>
@@ -860,7 +869,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
     {
         return new LoopPlayback(first, rate, sampleRate, () => Dispatcher.UIThread.Invoke(() =>
         {
-            if (!IsLoopEnabled.Value || _stopRequested || !_sessionGuard.Owns(generation))
+            if (!Loops || _stopRequested || !_sessionGuard.Owns(generation))
                 return (PlaybackRange?)null;
 
             PlaybackRange? selection = GetSelectedLoopRange(scene, rate);

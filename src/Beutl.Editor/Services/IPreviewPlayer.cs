@@ -46,6 +46,9 @@ public interface IPreviewPlayer
     {
     }
 
+    // Plays on from the playhead like Play, but neither within the range that is looped nor again from the start.
+    internal void PlayOnce() => Play();
+
     /// <summary>
     /// Gets where playback is now, or <see langword="null"/> while it is not playing.
     /// </summary>
