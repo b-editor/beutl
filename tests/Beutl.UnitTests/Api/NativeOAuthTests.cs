@@ -478,18 +478,19 @@ public class NativeOAuthTests
         string key = NativeProofKey.Create();
         DateTime start = DateTime.UtcNow.AddDays(-1);
         string[] versions = [.. Enumerable.Range(0, 100).Select(i => SavedUser($"{i}", key).ToJsonString())];
+        string temporary = UserFile + ".new";
         void Save(int version)
         {
-            string temporary = UserFile + ".new";
             File.WriteAllText(temporary, versions[version]);
             File.SetLastWriteTimeUtc(temporary, start.AddSeconds(version));
             File.Move(temporary, UserFile, overwrite: true);
         }
 
+        Task otherProcess = Task.CompletedTask;
         try
         {
             Save(0);
-            Task otherProcess = Task.Run(() =>
+            otherProcess = Task.Run(() =>
             {
                 for (int version = 1; version < versions.Length; version++)
                 {
@@ -507,6 +508,61 @@ public class NativeOAuthTests
             }
             while (!otherProcess.IsCompleted);
             await otherProcess;
+        }
+        finally
+        {
+            // Waits before deleting, and without throwing, so that the first failure is the one reported.
+            await otherProcess.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            File.Delete(UserFile);
+            File.Delete(temporary);
+        }
+    }
+
+    // A replacement holds the file it replaces with DELETE access, which refuses a reader that does not share deletion.
+    [Test]
+    [NonParallelizable]
+    public async Task Read_WorksWhileAnotherProcessReplacesTheSavedSignIn()
+    {
+        using var transport = new HttpClient(new CallbackHandler(_ => Task.FromResult(ProfileResponse())));
+        await using var app = CreateApp(transport);
+        try
+        {
+            File.WriteAllText(UserFile, SavedUser("saved", NativeProofKey.Create()).ToJsonString());
+            // DeleteOnClose asks for that access as well.
+            using var replacement = new FileStream(UserFile, FileMode.Open, FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete, bufferSize: 4096, FileOptions.DeleteOnClose);
+
+            AuthenticatedUser? user = await app.ReadUserAsync(CancellationToken.None);
+
+            Assert.That(user?.GetAuthenticationState().Response.RefreshToken, Is.EqualTo("saved-refresh"));
+        }
+        finally
+        {
+            File.Delete(UserFile);
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    [NonParallelizable]
+    public async Task Read_TakesAByteOrderMarkAndRefusesAnEmptyFile(bool empty)
+    {
+        using var transport = new HttpClient(new CallbackHandler(_ => Task.FromResult(ProfileResponse())));
+        await using var app = CreateApp(transport);
+        byte[] marked = [.. Encoding.UTF8.Preamble, .. Encoding.UTF8.GetBytes(SavedUser("saved", NativeProofKey.Create()).ToJsonString())];
+        try
+        {
+            File.WriteAllBytes(UserFile, empty ? [] : marked);
+
+            if (empty)
+            {
+                await Assert.CatchAsync<JsonException>(async () => await app.ReadUserAsync(CancellationToken.None));
+            }
+            else
+            {
+                AuthenticatedUser? user = await app.ReadUserAsync(CancellationToken.None);
+                Assert.That(user?.GetAuthenticationState().Response.RefreshToken, Is.EqualTo("saved-refresh"));
+            }
         }
         finally
         {

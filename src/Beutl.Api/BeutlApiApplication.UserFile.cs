@@ -140,7 +140,14 @@ public partial class BeutlApiApplication
         {
             // First the time: when another process saves in between, the file then looks changed and is read again.
             DateTime lastWriteTime = File.GetLastWriteTimeUtc(fileName);
-            JsonNode? node = JsonNode.Parse(await File.ReadAllTextAsync(fileName, token));
+            JsonNode? node;
+            // Share delete too: without it, Windows fails this read while another process's save is replacing the file.
+            using (var stream = new FileStream(fileName, FileMode.Open, FileAccess.Read,
+                       FileShare.Read | FileShare.Delete, bufferSize: 4096, FileOptions.Asynchronous))
+            {
+                node = await JsonNode.ParseAsync(stream, cancellationToken: token);
+            }
+
             token.ThrowIfCancellationRequested();
 
             if (node != null)
