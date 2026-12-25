@@ -277,6 +277,43 @@ public sealed class RuntimeInstallationTests
         }
     }
 
+    // The software can be there by the time that nothing could open the file.
+    [AvaloniaTest]
+    public async Task A_dropped_file_is_tried_again_when_the_installation_ended_while_it_was_looked_at()
+    {
+        var installation = new Installation();
+        FakeComponent component = installation.Of(_home, "FFmpeg", RuntimeComponentRefresh.Media);
+        await TestReset.ResetShellAsync();
+        RuntimeComponentInstaller installer = TestShell.Components.Register(component);
+        var decoder = new LateDecoder();
+        decoder.Failing = () =>
+        {
+            installation.End();
+            SpinWait.SpinUntil(() => !installer.Status.IsBusy, TimeSpan.FromSeconds(10));
+            decoder.CanOpen = true;
+        };
+        TestShell.Decoders.Register(decoder);
+        string file = Path.Combine(_home, "video.late");
+        File.WriteAllText(file, "x");
+        try
+        {
+            EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("installation-import-race");
+            var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
+            installer.Start();
+            await installation.ReportAsync(0, Megabyte);
+
+            ElementAddResult added = await adder.AddAsync(
+                [new ElementDescription(MediaTime.Zero, MediaTime.FromSeconds(1), 0, new ElementSource.File(file))], CancellationToken.None);
+
+            Assert.That(added.IsSuccess, Is.True, added.Failure?.ToString());
+        }
+        finally
+        {
+            TestShell.Decoders.Unregister(decoder);
+            TestShell.Components.Unregister(component);
+        }
+    }
+
     private static async Task AssertDrawsAgainAsync(EditViewModel editor, Action change)
     {
         FrameCacheManager cache = editor.FrameCacheManager.Value;
@@ -363,9 +400,17 @@ public sealed class RuntimeInstallationTests
     {
         public bool CanOpen { get; set; }
 
+        public Action? Failing { get; set; }
+
         public string Name => "late";
 
-        public MediaReader? Open(string file, MediaOptions options) => CanOpen ? new Reader() : null;
+        public MediaReader? Open(string file, MediaOptions options)
+        {
+            if (CanOpen)
+                return new Reader();
+            Failing?.Invoke();
+            return null;
+        }
 
         public IEnumerable<string> VideoExtensions() => [".late"];
 
