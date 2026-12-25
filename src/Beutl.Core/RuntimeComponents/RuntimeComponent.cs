@@ -129,6 +129,9 @@ public sealed record RuntimeComponentInfo(
 
     /// <summary>Whether an installation would change which one is used. Not where the user has named another folder for it.</summary>
     public bool CanInstall { get; init; } = true;
+
+    // Whether nothing needs it any more, so that it is only offered to be removed.
+    internal bool IsUnused { get; init; }
 }
 
 /// <summary>What an installation of a <see cref="RuntimeComponent"/> would bring.</summary>

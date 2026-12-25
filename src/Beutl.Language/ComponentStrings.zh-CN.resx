@@ -18,6 +18,8 @@
   <data name="Failed" xml:space="preserve"><value>失败</value></data>
   <data name="FromSystem" xml:space="preserve"><value>使用系统自带版本</value></data>
   <data name="Unsupported" xml:space="preserve"><value>此电脑无法使用</value></data>
+  <data name="Unused" xml:space="preserve"><value>未使用</value></data>
+  <data name="ExtensionUninstalled" xml:space="preserve"><value>扩展已卸载</value></data>
   <data name="Reinstall" xml:space="preserve"><value>重新安装</value></data>
   <data name="Uninstalling" xml:space="preserve"><value>正在卸载…</value></data>
   <data name="Actions" xml:space="preserve"><value>更多操作</value></data>

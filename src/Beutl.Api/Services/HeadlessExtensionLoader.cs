@@ -24,7 +24,8 @@ namespace Beutl.Api.Services;
 /// assemblies of every extension package load, so that the types a project names, such as the drawables an extension adds,
 /// resolve when it is read; the concrete drawables, effects and other engine types of the assemblies are registered in the
 /// host's library so that get_schema describes them; and the <see cref="McpToolExtension"/>s of those assemblies are
-/// created, which are the tools the server offers. Nothing else of a package is created: its other extensions are for the
+/// created, which are the tools the server offers, with the <see cref="RuntimeComponentExtension"/>s beside them, which are
+/// the software that the tools can have installed. Nothing else of a package is created: its other extensions are for the
 /// editor. A package that cannot load here is skipped, logged and listed in <see cref="Packages"/> with why; an extension
 /// that cannot load here, for example because it needs the editor's UI types, is skipped and logged, and the rest of its
 /// package still loads.
@@ -149,25 +150,24 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
         }
 
         // The package stays loaded whatever its tools do: a tool that cannot load here costs the tool, not the types.
-        var extensions = new List<McpToolExtension>();
+        var extensions = new List<Extension>();
         try
         {
             // A package that never mentions McpToolExtension cannot hold one, so it is not scanned or created from. The
             // check is for the whole package: an exported tool can inherit McpToolExtension through a base class in
             // another assembly of the package, and its own assembly then need not name McpToolExtension.
             bool mayHoldTools = assemblies.Any(assembly => ReferencesMcpToolExtension(assembly.Location));
-            foreach (Assembly assembly in mayHoldTools ? assemblies : [])
+            IEnumerable<Type> types = mayHoldTools ? assemblies.SelectMany(assembly => FindExtensionTypes(assembly, package)) : [];
+            // The software first, which a tool may look for as it loads.
+            foreach (Type type in types.OrderBy(type => type.IsAssignableTo(typeof(McpToolExtension))))
             {
-                foreach (Type type in FindExtensionTypes(assembly, package))
-                {
-                    if (TryCreate(type, package) is { } extension)
-                        extensions.Add(extension);
-                }
+                if (TryCreate(type, package) is { } extension)
+                    extensions.Add(extension);
             }
 
             if (extensions.Count > 0)
             {
-                foreach (McpToolExtension extension in extensions)
+                foreach (Extension extension in extensions)
                     ExtensionGuard.SetPackage(extension, package);
                 _provider.AddExtensions(package.LocalId, extensions);
             }
@@ -175,7 +175,7 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Skipping the MCP tools of package {PackageId}: they could not be loaded here.", package.Name);
-            foreach (McpToolExtension extension in extensions)
+            foreach (Extension extension in extensions)
                 RollBack(extension, unload: true);
             extensions.Clear();
         }
@@ -190,10 +190,10 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
         RecordStatus(new PackageStatus(
             package.Name, package.Version, [.. assemblies.Select(assembly => assembly.GetName().Name).OfType<string>()], null));
 
-        if (extensions.Count > 0)
+        if (extensions.OfType<McpToolExtension>().Count() is > 0 and var toolExtensions)
         {
             _logger.LogInformation(
-                "Loaded {Count} MCP tool extension(s) of package {PackageId}.", extensions.Count, package.Name);
+                "Loaded {Count} MCP tool extension(s) of package {PackageId}.", toolExtensions, package.Name);
         }
         else
         {
@@ -242,8 +242,8 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
         return line.Length == 0 ? cause.GetType().Name : $"{cause.GetType().Name}: {line}";
     }
 
-    // The public types that are exported as extensions and derive from McpToolExtension. A type that needs what this host
-    // lacks, such as the editor's UI types, cannot load, and the others of the assembly still do.
+    // The public types that are exported as extensions and derive from McpToolExtension or RuntimeComponentExtension. A type
+    // that needs what this host lacks, such as the editor's UI types, cannot load, and the others of the assembly still do.
     private IEnumerable<Type> FindExtensionTypes(Assembly assembly, LocalPackage package)
     {
         Type[] types;
@@ -267,7 +267,7 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
             {
                 isExtension = type.IsVisible
                               && !type.IsAbstract
-                              && type.IsAssignableTo(typeof(McpToolExtension))
+                              && (type.IsAssignableTo(typeof(McpToolExtension)) || type.IsAssignableTo(typeof(RuntimeComponentExtension)))
                               && type.GetCustomAttribute<ExportAttribute>() is not null;
             }
             catch (Exception ex)
@@ -381,13 +381,13 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
         return [];
     }
 
-    private McpToolExtension? TryCreate(Type type, LocalPackage package)
+    private Extension? TryCreate(Type type, LocalPackage package)
     {
-        McpToolExtension? extension = null;
+        Extension? extension = null;
         var loadStarted = false;
         try
         {
-            extension = (McpToolExtension)Activator.CreateInstance(type)!;
+            extension = (Extension)Activator.CreateInstance(type)!;
             SetUpSettings(extension);
             loadStarted = true;
             extension.Load(_context);
@@ -524,7 +524,7 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
         }
     }
 
-    private sealed record LoadedPackage(LocalPackage Package, PluginLoadContext LoadContext, IReadOnlyList<McpToolExtension> Extensions);
+    private sealed record LoadedPackage(LocalPackage Package, PluginLoadContext LoadContext, IReadOnlyList<Extension> Extensions);
 }
 
 // An installed extension package as this host loaded it. Assemblies are the names of those it brings, which the types it adds

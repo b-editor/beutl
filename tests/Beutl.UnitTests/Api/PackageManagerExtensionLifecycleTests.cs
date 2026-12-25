@@ -123,6 +123,26 @@ public class PackageManagerExtensionLifecycleTests
         public override void Unload(IExtensionContext context) => UnloadContext = context;
     }
 
+    [Export]
+    private sealed class AskingExtension : Extension
+    {
+        public LocalPackage? PackageAtLoad { get; private set; }
+
+        public override void Load(IExtensionContext context) => PackageAtLoad = ExtensionGuard.GetPackage(this);
+    }
+
+    // What it registers while it loads is known by the package from then on.
+    [Test]
+    public void The_package_of_an_extension_is_known_while_it_loads()
+    {
+        PackageManager manager = CreatePackageManager(out _, out _);
+        var package = new LocalPackage { Name = "Test.Package" };
+
+        Extension extension = manager.LoadPackageExtensions([typeof(AskingExtension)], package).Single();
+
+        Assert.That(((AskingExtension)extension).PackageAtLoad, Is.SameAs(package));
+    }
+
     [Test]
     public void LoadPackageExtensions_RollsBackLoadedExtensions_WhenLaterExtensionFails()
     {

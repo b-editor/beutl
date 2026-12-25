@@ -1,5 +1,6 @@
 ﻿using Beutl.Api.Services;
 using Beutl.Configuration;
+using Beutl.RuntimeComponents;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -21,10 +22,11 @@ internal sealed class HeadlessExtensionTools(
         string profileDirectory,
         GlobalConfiguration configuration,
         Beutl.Services.LibraryService library,
+        RuntimeComponentManager components,
         ILoggerFactory? loggers)
     {
         var extensions = new ExtensionProvider(configuration.ExtensionConfig);
-        var services = new HeadlessExtensionServices(extensions);
+        var services = new HeadlessExtensionServices(extensions, components);
         var loader = new HeadlessExtensionLoader(
             profileDirectory, extensions, services, library,
             CreateLogger<HeadlessExtensionLoader>(loggers));

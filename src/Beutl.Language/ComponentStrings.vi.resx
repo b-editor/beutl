@@ -18,6 +18,8 @@
   <data name="Failed" xml:space="preserve"><value>Thất bại</value></data>
   <data name="FromSystem" xml:space="preserve"><value>Đang dùng bản của hệ thống</value></data>
   <data name="Unsupported" xml:space="preserve"><value>Không dùng được trên máy này</value></data>
+  <data name="Unused" xml:space="preserve"><value>Không dùng</value></data>
+  <data name="ExtensionUninstalled" xml:space="preserve"><value>Tiện ích mở rộng đã gỡ</value></data>
   <data name="Reinstall" xml:space="preserve"><value>Cài đặt lại</value></data>
   <data name="Uninstalling" xml:space="preserve"><value>Đang gỡ cài đặt…</value></data>
   <data name="Actions" xml:space="preserve"><value>Thao tác khác</value></data>

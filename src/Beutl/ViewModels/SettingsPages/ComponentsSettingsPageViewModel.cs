@@ -13,15 +13,19 @@ namespace Beutl.ViewModels.SettingsPages;
 public sealed class ComponentsSettingsPageViewModel : PageContext, IDisposable
 {
     private readonly RuntimeComponentManager _components;
+    private readonly Func<string, bool> _isPackageInstalled;
     private readonly HttpClient _httpClient;
     private readonly IDisposable? _notificationPause;
     private readonly ReactivePropertySlim<ComponentSectionViewModel[]> _sections;
     private readonly SerialDisposable _totalSubscription = new();
     private bool _disposed;
 
-    internal ComponentsSettingsPageViewModel(RuntimeComponentManager components, RuntimeComponentNotifier? notifier = null)
+    // isPackageInstalled tells whether the package of an extension is installed, by its ID.
+    internal ComponentsSettingsPageViewModel(
+        RuntimeComponentManager components, Func<string, bool> isPackageInstalled, RuntimeComponentNotifier? notifier = null)
     {
         _components = components;
+        _isPackageInstalled = isPackageInstalled;
         _httpClient = RuntimeComponentInstallContext.CreateClient(components.CreateHandler());
         _notificationPause = notifier?.Pause();
         _sections = new ReactivePropertySlim<ComponentSectionViewModel[]>(CreateSections());
@@ -62,7 +66,8 @@ public sealed class ComponentsSettingsPageViewModel : PageContext, IDisposable
         [
             new(ComponentStrings.Own, ComponentStrings.Own_Description,
                 CreateRows(_components.Installers.Where(installer => installer.Owner is null))),
-            new(ComponentStrings.Extensions, null, CreateRows(_components.Installers.Where(installer => installer.Owner is not null))),
+            new(ComponentStrings.Extensions, null,
+                [.. CreateRows(_components.Installers.Where(installer => installer.Owner is not null)), .. CreateRows(FindLeftovers())]),
         ];
         return [.. sections.Where(section => section.Rows.Count > 0)];
     }
@@ -73,6 +78,16 @@ public sealed class ComponentsSettingsPageViewModel : PageContext, IDisposable
             .OrderBy(installer => installer.Component.AutoInstall == RuntimeComponentAutoInstall.WhenNeeded)
             .ThenBy(installer => installer.Component.DisplayName, StringComparer.CurrentCulture)
             .Select(installer => new ComponentRowViewModel(installer, _httpClient))];
+
+    // What extensions that are uninstalled by now have installed. One that is only turned off needs its software again.
+    private IEnumerable<RuntimeComponentInstaller> FindLeftovers()
+        => _components.Records.GetInstalled()
+            .Where(record => _components.Find(record.Id) is null && !_isPackageInstalled(record.PackageId) && Directory.Exists(record.Directory))
+            .Select(record => new RuntimeComponentInstaller(_components, new LeftoverComponent(record, () =>
+            {
+                _components.Records.Forget(record.Id);
+                OnInstallersChanged();
+            }), owner: null));
 
     private void ShowTotal()
         => _totalSubscription.Disposable = _sections.Value

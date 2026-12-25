@@ -84,6 +84,7 @@ public static class AgentToolkitMcpServer
             profileDirectory,
             provider.GetRequiredService<GlobalConfiguration>(),
             provider.GetRequiredService<LibraryService>(),
+            provider.GetRequiredService<RuntimeComponentManager>(),
             provider.GetService<ILoggerFactory>()));
         services.AddSingleton<IExtensionCapabilitySource>(provider => provider.GetRequiredService<HeadlessExtensionTools>().Catalog);
         // open_project and the render tools name the installed package that holds the type of an object this host could not load.

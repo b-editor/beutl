@@ -151,6 +151,24 @@ public sealed class RuntimeComponentManagerTests
     }
 
     [Test]
+    public void What_the_extensions_installed_is_remembered_until_it_is_removed()
+    {
+        var first = new RuntimeComponentRecord("a", "A", "Package.A", "/a");
+        var second = new RuntimeComponentRecord("b", "B", "Package.B", "/b");
+        using (RuntimeComponentManager manager = Manager())
+        {
+            manager.Records.Remember(first with { Name = "Old name" });
+            manager.Records.Remember(first);
+            manager.Records.Remember(second);
+        }
+
+        using RuntimeComponentManager next = Manager();
+        Assert.That(next.Records.GetInstalled(), Is.EquivalentTo(new[] { first, second }));
+        next.Records.Forget("a");
+        Assert.That(next.Records.GetInstalled(), Is.EqualTo(new[] { second }));
+    }
+
+    [Test]
     public void A_damaged_record_is_read_as_an_empty_one()
     {
         File.WriteAllText(Path.Combine(_home, "runtime-components.json"), "{ \"Removed\": 5 }");

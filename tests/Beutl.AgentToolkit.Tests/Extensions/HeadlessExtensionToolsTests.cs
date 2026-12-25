@@ -6,6 +6,7 @@ using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.AgentToolkit.Tools;
 using Beutl.Api.Services;
 using Beutl.Extensibility;
+using Beutl.RuntimeComponents;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -246,7 +247,7 @@ public sealed class HeadlessExtensionToolsTests
     private Task<InProcessAgentToolkitServer> StartAsync(ExtensionProvider provider, ILogger? logger = null)
     {
         var catalog = new ExtensionToolCatalog(
-            provider, new HeadlessExtensionToolRunner(new HeadlessExtensionServices(provider)), logger ?? NullLogger.Instance);
+            provider, new HeadlessExtensionToolRunner(new HeadlessExtensionServices(provider, new RuntimeComponentManager())), logger ?? NullLogger.Instance);
         _disposables.Add(catalog);
         return InProcessAgentToolkitServer.StartAsync(_profile, services => services.AddSingleton(new HeadlessExtensionTools(catalog)));
     }

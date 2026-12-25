@@ -18,6 +18,8 @@
   <data name="Failed" xml:space="preserve"><value>Échec</value></data>
   <data name="FromSystem" xml:space="preserve"><value>Version du système utilisée</value></data>
   <data name="Unsupported" xml:space="preserve"><value>Non disponible sur ce PC</value></data>
+  <data name="Unused" xml:space="preserve"><value>Non utilisé</value></data>
+  <data name="ExtensionUninstalled" xml:space="preserve"><value>Extension désinstallée</value></data>
   <data name="Reinstall" xml:space="preserve"><value>Réinstaller</value></data>
   <data name="Uninstalling" xml:space="preserve"><value>Désinstallation…</value></data>
   <data name="Actions" xml:space="preserve"><value>Autres actions</value></data>

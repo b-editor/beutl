@@ -18,6 +18,8 @@
   <data name="Failed" xml:space="preserve"><value>Сбой</value></data>
   <data name="FromSystem" xml:space="preserve"><value>Используется системная версия</value></data>
   <data name="Unsupported" xml:space="preserve"><value>Недоступно на этом ПК</value></data>
+  <data name="Unused" xml:space="preserve"><value>Не используется</value></data>
+  <data name="ExtensionUninstalled" xml:space="preserve"><value>Расширение удалено</value></data>
   <data name="Reinstall" xml:space="preserve"><value>Переустановить</value></data>
   <data name="Uninstalling" xml:space="preserve"><value>Удаление…</value></data>
   <data name="Actions" xml:space="preserve"><value>Другие действия</value></data>

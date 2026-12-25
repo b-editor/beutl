@@ -75,7 +75,9 @@ public sealed class SettingsDialogViewModel : IDisposable
         _font = new(() => new FontSettingsPageViewModel(configuration.FontConfig));
         _keyMap = new(() => new KeyMapSettingsPageViewModel(clients.GetResource<ContextCommandManager>(), extensionProvider));
         _components = new(() => new ComponentsSettingsPageViewModel(
-            services.GetRequiredService<RuntimeComponentManager>(), services.GetService<RuntimeComponentNotifier>()));
+            services.GetRequiredService<RuntimeComponentManager>(),
+            clients.GetResource<InstalledPackageRepository>().ExistsPackage,
+            services.GetService<RuntimeComponentNotifier>()));
         SettingsSync = new SettingsSyncScopeViewModel(services.GetService<SettingsSyncService>(), configuration);
         _pages = new SyncedPages(this);
         SettingsSync.EditedConfigurationChanged += OnEditedConfigurationChanged;
