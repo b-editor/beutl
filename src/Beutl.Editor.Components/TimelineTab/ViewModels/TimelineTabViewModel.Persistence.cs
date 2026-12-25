@@ -1,5 +1,6 @@
 ﻿using System.Text.Json.Nodes;
 using Beutl.Animation;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.ProjectSystem;
@@ -8,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Beutl.Editor.Components.TimelineTab.ViewModels;
 
-public sealed partial class TimelineTabViewModel
+public sealed partial class TimelineTabViewModel : IToolLayoutState
 {
     public void ReadFromJson(JsonObject json)
     {
@@ -20,11 +21,7 @@ public sealed partial class TimelineTabViewModel
             RestoreInlineAnimation(inlinesArray);
         }
 
-        if (json.TryGetPropertyValueAsJsonValue(nameof(HeaderWidth), out double headerWidth)
-            && double.IsFinite(headerWidth) && headerWidth > 0)
-        {
-            HeaderWidth.Value = headerWidth;
-        }
+        ((IToolLayoutState)this).ReadLayout(json);
 
         HashSet<Guid>? elementIds = null;
         ReadElementIds(json, nameof(ThumbnailsDisabledElements), ThumbnailsDisabledElements, ref elementIds);
@@ -171,11 +168,22 @@ public sealed partial class TimelineTabViewModel
         }
 
         json[nameof(Inlines)] = inlines;
-        json[nameof(HeaderWidth)] = HeaderWidth.Value;
+        ((IToolLayoutState)this).WriteLayout(json);
 
         json[nameof(ThumbnailsDisabledElements)] = WriteElementIds(ThumbnailsDisabledElements);
         json[nameof(ThumbnailsEnabledElements)] = WriteElementIds(ThumbnailsEnabledElements);
 
         _logger.LogInformation("TimelineViewModel state written to JSON successfully.");
     }
+
+    void IToolLayoutState.ReadLayout(JsonObject json)
+    {
+        if (json.TryGetPropertyValueAsJsonValue(nameof(HeaderWidth), out double headerWidth)
+            && double.IsFinite(headerWidth) && headerWidth > 0)
+        {
+            HeaderWidth.Value = headerWidth;
+        }
+    }
+
+    void IToolLayoutState.WriteLayout(JsonObject json) => json[nameof(HeaderWidth)] = HeaderWidth.Value;
 }

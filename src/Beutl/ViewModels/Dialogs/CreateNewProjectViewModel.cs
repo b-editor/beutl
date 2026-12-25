@@ -43,7 +43,8 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
         string? initialLocation = null,
         ProjectTemplateLibrary? templateLibrary = null,
         IEnumerable<DockLayoutPresetItem>? savedLayouts = null,
-        Func<string, bool>? directoryExists = null)
+        Func<string, bool>? directoryExists = null,
+        double windowWidth = 0)
         : base(initialLocation ?? GetDefaultLocation(configuration), "Project", directoryExists)
     {
         _configuration = configuration;
@@ -76,8 +77,9 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
             .AddTo(_disposables);
 
         BuiltInTemplates = ProjectTemplateItem.CreateBuiltIn();
+        double agentShare = BuiltInDockLayouts.GetAgentShare(windowWidth, configuration.ViewConfig.ProjectListWidth.Value);
         LayoutOptions = new ObservableCollection<DockLayoutOption>(
-            BuiltInDockLayouts.All.Select(DockLayoutOption.ForBuiltIn)
+            BuiltInDockLayouts.All.Select(layout => DockLayoutOption.ForBuiltIn(layout, agentShare))
                 .Concat((savedLayouts ?? DockLayoutPresetService.Instance.Items).Select(DockLayoutOption.ForPreset)));
 
         SelectedUserTemplate.Subscribe(t => OnTemplateSelectedInList(t)).AddTo(_disposables);

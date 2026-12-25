@@ -467,7 +467,7 @@ public class NewProjectTemplateTests
             var editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
             Assert.That(
                 Describe(DockLayoutSketch.FromLayout(editor.DockHost.CaptureLayout())!),
-                Is.EqualTo(Describe(DockLayoutSketch.For(BuiltInDockLayout.Landscape))));
+                Is.EqualTo(Describe(DockLayoutSketch.For(BuiltInDockLayout.Landscape, agentShare: 0))));
         }
         finally
         {
@@ -511,29 +511,27 @@ public class NewProjectTemplateTests
         }
     }
 
-    // The picture of a built-in layout has to show what BeutlDockFactory makes.
+    // The picture of a built-in layout has to show what BeutlDockFactory makes in the same window.
     [AvaloniaTest]
-    [TestCase(BuiltInDockLayout.Landscape, 1920, 1080)]
-    [TestCase(BuiltInDockLayout.Portrait, 1080, 1920)]
-    [TestCase(BuiltInDockLayout.Agent, 1920, 1080)]
-    public async Task A_built_in_layout_sketch_matches_the_layout_the_editor_makes(BuiltInDockLayout layout, int width, int height)
+    [TestCase(BuiltInDockLayout.Landscape, 1470)]
+    [TestCase(BuiltInDockLayout.Portrait, 1470)]
+    [TestCase(BuiltInDockLayout.Agent, 1470)]
+    [TestCase(BuiltInDockLayout.Agent, 1920)]
+    public async Task A_built_in_layout_sketch_matches_the_layout_the_editor_makes(BuiltInDockLayout layout, double windowWidth)
     {
-        await TestReset.ResetShellAsync();
-        try
-        {
-            EditViewModel editor = await TestShell.OpenNewSceneEditorAsync($"sketch-{layout}", width, height);
-            editor.DockHost.ApplyBuiltInLayout(layout);
-            HeadlessTestHelpers.Settle();
+        await using ShownMainWindows windows = await ShownMainWindows.StartAsync(1);
+        windows.WindowOf(windows[0]).Width = windowWidth;
+        await TwoMainWindows.OpenProjectAsync(windows[0], TwoMainWindows.WriteProject("sketch"));
+        DockHostViewModel dock = TwoMainWindows.EditorOf(windows[0]).DockHost;
 
-            DockSketchNode? captured = DockLayoutSketch.FromLayout(editor.DockHost.CaptureLayout());
+        dock.ApplyBuiltInLayout(layout);
+        HeadlessTestHelpers.Settle();
 
-            Assert.That(captured, Is.Not.Null);
-            Assert.That(Describe(captured!), Is.EqualTo(Describe(DockLayoutSketch.For(layout))));
-        }
-        finally
-        {
-            await TestReset.ResetShellAsync();
-        }
+        DockSketchNode? captured = DockLayoutSketch.FromLayout(dock.CaptureLayout());
+        using CreateNewProjectViewModel dialog = CreateViewModel(windowWidth: windowWidth);
+        DockLayoutOption option = dialog.LayoutOptions.Single(o => o.BuiltIn == layout);
+        Assert.That(captured, Is.Not.Null);
+        Assert.That(Describe(captured!), Is.EqualTo(Describe(option.Sketch!)));
     }
 
     [AvaloniaTest]
@@ -763,7 +761,8 @@ public class NewProjectTemplateTests
         ProjectService? projectService = null,
         string? location = null,
         ProjectTemplateLibrary? templateLibrary = null,
-        IEnumerable<DockLayoutPresetItem>? savedLayouts = null)
+        IEnumerable<DockLayoutPresetItem>? savedLayouts = null,
+        double windowWidth = 0)
     {
         return new CreateNewProjectViewModel(
             projectService ?? new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions),
@@ -771,7 +770,8 @@ public class NewProjectTemplateTests
             TestShell.Configuration,
             location ?? NewLocation(),
             templateLibrary,
-            savedLayouts: savedLayouts ?? []);
+            savedLayouts: savedLayouts ?? [],
+            windowWidth: windowWidth);
     }
 
     private static string NewLocation()

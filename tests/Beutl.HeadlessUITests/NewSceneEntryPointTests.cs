@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using Beutl.Editor.Components.LibraryTab;
+using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Extensibility;
 using Beutl.Language;
 using Beutl.ProjectSystem;
@@ -408,6 +409,8 @@ public class NewSceneEntryPointTests
             }
             var sourceLeft = source.DockHost.Factory.GetAnchoredDock(DockAnchor.Left)!;
             sourceLeft.Proportion = sourceLeft.CollapsedProportion = 0.35;
+            if (source.FindToolTab<TimelineTabViewModel>() is { } timeline)
+                timeline.HeaderWidth.Value = 120;
             string captureName = $"{width}x{height}-to-{newWidth}x{newHeight}";
             CaptureDockLayout(source, $"{captureName}-source");
             // Rendering normalizes the proportions within each split.
@@ -437,6 +440,8 @@ public class NewSceneEntryPointTests
                 else
                 {
                     Assert.That(addedLeft.Proportion, Is.EqualTo(inheritsLayout ? sourceProportion : 0.25));
+                    Assert.That(added.FindToolTab<TimelineTabViewModel>()!.HeaderWidth.Value,
+                        Is.EqualTo(inheritsLayout ? 120 : TimelineTabViewModel.DefaultHeaderWidth));
                 }
                 Assert.That(rootSplit.Orientation, Is.EqualTo(newHeight > newWidth ? Orientation.Horizontal : Orientation.Vertical));
                 Assert.That(addedLeft, Is.Not.SameAs(sourceLeft));

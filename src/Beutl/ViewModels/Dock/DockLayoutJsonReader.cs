@@ -1,6 +1,7 @@
 ﻿using System.Text.Json.Nodes;
 using Beutl.Api.Services;
 using Beutl.Configuration;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Services;
 using Dock.Model.Controls;
 using Dock.Model.Core;
@@ -199,20 +200,20 @@ internal sealed class DockLayoutJsonReader
                 () => extension.TryCreateContext(_editViewModel, out IToolContext? created) ? created : null)
             is not { } ctx) return null;
 
-        if (!_restoringArrangementOnly)
+        try
         {
-            try
-            {
+            if (!_restoringArrangementOnly)
                 ctx.ReadFromJson(obj);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(
-                    ex,
-                    "Failed to restore tool state for '{ToolType}' ({SceneId})",
-                    extType.FullName,
-                    _sceneId);
-            }
+            else if (ctx is IToolLayoutState layout)
+                layout.ReadLayout(obj);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Failed to restore tool state for '{ToolType}' ({SceneId})",
+                extType.FullName,
+                _sceneId);
         }
 
         var dockable = new BeutlToolDockable(ctx, _editViewModel);

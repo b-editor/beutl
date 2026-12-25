@@ -34,8 +34,8 @@ public sealed class DockLayoutOption
         ? BuiltInDockLayouts.ShowsProjectList(builtIn)
         : DockLayoutProjectList.Find(Layout!);
 
-    public static DockLayoutOption ForBuiltIn(BuiltInDockLayout layout)
-        => new(BuiltInDockLayouts.GetDisplayName(layout), DockLayoutSketch.For(layout), layout, null);
+    public static DockLayoutOption ForBuiltIn(BuiltInDockLayout layout, double agentShare)
+        => new(BuiltInDockLayouts.GetDisplayName(layout), DockLayoutSketch.For(layout, agentShare), layout, null);
 
     public static DockLayoutOption ForPreset(DockLayoutPresetItem preset)
         => new(preset.Name.Value, DockLayoutSketch.FromLayout(preset.Layout), null, preset.Layout);

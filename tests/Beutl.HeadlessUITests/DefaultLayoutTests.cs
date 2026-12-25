@@ -1,12 +1,23 @@
-﻿using Avalonia.Headless.NUnit;
+﻿using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Headless;
+using Avalonia.Headless.NUnit;
+using Avalonia.VisualTree;
+using Beutl.Configuration;
+using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.ElementPropertyTab;
 using Beutl.Editor.Components.FileBrowserTab;
 using Beutl.Editor.Components.LibraryTab;
+using Beutl.Editor.Components.TimelineTab.Views;
+using Beutl.Extensibility;
 using Beutl.Services.PrimitiveImpls;
+using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.ViewModels.Dock;
 using Dock.Model.Controls;
 using Dock.Model.Core;
+using PaneStack = Dock.Controls.ProportionalStackPanel.ProportionalStackPanel;
 
 namespace Beutl.HeadlessUITests;
 
@@ -65,6 +76,64 @@ public class DefaultLayoutTests
         Assert.That(GetToolDockIds(editor, typeof(FileBrowserTabExtension)), Does.Contain(DockIds.Left));
         Assert.That(GetToolDockIds(editor, typeof(ElementPropertyTabExtension)), Does.Contain(DockIds.Right));
         Assert.That(GetToolDockIds(editor, typeof(TimelineTabExtension)), Does.Contain(DockIds.Bottom));
+    }
+
+    // The project list and the agent have one half of a window as wide as a MacBook's screen, and the preview has the other.
+    // In a larger window the preview is twice as wide as the agent. The timeline is low, and its layer headers are only just
+    // wide enough for the name, also at a scale that rounds that width down.
+    [AvaloniaTest]
+    [TestCase(1470, 923, 1, 256, true)]
+    [TestCase(1728, 1084, 17.0 / 12, 300, true)]
+    [TestCase(1920, 1040, 1, 256, false)]
+    public async Task Agent_layout_shares_the_window_between_the_agent_and_the_preview(
+        double width, double height, double scaling, double projectListWidth, bool inTheMiddle)
+    {
+        await using ShownMainWindows windows = await ShownMainWindows.StartAsync(1, withViews: true);
+        ViewConfig viewConfig = TestShell.Configuration.ViewConfig;
+        double previousListWidth = viewConfig.ProjectListWidth.Value;
+        try
+        {
+            viewConfig.ProjectListWidth.Value = projectListWidth;
+            Window window = windows.WindowOf(windows[0]);
+            (window.Width, window.Height) = (width, height);
+            window.SetRenderScaling(scaling);
+            await TwoMainWindows.OpenProjectAsync(windows[0], TwoMainWindows.WriteProject("layout-agent"));
+            EditViewModel editor = TwoMainWindows.EditorOf(windows[0]);
+
+            editor.DockHost.ApplyBuiltInLayout(BuiltInDockLayout.Agent);
+            FrameClock.SkipMotion(window);
+            HeadlessCapture.SaveIfRequested(window, nameof(DefaultLayoutTests), $"agent-{width}x{height}");
+
+            Rect agent = PaneBounds(window, editor, DockAnchor.Left);
+            Rect preview = PaneBounds(window, editor, DockAnchor.Player);
+            Rect timeline = PaneBounds(window, editor, DockAnchor.Bottom);
+            LayerHeader header = window.GetVisualDescendants().OfType<LayerHeader>().First();
+            Assert.Multiple(() =>
+            {
+                Assert.That(agent.X, Is.GreaterThan(projectListWidth), "The project list is open.");
+                if (inTheMiddle)
+                    Assert.That((agent.Right + preview.X) / 2, Is.EqualTo(width / 2).Within(2));
+                else
+                    Assert.That(preview.Width / agent.Width, Is.EqualTo(2).Within(0.01));
+                Assert.That(timeline.Height / (preview.Height + timeline.Height), Is.EqualTo(0.4).Within(0.01));
+                Assert.That(header.HeaderLayout, Is.EqualTo(LayerHeaderLayout.Name));
+                Assert.That(header.Bounds.Width, Is.LessThan(LayerHeader.NameMinWidth + 2));
+            });
+        }
+        finally
+        {
+            viewConfig.ProjectListWidth.Value = previousListWidth;
+        }
+    }
+
+    // The room a dock gets from the split holding it.
+    private static Rect PaneBounds(Window window, EditViewModel editor, DockAnchor anchor)
+    {
+        IToolDock dock = editor.DockHost.Factory.GetAnchoredDock(anchor)!;
+        ContentPresenter pane = window.GetVisualDescendants()
+            .OfType<ContentPresenter>()
+            .Single(presenter => ReferenceEquals(presenter.Content, dock) && presenter.GetVisualParent() is PaneStack);
+        return new Rect(pane.TranslatePoint(default, window)!.Value, pane.Bounds.Size);
     }
 
     private static string[] GetToolDockIds(EditViewModel editor, Type extensionType)

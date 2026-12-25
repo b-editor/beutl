@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.LibraryTab;
+using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Graphics.Shapes;
@@ -83,8 +84,8 @@ public class DockLayoutPresetTests
         {
             Assert.That(
                 tool.Select(p => p.Key),
-                Is.SubsetOf(new[] { "$type", "id", "extension" }),
-                "A preset must only carry what identifies a tab.");
+                Is.SubsetOf(new[] { "$type", "id", "extension", nameof(TimelineTabViewModel.HeaderWidth) }),
+                "A preset must only carry what identifies a tab, and what of its state is the layout's.");
         }
 
         static void Collect(JsonNode? node, List<JsonObject> result)
