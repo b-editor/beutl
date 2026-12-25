@@ -20,8 +20,11 @@
   <data name="FailureDiskFull" xml:space="preserve"><value>磁盘可用空间不足。</value></data>
   <data name="FailureInUse" xml:space="preserve"><value>文件正在使用中。请关闭所有 Beutl 窗口，重新打开后再试。</value></data>
   <data name="InstallFailed" xml:space="preserve"><value>无法安装。{0}</value></data>
+  <data name="InstallSucceeded" xml:space="preserve"><value>已安装。</value></data>
   <data name="Cef" xml:space="preserve"><value>Chromium (CEF)</value></data>
   <data name="Cef_Purpose" xml:space="preserve"><value>绘制 HTML 片段</value></data>
+  <data name="FFmpeg_Purpose" xml:space="preserve"><value>读取和写入视频与音频</value></data>
   <data name="Node_Purpose" xml:space="preserve"><value>运行 AI 代理</value></data>
   <data name="Status_Label" xml:space="preserve"><value>安装</value></data>
+  <data name="ImportWaits" xml:space="preserve"><value>正在安装。完成后将添加该文件。</value></data>
 </root>

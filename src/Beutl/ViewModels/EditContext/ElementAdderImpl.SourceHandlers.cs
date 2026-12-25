@@ -9,6 +9,7 @@ using Beutl.Helpers;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
+using Beutl.RuntimeComponents;
 using Beutl.Services;
 using Beutl.Threading;
 using Microsoft.Extensions.DependencyInjection;
@@ -113,6 +114,25 @@ internal sealed partial class ElementAdderImpl
             _logger.LogWarning(ex, "Failed to open '{File}'; importing it as offline media.", filePath);
             return new MediaProbe(MediaProbeState.Unavailable, false, false);
         }
+    }
+
+    // Whether software that opens media was being installed and is there now, so that a file that nothing could open is worth another try.
+    private async Task<bool> WaitForMediaComponentsAsync(CancellationToken cancellationToken)
+    {
+        if (_context.GetService<RuntimeComponentManager>() is not { } components)
+            return false;
+
+        bool isInstalled = false;
+        foreach (RuntimeComponentInstaller installer in components.Installers)
+        {
+            if (installer is not { Component.Refresh: RuntimeComponentRefresh.Media, Status.State: RuntimeComponentState.Installing })
+                continue;
+
+            _context.GetRequiredService<INotificationService>().ShowInformation(installer.Component.DisplayName, ComponentStrings.ImportWaits);
+            isInstalled |= (await installer.EnsureInstalledAsync(cancellationToken)).IsInstalled;
+        }
+
+        return isInstalled;
     }
 
     private static bool CanReadFile(string filePath)
@@ -352,6 +372,8 @@ internal sealed partial class ElementAdderImpl
             MediaProbe probe = kind == FileSourceKind.Image
                 ? new MediaProbe(MediaProbeState.Opened, true, false)
                 : await Task.Run(() => owner.ProbeMediaFile(fileName), cancellationToken);
+            if (probe.State == MediaProbeState.Unsupported && await owner.WaitForMediaComponentsAsync(cancellationToken))
+                probe = await Task.Run(() => owner.ProbeMediaFile(fileName), cancellationToken);
             bool reject = probe.State == MediaProbeState.Unsupported;
             if (probe.State == MediaProbeState.Opened)
             {

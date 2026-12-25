@@ -20,8 +20,11 @@
   <data name="FailureDiskFull" xml:space="preserve"><value>Diskte yeterli boş alan yok.</value></data>
   <data name="FailureInUse" xml:space="preserve"><value>Dosyaları kullanımda. Tüm Beutl pencerelerini kapatıp Beutl'ü yeniden açın ve tekrar deneyin.</value></data>
   <data name="InstallFailed" xml:space="preserve"><value>Kurulamadı. {0}</value></data>
+  <data name="InstallSucceeded" xml:space="preserve"><value>Kuruldu.</value></data>
   <data name="Cef" xml:space="preserve"><value>Chromium (CEF)</value></data>
   <data name="Cef_Purpose" xml:space="preserve"><value>HTML kliplerini çizer</value></data>
+  <data name="FFmpeg_Purpose" xml:space="preserve"><value>Video ve ses okur ve yazar</value></data>
   <data name="Node_Purpose" xml:space="preserve"><value>Yapay zekâ ajanlarını çalıştırır</value></data>
   <data name="Status_Label" xml:space="preserve"><value>Kurulumlar</value></data>
+  <data name="ImportWaits" xml:space="preserve"><value>Kuruluyor. Bitince dosya eklenecek.</value></data>
 </root>

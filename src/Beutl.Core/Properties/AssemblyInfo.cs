@@ -21,5 +21,7 @@
 [assembly: InternalsVisibleTo("Beutl.Agents")]
 [assembly: InternalsVisibleTo("Beutl.Extensibility")]
 [assembly: InternalsVisibleTo("Beutl.Agents.Tests")]
+[assembly: InternalsVisibleTo("Beutl.Extensions.FFmpeg")]
+[assembly: InternalsVisibleTo("Beutl.Extensions.FFmpeg.Core")]
 [assembly: InternalsVisibleTo("Beutl.Html")]
 [assembly: InternalsVisibleTo("Beutl.Html.Tests")]

@@ -101,6 +101,11 @@ public sealed class App : Application
             // drawing meanwhile, and the renders that write their output wait for it.
             HtmlPages = new CefHtmlPageProvider(new BackgroundCefInstallPolicy(_components.Register(new CefComponent()))),
         };
+        _components.Installed += installer =>
+        {
+            if (installer.Component.Refresh == RuntimeComponentRefresh.Media)
+                _decoders.Invalidate();
+        };
         _fonts = new Media.FontManager(configuration.FontConfig);
         _objectTemplateService = new ObjectTemplateService(new SceneRenderServices(_fonts, _decoders, configuration.EditorConfig, configuration.ProxyStoreConfig));
         _sessionId = sessionId;

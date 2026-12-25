@@ -20,8 +20,11 @@
   <data name="FailureDiskFull" xml:space="preserve"><value>ディスクの空き容量が足りません。</value></data>
   <data name="FailureInUse" xml:space="preserve"><value>ファイルが使用中です。Beutl をすべて閉じて開き直してから、もう一度お試しください。</value></data>
   <data name="InstallFailed" xml:space="preserve"><value>インストールできませんでした。{0}</value></data>
+  <data name="InstallSucceeded" xml:space="preserve"><value>インストールしました。</value></data>
   <data name="Cef" xml:space="preserve"><value>Chromium（CEF）</value></data>
   <data name="Cef_Purpose" xml:space="preserve"><value>HTML クリップの描画</value></data>
+  <data name="FFmpeg_Purpose" xml:space="preserve"><value>動画と音声の読み込みと書き出し</value></data>
   <data name="Node_Purpose" xml:space="preserve"><value>AI エージェントの実行</value></data>
   <data name="Status_Label" xml:space="preserve"><value>インストール</value></data>
+  <data name="ImportWaits" xml:space="preserve"><value>インストールしています。終わりしだい、ファイルを追加します。</value></data>
 </root>

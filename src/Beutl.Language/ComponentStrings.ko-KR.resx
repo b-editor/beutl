@@ -20,8 +20,11 @@
   <data name="FailureDiskFull" xml:space="preserve"><value>디스크의 여유 공간이 부족합니다.</value></data>
   <data name="FailureInUse" xml:space="preserve"><value>파일이 사용 중입니다. Beutl을 모두 닫고 다시 연 다음 다시 시도하세요.</value></data>
   <data name="InstallFailed" xml:space="preserve"><value>설치하지 못했습니다. {0}</value></data>
+  <data name="InstallSucceeded" xml:space="preserve"><value>설치했습니다.</value></data>
   <data name="Cef" xml:space="preserve"><value>Chromium(CEF)</value></data>
   <data name="Cef_Purpose" xml:space="preserve"><value>HTML 클립 그리기</value></data>
+  <data name="FFmpeg_Purpose" xml:space="preserve"><value>동영상과 오디오 읽기 및 쓰기</value></data>
   <data name="Node_Purpose" xml:space="preserve"><value>AI 에이전트 실행</value></data>
   <data name="Status_Label" xml:space="preserve"><value>설치</value></data>
+  <data name="ImportWaits" xml:space="preserve"><value>설치하는 중입니다. 끝나면 파일을 추가합니다.</value></data>
 </root>

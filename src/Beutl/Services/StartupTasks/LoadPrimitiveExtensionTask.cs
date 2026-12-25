@@ -125,13 +125,14 @@ public sealed class LoadPrimitiveExtensionTask : StartupTask
                         "audio");
                     try
                     {
+                        var component = new Extensions.FFmpeg.FFmpegComponentExtension();
                         var decoding = new Extensions.FFmpeg.Decoding.FFmpegDecodingExtension();
                         var encoding = new Extensions.FFmpeg.Encoding.FFmpegControlledEncodingExtension();
                         var propertyEditor = new Extensions.FFmpeg.PropertyEditors.FFmpegEncoderSpecializedPropertyExtension();
                         var proxy = new Extensions.FFmpeg.Proxy.FFmpegProxyExtension();
                         _manager.LoadBuiltInExtensions(
                             pkg.LocalId,
-                            [decoding, encoding, propertyEditor, proxy],
+                            [component, decoding, encoding, propertyEditor, proxy],
                             [decoding, encoding, propertyEditor]);
                     }
                     catch (Exception ex)

@@ -1,4 +1,5 @@
-﻿using System.Reactive.Linq;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Reactive.Linq;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Layout;
@@ -8,9 +9,13 @@ using Avalonia.VisualTree;
 using Beutl.AgentHost;
 using Beutl.Api.Objects;
 using Beutl.Api.Services;
+using Beutl.Audio;
 using Beutl.Controls.Styling.Themes;
+using Beutl.Editor.Services;
+using Beutl.Extensibility;
 using Beutl.Language;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.Media.Source;
 using Beutl.Models;
 using Beutl.RuntimeComponents;
@@ -184,6 +189,26 @@ public sealed class RuntimeInstallationTests
         await HeadlessTestHelpers.WaitUntilAsync(() => installer.Start().IsInstalled);
     }
 
+    [AvaloniaTest]
+    public async Task What_the_start_installed_is_told_and_what_was_there_is_not()
+    {
+        var component = new FakeComponent(Path.Combine(_home, "ffmpeg")) { Name = "FFmpeg", When = RuntimeComponentAutoInstall.AtStartup };
+        RuntimeComponentInstaller installer = _components.Register(component);
+        using var notifications = new NotificationCapture();
+        using var notifier = new RuntimeComponentNotifier(_components, notifications);
+
+        await installer.EnsureInstalledAsync(CancellationToken.None);
+        await HeadlessTestHelpers.WaitUntilAsync(() => notifications.All.Count == 1);
+        Notification told = notifications.Single();
+        // Found after a while, as by a program that has to be started.
+        component.Looking = Task.Delay(20);
+        await installer.EnsureInstalledAsync(CancellationToken.None);
+        await Task.Delay(50);
+
+        Assert.That((told.Type, told.Title, told.Message), Is.EqualTo((NotificationType.Success, "FFmpeg", ComponentStrings.InstallSucceeded)));
+        Assert.That(notifications.All, Has.Count.EqualTo(1));
+    }
+
     // The preview drew its frames without the software, as something that needs it goes on without it for now.
     [AvaloniaTest]
     public async Task An_open_editor_draws_its_frames_again_once_the_software_is_installed()
@@ -198,6 +223,56 @@ public sealed class RuntimeInstallationTests
         }
         finally
         {
+            TestShell.Components.Unregister(component);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task An_open_editor_draws_its_frames_again_once_a_decoder_can_open_more()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("installation-decoders");
+
+        await AssertDrawsAgainAsync(editor, () => TestShell.Decoders.Invalidate());
+    }
+
+    // As at the first start, when FFmpeg is still downloaded while the user drops a video.
+    [AvaloniaTest]
+    public async Task A_dropped_file_that_nothing_can_open_waits_for_the_decoder_that_is_being_installed()
+    {
+        var installation = new Installation();
+        var decoder = new LateDecoder();
+        FakeComponent component = installation.Of(_home, "FFmpeg", RuntimeComponentRefresh.Media);
+        await TestReset.ResetShellAsync();
+        RuntimeComponentInstaller installer = TestShell.Components.Register(component);
+        TestShell.Decoders.Register(decoder);
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        string file = Path.Combine(_home, "video.late");
+        File.WriteAllText(file, "x");
+        try
+        {
+            EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("installation-import");
+            var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
+            var description = new ElementDescription(MediaTime.Zero, MediaTime.FromSeconds(1), 0, new ElementSource.File(file));
+            installer.Start();
+            await installation.ReportAsync(0, Megabyte);
+
+            Task<ElementAddResult> adding = adder.AddAsync([description], CancellationToken.None).AsTask();
+            await HeadlessTestHelpers.WaitUntilAsync(() => notifications.All.Any(item => item.Message == ComponentStrings.ImportWaits));
+            bool wasAddedMeanwhile = adding.IsCompleted;
+            decoder.CanOpen = true;
+            installation.End();
+            ElementAddResult added = await adding.WaitAsync(TimeSpan.FromSeconds(10));
+            decoder.CanOpen = false;
+            ElementAddResult refused = await adder.AddAsync([description], CancellationToken.None);
+
+            Assert.That(wasAddedMeanwhile, Is.False);
+            Assert.That(added.IsSuccess, Is.True, added.Failure?.ToString());
+            Assert.That(refused.IsSuccess, Is.False, "Without an installation there is nothing to wait for.");
+        }
+        finally
+        {
+            TestShell.Decoders.Unregister(decoder);
             TestShell.Components.Unregister(component);
         }
     }
@@ -241,10 +316,11 @@ public sealed class RuntimeInstallationTests
         private readonly TaskCompletionSource<RuntimeComponentInstallContext> _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private TaskCompletionSource _end = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public FakeComponent Of(string home, string name)
+        public FakeComponent Of(string home, string name, RuntimeComponentRefresh affects = RuntimeComponentRefresh.None)
             => new(Path.Combine(home, name), name)
             {
                 Name = name,
+                Affects = affects,
                 Installing = (context, token) =>
                 {
                     _started.TrySetResult(context);
@@ -262,6 +338,9 @@ public sealed class RuntimeInstallationTests
                 _end = CreateFailed(exception);
         }
 
+        // The one that is under way ends.
+        public void End() => _end.TrySetResult();
+
         // The next one ends at once.
         public void Finish() => _end = CreateFinished();
 
@@ -277,6 +356,42 @@ public sealed class RuntimeInstallationTests
             var source = new TaskCompletionSource();
             source.SetResult();
             return source;
+        }
+    }
+
+    private sealed class LateDecoder : IDecoderInfo
+    {
+        public bool CanOpen { get; set; }
+
+        public string Name => "late";
+
+        public MediaReader? Open(string file, MediaOptions options) => CanOpen ? new Reader() : null;
+
+        public IEnumerable<string> VideoExtensions() => [".late"];
+
+        public IEnumerable<string> AudioExtensions() => [];
+    }
+
+    private sealed class Reader : MediaReader
+    {
+        public override VideoStreamInfo VideoInfo { get; } = new("test", 30, new PixelSize(16, 16), new Rational(30, 1));
+
+        public override AudioStreamInfo AudioInfo => throw new NotSupportedException();
+
+        public override bool HasVideo => true;
+
+        public override bool HasAudio => false;
+
+        public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)
+        {
+            image = null;
+            return false;
+        }
+
+        public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound)
+        {
+            sound = null;
+            return false;
         }
     }
 

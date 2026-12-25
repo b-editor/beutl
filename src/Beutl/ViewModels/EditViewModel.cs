@@ -205,21 +205,27 @@ public sealed partial class EditViewModel
                 Player.QueuePreviewRender();
             })
             .DisposeWith(_disposables);
-        // What was drawn without software that is installed by now is drawn again.
+        // What was drawn without software that is installed by now, or with media that no decoder could open before, is drawn again.
+        DecoderRegistry decoders = this.GetRequiredService<DecoderRegistry>();
+        IObservable<System.Reactive.Unit> drawAgain = Observable
+            .FromEventPattern(handler => decoders.DecodersChanged += handler, handler => decoders.DecodersChanged -= handler)
+            .Select(_ => System.Reactive.Unit.Default);
         if (this.GetService<RuntimeComponentManager>() is { } components)
         {
-            Observable
+            drawAgain = drawAgain.Merge(Observable
                 .FromEvent<RuntimeComponentInstaller>(handler => components.Installed += handler, handler => components.Installed -= handler)
                 .Where(installer => installer.Component.Refresh == RuntimeComponentRefresh.Frames)
-                .ObserveOnUIDispatcher()
-                .Subscribe(_ =>
-                {
-                    if (!_disposed && !FrameCacheManager.Value.IsDisposed)
-                        ((IMediaRepairHost)this).ClearRenderCaches();
-                })
-                .DisposeWith(_disposables);
+                .Select(_ => System.Reactive.Unit.Default));
         }
 
+        drawAgain
+            .ObserveOnUIDispatcher()
+            .Subscribe(_ =>
+            {
+                if (!_disposed && !FrameCacheManager.Value.IsDisposed)
+                    ((IMediaRepairHost)this).ClearRenderCaches();
+            })
+            .DisposeWith(_disposables);
         _fonts.Changed += OnFontsChanged;
         Disposable.Create(() => _fonts.Changed -= OnFontsChanged)
             .DisposeWith(_disposables);

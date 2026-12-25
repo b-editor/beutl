@@ -59,26 +59,17 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="FFmpegError" xml:space="preserve">
-    <value>Błąd FFmpeg</value>
+  <data name="FFmpegMissing" xml:space="preserve">
+    <value>FFmpeg nie jest zainstalowany</value>
   </data>
-  <data name="Make_sure_you_have_FFmpeg_installed" xml:space="preserve">
-    <value>Upewnij się, że FFmpeg jest zainstalowany.</value>
+  <data name="FFmpegMissing_Description" xml:space="preserve">
+    <value>Nie można otworzyć niektórych filmów i dźwięków. Po zainstalowaniu pojawią się także w otwartych projektach.</value>
   </data>
   <data name="Install" xml:space="preserve">
     <value>Zainstaluj</value>
   </data>
-  <data name="Install_FFmpeg" xml:space="preserve">
-    <value>Zainstaluj FFmpeg</value>
-  </data>
-  <data name="Preparing" xml:space="preserve">
-    <value>Przygotowywanie...</value>
-  </data>
-  <data name="Fetching_release_information" xml:space="preserve">
-    <value>Pobieranie informacji o wydaniu...</value>
-  </data>
   <data name="Failed_to_find_FFmpeg_release" xml:space="preserve">
-    <value>Nie znaleziono wydania FFmpeg. Nieobsługiwana platforma lub błąd sieci.</value>
+    <value>Nie znaleziono wersji FFmpeg dla tego komputera.</value>
   </data>
   <data name="Failed_to_find_FFmpeg_release_rate_limited" xml:space="preserve">
     <value>GitHub ogranicza liczbę żądań. Spróbuj ponownie po {0}.</value>
@@ -89,44 +80,17 @@
   <data name="Installing_FFmpeg_via_Homebrew" xml:space="preserve">
     <value>Instalowanie FFmpeg przez Homebrew...</value>
   </data>
-  <data name="Installation_failed" xml:space="preserve">
-    <value>Instalacja nie powiodła się: {0}</value>
-  </data>
-  <data name="Failed_to_run_Homebrew" xml:space="preserve">
-    <value>Nie udało się uruchomić Homebrew: {0}</value>
-  </data>
-  <data name="Download_FFmpeg_from_BtbN" xml:space="preserve">
-    <value>Pobierz FFmpeg 8.0 z BtbN/FFmpeg-Builds (GitHub)</value>
-  </data>
-  <data name="Install_FFmpeg_using_Homebrew" xml:space="preserve">
-    <value>Zainstaluj FFmpeg 8.0 przez Homebrew (brew install ffmpeg@8)</value>
-  </data>
-  <data name="Unknown_method" xml:space="preserve">
-    <value>Nieznana metoda</value>
-  </data>
-  <data name="Verifying_FFmpeg_installation" xml:space="preserve">
-    <value>Weryfikowanie instalacji FFmpeg...</value>
-  </data>
-  <data name="FFmpeg_installation_successful" xml:space="preserve">
-    <value>FFmpeg został zainstalowany.</value>
-  </data>
   <data name="FFmpeg_verification_failed" xml:space="preserve">
-    <value>Instalacja FFmpeg zakończyła się, ale weryfikacja nie powiodła się. Uruchom aplikację ponownie.</value>
+    <value>Nie udało się wczytać zainstalowanego FFmpeg.</value>
   </data>
   <data name="Installing_Homebrew" xml:space="preserve">
     <value>Instalowanie Homebrew...</value>
-  </data>
-  <data name="Homebrew_not_found_installing" xml:space="preserve">
-    <value>Nie znaleziono Homebrew. Instalowanie Homebrew...</value>
   </data>
   <data name="Homebrew_installation_failed" xml:space="preserve">
     <value>Instalacja Homebrew nie powiodła się: {0}</value>
   </data>
   <data name="Homebrew_not_found_after_installation" xml:space="preserve">
     <value>Po instalacji nie znaleziono Homebrew.</value>
-  </data>
-  <data name="Failed_to_install_Homebrew" xml:space="preserve">
-    <value>Nie udało się zainstalować Homebrew: {0}</value>
   </data>
   <data name="FFmpegEncoder" xml:space="preserve">
     <value>Koder FFmpeg</value>

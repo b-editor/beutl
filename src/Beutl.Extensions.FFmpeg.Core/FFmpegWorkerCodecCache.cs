@@ -93,7 +93,7 @@ internal static class FFmpegWorkerCodecCache
         }
     }
 
-    // Test-only: resets the process-wide cache between tests.
+    // Has the codecs listed again, as another FFmpeg can have others.
     public static void Invalidate()
     {
         Volatile.Write(ref _videoCodecs, null);

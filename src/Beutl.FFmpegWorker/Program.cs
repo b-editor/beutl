@@ -69,10 +69,14 @@ internal static class Program
             DiagnosticLogger = WorkerLog.Error
         };
 
-        // ハンドシェイク送信（プロトコルバージョン含む）
+        // ハンドシェイク送信（プロトコルバージョンと、読み込んだFFmpegを含む）
         await connection.SendAsync(
             Beutl.FFmpegIpc.Protocol.IpcMessage.Create(0, Beutl.FFmpegIpc.Protocol.MessageType.HandshakeAck,
-                new Beutl.FFmpegIpc.Protocol.Messages.HandshakeMessage()));
+                new Beutl.FFmpegIpc.Protocol.Messages.HandshakeMessage
+                {
+                    LibraryVersion = FFmpegLoaderWorker.Version,
+                    LibraryDirectory = FFmpegLoaderWorker.LibraryDirectory,
+                }));
 
         // メッセージループ
         using var host = new WorkerHost(connection);

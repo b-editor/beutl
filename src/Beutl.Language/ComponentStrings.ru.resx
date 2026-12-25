@@ -20,8 +20,11 @@
   <data name="FailureDiskFull" xml:space="preserve"><value>На диске недостаточно свободного места.</value></data>
   <data name="FailureInUse" xml:space="preserve"><value>Файлы используются. Закройте все окна Beutl, откройте его снова и повторите попытку.</value></data>
   <data name="InstallFailed" xml:space="preserve"><value>Не удалось установить. {0}</value></data>
+  <data name="InstallSucceeded" xml:space="preserve"><value>Установка завершена.</value></data>
   <data name="Cef" xml:space="preserve"><value>Chromium (CEF)</value></data>
   <data name="Cef_Purpose" xml:space="preserve"><value>Отрисовка HTML-клипов</value></data>
+  <data name="FFmpeg_Purpose" xml:space="preserve"><value>Чтение и запись видео и аудио</value></data>
   <data name="Node_Purpose" xml:space="preserve"><value>Запуск ИИ-агентов</value></data>
   <data name="Status_Label" xml:space="preserve"><value>Установка</value></data>
+  <data name="ImportWaits" xml:space="preserve"><value>Идёт установка. Файл будет добавлен после её завершения.</value></data>
 </root>

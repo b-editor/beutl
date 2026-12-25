@@ -5,7 +5,8 @@ using Beutl.RuntimeComponents;
 namespace Beutl.Services;
 
 /// <summary>
-/// Tells the user why an installation that they may not be watching failed. The title bar's status shows how far one has got.
+/// Tells the user of the installations that they may not be watching: that one failed, and why, and that what is installed when Beutl
+/// starts is there. The title bar's status shows how far one has got.
 /// </summary>
 /// <remarks>
 /// What needs the software tries again after a delay, so a user who is offline would be told every time. They are told the same reason
@@ -23,17 +24,25 @@ internal sealed class RuntimeComponentNotifier : IDisposable
         _components = components;
         _notifications = notifications;
         components.StatusChanged += OnStatusChanged;
+        components.Installed += OnInstalled;
     }
 
     public void Dispose()
     {
         _components.StatusChanged -= OnStatusChanged;
+        _components.Installed -= OnInstalled;
     }
 
     private void OnStatusChanged(RuntimeComponentInstaller installer)
     {
         RuntimeComponentStatus status = installer.Status;
         History history = _histories.GetOrCreateValue(installer);
+        if (status.State == RuntimeComponentState.Installing)
+        {
+            history.HasBegun = true;
+            return;
+        }
+
         if (status.State == RuntimeComponentState.Idle)
         {
             // Installed, or given up by the user, so a failure after this one is news.
@@ -58,8 +67,22 @@ internal sealed class RuntimeComponentNotifier : IDisposable
             ]);
     }
 
+    // The others were asked for by something that shows that they are there.
+    private void OnInstalled(RuntimeComponentInstaller installer)
+    {
+        History history = _histories.GetOrCreateValue(installer);
+        if (!history.HasBegun)
+            return;
+        history.HasBegun = false;
+        if (installer.Component.AutoInstall == RuntimeComponentAutoInstall.AtStartup)
+            _notifications.ShowSuccess(installer.Component.DisplayName, ComponentStrings.InstallSucceeded);
+    }
+
     private sealed class History
     {
         public volatile string? ToldFailure;
+
+        // Whether an installation has begun. What is found after a while is there without one.
+        public volatile bool HasBegun;
     }
 }
