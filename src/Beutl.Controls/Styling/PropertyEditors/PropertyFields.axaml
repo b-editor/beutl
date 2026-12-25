@@ -183,13 +183,18 @@
                 Theme="{StaticResource PropertyFieldBorder}"
                 ToolTip.Tip="{TemplateBinding HeaderTooltip}">
             <local:VectorFieldPanel Name="PART_FieldPanel" Theme="{StaticResource PropertyFieldNumbers}">
-                <Border Name="PART_ReorderHandle"
-                        Background="Transparent"
-                        Cursor="SizeNorthSouth">
-                    <TextBlock Name="NumberText"
-                               Text="{TemplateBinding Header}"
-                               Theme="{StaticResource PropertyFieldName}" />
-                </Border>
+                <Panel>
+                    <Border Name="PART_ReorderHandle"
+                            Background="Transparent"
+                            Cursor="SizeNorthSouth" />
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Name="NumberText"
+                                   IsHitTestVisible="False"
+                                   Text="{TemplateBinding Header}"
+                                   Theme="{StaticResource PropertyFieldName}" />
+                        <ContentPresenter Content="{TemplateBinding NameContent}" />
+                    </StackPanel>
+                </Panel>
                 <TextBox Name="PART_InnerFirstTextBox"
                          IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
                          Text="{Binding FirstText, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
