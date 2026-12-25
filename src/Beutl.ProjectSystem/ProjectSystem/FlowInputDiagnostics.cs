@@ -143,14 +143,14 @@ internal static class FlowInputDiagnostics
         return kinds;
     }
 
-    private static FlowInputKind OutputKind(EngineObject obj) => obj switch
-    {
-        Drawable => FlowInputKind.Drawable,
-        Object3D => FlowInputKind.Object3D,
-        Light3D => FlowInputKind.Light3D,
-        Sound => FlowInputKind.Sound,
-        _ => FlowInputKind.None
-    };
+    private static FlowInputKind OutputKind(EngineObject obj) => GetOutputKind(obj.GetType());
+
+    internal static FlowInputKind GetOutputKind(Type type)
+        => type.IsAssignableTo(typeof(Drawable)) ? FlowInputKind.Drawable
+            : type.IsAssignableTo(typeof(Object3D)) ? FlowInputKind.Object3D
+            : type.IsAssignableTo(typeof(Light3D)) ? FlowInputKind.Light3D
+            : type.IsAssignableTo(typeof(Sound)) ? FlowInputKind.Sound
+            : FlowInputKind.None;
 
     private readonly record struct InputScope(PooledList<Element> Elements, MediaTime Time, bool IsMatteSource,
         MediaTime? FrameTime = null, MediaTime? SideTime = null);

@@ -390,7 +390,13 @@ public partial class Element : Hierarchical, INotifyEdited
     }
 
     private void OnPortalCountChanged(object? sender, PropertyValueChangedEventArgs<int> e)
-        => (HierarchicalParent as Scene)?.NotifyGroupElementChanged(this);
+    {
+        if (HierarchicalParent is not Scene scene) return;
+
+        // Of several portals, the one that takes rows makes the element a group.
+        scene.UpdateGroupElement(this);
+        scene.NotifyGroupElementChanged(this);
+    }
 
     private void OnObjectsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {

@@ -38,6 +38,13 @@ internal sealed class GroupLayout
     /// </summary>
     public IReadOnlyDictionary<Element, (double Start, double End)[]> TimeOutside { get; }
 
+    /// <summary>
+    /// Whether an edit that the scene reports can change its groups: an element that moves, or comes or goes, or what the
+    /// object of a group holds itself. Other edits of what an element shows leave the groups as they are.
+    /// </summary>
+    public static bool IsAffectedBy(object? sender)
+        => sender is Element or Scene || (sender is IListProperty list && list.GetOwnerObject() is IFlowInputOperator);
+
     public static GroupLayout Create(Scene scene, GroupDrag? drag = null)
     {
         if (scene.GroupElements.Count == 0) return None;
@@ -49,7 +56,7 @@ internal sealed class GroupLayout
         foreach (GroupSpan span in spans)
         {
             Element element = span.Group.Element;
-            bool isEmpty = members[element].Count == 0 && !HasContentOfItsOwn(span.Group);
+            bool isEmpty = members[element].Count == 0 && !span.Group.HasContentOfItsOwn;
             long rows = span.LastLayer - span.Layer;
             if (rows == 0 && isEmpty && !scene.ElementIndex.Intersects(span.Layer + 1, span.Range, drag?.Elements)) rows = 1;
             boxes[element] = new GroupBoxLayout(
@@ -97,11 +104,6 @@ internal sealed class GroupLayout
 
         return count;
     }
-
-    // What the element brings itself: objects ahead of its portal, or in the object that works on the content.
-    private static bool HasContentOfItsOwn(GroupElement group)
-        => (!group.Portal.Clear.Value && group.Element.Objects[0] != group.Portal)
-           || group.Element.Objects.Any(obj => obj is IFlowInputOperator { HasNestedInput: true });
 
     private static Dictionary<Element, (double Start, double End)[]> GetTimeOutside(
         GroupSpan[] spans, Dictionary<Element, List<Element>> members, GroupDrag? drag)

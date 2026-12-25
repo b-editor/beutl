@@ -142,6 +142,9 @@ public sealed record ElementDescription
     // Dropped right below the content of a group on the timeline, it goes into the group.
     internal bool JoinsGroups { get; init; }
 
+    // The id of the group that it goes into, right below what is in it. That takes the place of its layer.
+    internal Guid? Group { get; init; }
+
     // A group takes in what is on the layer right below it, as an effect is meant for what it is put on.
     internal bool TakesInNextLayer { get; init; }
 

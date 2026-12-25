@@ -625,10 +625,10 @@ Kopie lokalne nadal można otworzyć.</value>
     <value>W zakresie {0} nie ma nic do narysowania. Przeciągnij tekst, kształt, obraz lub film do ramki na osi czasu.</value>
   </data>
   <data name="FlowInputMissingObject3D" xml:space="preserve">
-    <value>{0} wymaga obiektu 3D. Umieść go na warstwie poniżej, tak aby klipy się nakładały. Dodaj lub włącz Portal przed tym operatorem, a następnie ustaw Liczbę Portalu tak, aby obejmowała tę warstwę.</value>
+    <value>W {0} nie ma obiektu 3D. Przeciągnij go do ramki na osi czasu.</value>
   </data>
   <data name="FlowInputMissingSound" xml:space="preserve">
-    <value>{0} wymaga obiektu dźwiękowego. Umieść go na warstwie poniżej, tak aby klipy się nakładały. Dodaj lub włącz Portal przed tym operatorem, a następnie ustaw Liczbę Portalu tak, aby obejmowała tę warstwę.</value>
+    <value>W {0} nie ma dźwięku. Przeciągnij go do ramki na osi czasu.</value>
   </data>
   <data name="CouldNotReturnToPreviousProject" xml:space="preserve">
     <value>Nie udało się wrócić do „{0}”. Nadal jest wczytany; wybierz projekt, aby kontynuować.</value>

@@ -167,23 +167,13 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
 
     private void UpdateFields()
     {
-        List<IPropertyEditorContext> fields =
+        Fields.Update(
         [
             .. _translate.Editors,
             .. _scale.Editors.Where(editor => _scalesSeparately || ReferenceEquals(editor, _scale.Find(_scale.Target?.Scale))),
             .. _rotation.Editors,
             .. _others,
-        ];
-        // A field that stays keeps its control, which can be in the middle of a drag.
-        for (int i = Fields.Count - 1; i >= 0; i--)
-        {
-            if (!fields.Contains(Fields[i])) Fields.RemoveAt(i);
-        }
-
-        for (int i = 0; i < fields.Count; i++)
-        {
-            if (i >= Fields.Count || !ReferenceEquals(Fields[i], fields[i])) Fields.Insert(i, fields[i]);
-        }
+        ]);
 
         _translate.DisposeReplaced();
         _scale.DisposeReplaced();

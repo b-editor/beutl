@@ -625,10 +625,10 @@ Vous pourrez toujours ouvrir les copies locales.</value>
     <value>Il n’y a rien à dessiner dans la plage de {0}. Faites glisser un texte, une forme, une image ou une vidéo dans son cadre sur la timeline.</value>
   </data>
   <data name="FlowInputMissingObject3D" xml:space="preserve">
-    <value>{0} a besoin d'un objet 3D. Placez-en un sur un calque en dessous afin que les clips se chevauchent. Ajoutez ou activez un Portail avant cet opérateur, puis réglez le Nombre du Portail pour inclure ce calque.</value>
+    <value>Il n’y a pas d’objet 3D dans {0}. Faites-en glisser un dans son cadre sur la timeline.</value>
   </data>
   <data name="FlowInputMissingSound" xml:space="preserve">
-    <value>{0} a besoin d'un objet audio. Placez-en un sur un calque en dessous afin que les clips se chevauchent. Ajoutez ou activez un Portail avant cet opérateur, puis réglez le Nombre du Portail pour inclure ce calque.</value>
+    <value>Il n’y a pas de son dans {0}. Faites-en glisser un dans son cadre sur la timeline.</value>
   </data>
   <data name="CouldNotReturnToPreviousProject" xml:space="preserve">
     <value>Impossible de revenir à '{0}'. Il est toujours chargé ; sélectionnez un projet pour continuer.</value>

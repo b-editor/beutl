@@ -624,10 +624,10 @@
     <value>{0}的范围内没有可绘制的元素。请在时间轴上将文本、图形、图像或视频拖入它的框中。</value>
   </data>
   <data name="FlowInputMissingObject3D" xml:space="preserve">
-    <value>{0}需要一个3D对象。请将其放在下方图层，使两个片段在时间上重叠。请在此对象前添加或启用传送门，再调整传送门的“数量”以包含该图层。</value>
+    <value>{0}中没有3D对象。请在时间轴上将其拖入它的框中。</value>
   </data>
   <data name="FlowInputMissingSound" xml:space="preserve">
-    <value>{0}需要一个音频对象。请将其放在下方图层，使两个片段在时间上重叠。请在此对象前添加或启用传送门，再调整传送门的“数量”以包含该图层。</value>
+    <value>{0}中没有声音。请在时间轴上将其拖入它的框中。</value>
   </data>
   <data name="CouldNotReturnToPreviousProject" xml:space="preserve">
     <value>无法返回“{0}”。该项目仍处于加载状态；请选择一个项目以继续。</value>

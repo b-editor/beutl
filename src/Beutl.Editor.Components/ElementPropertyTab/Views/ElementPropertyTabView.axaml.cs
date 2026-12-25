@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls;
+﻿using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -11,6 +12,7 @@ using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.ProjectSystem;
 using Beutl.Services;
+using Beutl.Services.PrimitiveImpls;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.ElementPropertyTab.Views;
@@ -41,6 +43,14 @@ public sealed partial class ElementPropertyTabView : UserControl
     }
 
     private ElementPropertyTabViewModel? ViewModel => DataContext as ElementPropertyTabViewModel;
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        ungroupGesture.Text = GetCommandGestureExtension.GetKeyGesture(typeof(TimelineTabExtension), "timeline.ungroup")?.ToString("p", null);
+    }
+
+    private void UngroupClick(object? sender, RoutedEventArgs e) => ViewModel?.GroupContent.Value?.Ungroup();
 
     private void UnlockClick(object? sender, RoutedEventArgs e) => ViewModel?.Head.Value?.ToggleLocked();
 
@@ -110,8 +120,9 @@ public sealed partial class ElementPropertyTabView : UserControl
         EditFlash.Run(target);
     }
 
-    // While several elements are selected, the object goes into the copy that stands for them, and so into each.
-    private void Drop(object? sender, DragEventArgs e)
+    // While several elements are selected, the object goes into the copy that stands for them, and so into each. Into a
+    // group it goes as an element of its own, but for what works on the content of the group.
+    private async void Drop(object? sender, DragEventArgs e)
     {
         if (e.DataTransfer.TryGetValue(BeutlDataFormats.EngineObject) is { } typeName
             && TypeFormat.ToType(typeName) is { } item
@@ -119,11 +130,16 @@ public sealed partial class ElementPropertyTabView : UserControl
             && vm.DisplayedElement.Value is Element element)
         {
             string? libraryItemId = e.DataTransfer.TryGetValue(BeutlDataFormats.LibraryItemId);
+            e.Handled = true;
+            if (vm.GroupContent.Value is { } group && !item.IsAssignableTo(typeof(IFlowOperator)))
+            {
+                await group.AddAsync(item, libraryItemId);
+                return;
+            }
+
             vm.GetRequiredService<IElementObjectService>()
                 .Add(element, (EngineObject)LibraryItemFactory.CreateInstance(
                     vm.GetService<LibraryService>(), libraryItemId, item));
-
-            e.Handled = true;
         }
     }
 

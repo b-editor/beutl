@@ -1085,6 +1085,21 @@
   <data name="Group_TakeOutOf" xml:space="preserve">
     <value>从“{0}”中移除</value>
   </data>
+  <data name="Group_Content" xml:space="preserve">
+    <value>元素</value>
+  </data>
+  <data name="Group_AddElement" xml:space="preserve">
+    <value>添加元素</value>
+  </data>
+  <data name="Group_SelectElement" xml:space="preserve">
+    <value>选择元素</value>
+  </data>
+  <data name="Group_ShowMore" xml:space="preserve">
+    <value>再显示 {0} 个</value>
+  </data>
+  <data name="Group_Ungroup" xml:space="preserve">
+    <value>取消分组</value>
+  </data>
   <data name="Agree" xml:space="preserve">
     <value>同意</value>
   </data>

@@ -625,10 +625,10 @@ Bạn vẫn có thể mở các bản sao cục bộ.</value>
     <value>Trong phạm vi của {0} không có gì để vẽ. Hãy kéo văn bản, hình khối, hình ảnh hoặc video vào khung của nó trên Timeline.</value>
   </data>
   <data name="FlowInputMissingObject3D" xml:space="preserve">
-    <value>{0} cần một đối tượng 3D. Hãy đặt một đối tượng trên lớp bên dưới để các clip chồng lên nhau. Hãy thêm hoặc bật một Portal trước toán tử này, rồi đặt Số lượng của Portal để bao gồm lớp đó.</value>
+    <value>Trong {0} không có đối tượng 3D nào. Hãy kéo một đối tượng vào khung của nó trên Timeline.</value>
   </data>
   <data name="FlowInputMissingSound" xml:space="preserve">
-    <value>{0} cần một đối tượng âm thanh. Hãy đặt một đối tượng trên lớp bên dưới để các clip chồng lên nhau. Hãy thêm hoặc bật một Portal trước toán tử này, rồi đặt Số lượng của Portal để bao gồm lớp đó.</value>
+    <value>Trong {0} không có âm thanh nào. Hãy kéo một âm thanh vào khung của nó trên Timeline.</value>
   </data>
   <data name="CouldNotReturnToPreviousProject" xml:space="preserve">
     <value>Không thể quay lại '{0}'. Nó vẫn đang được tải; hãy chọn một dự án để tiếp tục.</value>

@@ -49,7 +49,10 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
     {
         _editorContext = editorContext;
         HasSeveralObjects = Items.CollectionChangedAsObservable()
-            .Select(_ => Items.Count > 1)
+            .Select(_ => Items.Count == 0
+                ? Observable.Return(false)
+                : Items.Select(item => item.IsInPanel).CombineLatest(shown => shown.Count(isShown => isShown) > 1))
+            .Switch()
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
         SearchText = SearchInput.Select(input => input?.Trim() ?? "")
@@ -100,6 +103,16 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
                 var last = Items.LastOrDefault(item => item.IsShown.Value);
                 foreach (var item in Items)
                     item.IsLastShown.Value = item == last;
+            })
+            .DisposeWith(_disposables);
+        Items.CollectionChangedAsObservable()
+            .Select(_ => Items.Select(item => item.IsInPanel).CombineLatest())
+            .Switch()
+            .Subscribe(_ =>
+            {
+                var first = Items.FirstOrDefault(item => item.IsInPanel.Value);
+                foreach (var item in Items)
+                    item.IsFirstInPanel.Value = item == first;
             })
             .DisposeWith(_disposables);
 
@@ -192,7 +205,11 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
         _disposable1?.Dispose();
         _disposable1 = null;
         ElementHeadViewModel? previousHead = Head.Value;
-        Head.Value = _stateOwner is null ? null : new ElementHeadViewModel(_stateOwner, this);
+        Head.Value = _stateOwner is null
+            ? null
+            : new ElementHeadViewModel(
+                _stateOwner, this,
+                GroupContent.Select(content => content?.CountText ?? Observable.ReturnThenNever<string?>(null)).Switch());
         previousHead?.Dispose();
         ClearItems();
         if (element != null)
@@ -201,10 +218,35 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
             if (_stateOwner != null)
                 RestoreState(_stateOwner, newItems);
 
+            ShowGroup(newItems);
             Items.AddRange(newItems);
-            _disposable1 = element.Objects.CollectionChangedAsObservable()
-                .Subscribe(OnObjectsChanged);
+            _disposable1 = new CompositeDisposable(
+                element.Objects.CollectionChangedAsObservable().Subscribe(OnObjectsChanged),
+                Observable.FromEventPattern(h => element.Edited += h, h => element.Edited -= h).Subscribe(_ => ShowGroup(Items)));
         }
+        else
+        {
+            ShowGroup([]);
+        }
+    }
+
+    // A group has the list of its content in place of the portals that bring it in. An edit can make the element a group,
+    // or no longer one.
+    private void ShowGroup(IReadOnlyCollection<EngineObjectPropertyViewModel> items)
+    {
+        GroupElement? group = DisplayedElement.Value is { } element ? GroupElement.Of(element) : null;
+        foreach (EngineObjectPropertyViewModel item in items)
+            item.IsPartOfGroup.Value = item.Model is PortalObject portal && group?.Covers(portal) == true;
+
+        // What several elements hold is not listed.
+        Element? shown = group is null ? null : _stateOwner;
+        GroupContentViewModel? current = GroupContent.Value;
+        if (current?.Element == shown) return;
+
+        GroupContent.Value = shown is not null && _editorContext.GetService<Scene>() is { } scene
+            ? new GroupContentViewModel(shown, scene, this)
+            : null;
+        current?.Dispose();
     }
 
     // A removed element leaves the tab empty, which also releases the pin.
@@ -288,6 +330,8 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
                 ClearItems();
                 break;
         }
+
+        ShowGroup(Items);
     }
 
     private IEnumerable<EngineObjectPropertyViewModel> CreateItems(IEnumerable<EngineObject> objects)
@@ -322,7 +366,11 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
 
     public CoreList<EngineObjectPropertyViewModel> Items { get; } = [];
 
+    // Whether the panel has a part for each of several objects.
     public ReadOnlyReactivePropertySlim<bool> HasSeveralObjects { get; }
+
+    // What is in the element while the panel shows one group.
+    internal ReactivePropertySlim<GroupContentViewModel?> GroupContent { get; } = new();
 
     // The first line of the panel while it shows one element.
     internal ReactivePropertySlim<ElementHeadViewModel?> Head { get; } = new();
@@ -371,8 +419,8 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
 
             if (!ShowsAllProperties.Value)
             {
-                IPropertyEditorContext? field = item.Fields.Find(target, propertyName);
-                if (field is not null || (ReferenceEquals(target, item.Model) && propertyName is null))
+                IPropertyEditorContext? field = item.IsPartOfGroup.Value ? null : item.Fields.Find(target, propertyName);
+                if (field is not null || (ReferenceEquals(target, item.Model) && propertyName is null && !item.IsPartOfGroup.Value))
                 {
                     RevealRequested.Execute((item, field));
                     return true;
@@ -413,6 +461,8 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
         ClearItems();
         Head.Value?.Dispose();
         Head.Value = null;
+        GroupContent.Value?.Dispose();
+        GroupContent.Value = null;
         MultipleElements.Value?.Dispose();
         MultipleElements.Value = null;
 

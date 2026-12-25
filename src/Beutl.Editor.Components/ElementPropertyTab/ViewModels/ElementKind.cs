@@ -4,6 +4,7 @@ using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics3D;
 using Beutl.ProjectSystem;
+using Reactive.Bindings.Extensions;
 using Icon = FluentIcons.Common.Icon;
 
 namespace Beutl.Editor.Components.ElementPropertyTab.ViewModels;
@@ -16,23 +17,45 @@ internal static class ElementKind
         => element.Objects.FirstOrDefault(obj => obj is not PortalObject) ?? element.Objects.FirstOrDefault();
 
     // The object of an element that has no other, which has no eye of its own then.
-    public static EngineObject? FindOnlyObject(Element element) => element.Objects is [var only] ? only : null;
+    public static EngineObject? FindOnlyObject(Element element)
+    {
+        GroupElement? group = GroupElement.Of(element);
+        return element.Objects.Where(obj => obj is not PortalObject portal || group?.Covers(portal) != true).Take(2).ToArray() is [var only]
+            ? only
+            : null;
+    }
 
     public static string GetName(EngineObject? obj)
         => obj is null ? "" : TypeDisplayHelpers.GetLocalizedName(obj.GetType());
 
-    public static Icon GetIcon(EngineObject? obj) => obj switch
+    // An element without a name goes by what it is.
+    public static string GetLabel(Element element) => GetLabel(element.Name.Value, GetName(FindMainObject(element)));
+
+    public static string GetLabel(string? name, string kind) => string.IsNullOrWhiteSpace(name) ? kind : name;
+
+    public static IObservable<EngineObject?> ObserveMainObject(Element element)
+        => element.Objects.CollectionChangedAsObservable()
+            .Select(_ => 0)
+            .StartWith(0)
+            .Select(_ => FindMainObject(element))
+            .DistinctUntilChanged();
+
+    // How much is in a group.
+    public static string? FormatCount(int count, bool isEmpty) => isEmpty
+        ? Strings.Group_Empty
+        : count > 0 ? string.Format(CultureInfo.CurrentCulture, Strings.Group_Count, count) : null;
+
+    public static Icon GetIcon(EngineObject? obj) => GetGroupIcon(obj) ?? obj switch
     {
         TextBlock => Icon.TextT,
         SourceImage => Icon.Image,
         SourceVideo => Icon.Video,
         SceneDrawable or SceneSound => Icon.MoviesAndTv,
         Sound => Icon.MusicNote2,
-        Scene3D => Icon.Cube,
         HtmlClip => Icon.Globe,
         Shape => Icon.Shapes,
-        DrawableGroup or SoundGroup or DrawableDecorator or PortalObject => Icon.GroupList,
-        DrawableTimeController => Icon.Timer,
+        DrawableGroup => Icon.Group,
+        PortalObject => Icon.GroupList,
         _ => Icon.Square,
     };
 

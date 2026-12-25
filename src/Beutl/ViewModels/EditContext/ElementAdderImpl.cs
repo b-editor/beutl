@@ -401,7 +401,11 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
                         ElementPlacementHelper.StackAboveScene(scene, firstFreeLayer.Value, elements, arrangements[index]);
                     }
 
-                    if (description.PlaceOnSeparateAudioTrack)
+                    if (description.Group is { } group)
+                    {
+                        PutIntoGroup(scene, group, elements);
+                    }
+                    else if (description.PlaceOnSeparateAudioTrack)
                     {
                         audioLayerDelta ??= FindFileImportAudioLayerDelta(scene, itemResults, index);
                         ElementPlacementHelper.MoveTogether(elements, MediaTime.Zero, audioLayerDelta.Value);
@@ -455,6 +459,20 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
         return result;
     }
 
+    private static void PutIntoGroup(Scene scene, Guid group, IReadOnlyList<Element> elements)
+    {
+        int first = elements.Min(element => element.ZIndex.Value);
+        int rows = elements.Max(element => element.ZIndex.Value) - first + 1;
+        if (scene.Children.FirstOrDefault(element => element.Id.Value == group) is not { } holder
+            || GroupElement.Of(holder) is not { } found
+            || GroupRoom.Make(scene, found, rows) is not { } row)
+        {
+            throw new InvalidOperationException("The group that the elements are for is gone or cannot hold them.");
+        }
+
+        ElementPlacementHelper.MoveTogether(elements, MediaTime.Zero, row - first);
+    }
+
     private static int FindFileImportAudioLayerDelta(Scene scene, IReadOnlyList<ElementAddItemResult> items, int firstAudio)
     {
         int requestedLayer = items[firstAudio].Description.Layer;
@@ -488,7 +506,7 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
     // time already avoid any locked destination.
     private static int? FindLockedTargetLayer(Scene scene, ElementDescription description, IEnumerable<int> layers)
     {
-        if (description.StacksAboveScene || description.PlaceOnSeparateAudioTrack) return null;
+        if (description.StacksAboveScene || description.PlaceOnSeparateAudioTrack || description.Group is not null) return null;
 
         foreach (int layer in layers)
         {

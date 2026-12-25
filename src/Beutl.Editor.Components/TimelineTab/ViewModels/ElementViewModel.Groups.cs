@@ -1,5 +1,4 @@
-﻿using System.Globalization;
-using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
+﻿using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Reactive.Bindings;
@@ -33,7 +32,8 @@ public sealed partial class ElementViewModel
     private void InitializeGroupDisplay()
     {
         IsGroup = Group.Select(group => group is not null).ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
-        GroupCountText = Group.Select(FormatGroupCount).ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
+        GroupCountText = Group.Select(group => group is { } box ? ElementKind.FormatCount(box.Count, box.IsEmpty) : null)
+            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
         ShowsFlowInputWarning = _flowInputWarning.CombineLatest(Group,
                 (warning, group) => !string.IsNullOrEmpty(warning) && group is not { ShowsDropRow: true })
             .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
@@ -44,13 +44,6 @@ public sealed partial class ElementViewModel
         IsGroupHighlighted.DisposeWith(_disposables);
         GroupIcon.DisposeWith(_disposables);
     }
-
-    private static string? FormatGroupCount(GroupBoxLayout? group) => group switch
-    {
-        { IsEmpty: true } => Strings.Group_Empty,
-        { Count: > 0 } => string.Format(CultureInfo.CurrentCulture, Strings.Group_Count, group.Value.Count),
-        _ => null,
-    };
 
     internal void ShowGroups(GroupLayout layout)
     {

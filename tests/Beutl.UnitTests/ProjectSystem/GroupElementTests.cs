@@ -59,13 +59,37 @@ public class GroupElementTests
         element.Objects.Add(new DrawableGroup());
         Assert.That(GroupElement.Of(element), Is.Not.Null);
 
-        element.Objects.Add(new PortalObject());
+        PortalObject first = element.Objects.OfType<PortalObject>().Single();
+        element.AddObject(new DrawableDecorator());
+        Assert.That(GroupElement.Of(element)?.Portal, Is.SameAs(first), "what is added to a group works on the group");
+
+        PortalObject second = element.Objects.OfType<PortalObject>().Last();
+        second.Count.Value = 2;
+        Assert.That(GroupElement.Of(element)?.Portal, Is.SameAs(second), "only this one brings something in");
+
+        first.Count.Value = 1;
         Assert.That(GroupElement.Of(element), Is.Null, "each portal takes rows of its own");
 
         element.Objects.Clear();
         element.Objects.Add(new DrawableGroup());
         element.Objects.Add(new PortalObject());
         Assert.That(GroupElement.Of(element), Is.Null, "the object is there before the portal brings anything in");
+    }
+
+    [Test]
+    public void AGroupSpeaksForThePortalsThatOnlyBringItsContentIn()
+    {
+        using var timeline = new GroupTestTimeline("g@0+1 0-5, a@1 0-5");
+        Element element = timeline["g"];
+        element.AddObject(new DrawableDecorator());
+        PortalObject[] portals = [.. element.Objects.OfType<PortalObject>()];
+        GroupElement group = GroupElement.Of(element)!.Value;
+        Assert.That(portals.Select(group.Covers), Is.EqualTo(new[] { true, true }));
+
+        portals[1].Clear.Value = true;
+        Assert.That(group.Covers(portals[1]), Is.False, "it drops what the first one brought in");
+        portals[0].IsEnabled.Value = false;
+        Assert.That(group.Covers(portals[0]), Is.False, "it has to be turned on again somewhere");
     }
 
     [Test]
@@ -80,6 +104,13 @@ public class GroupElementTests
         Assert.That(scene.GroupElements.Select(group => group.Element.Name.Value), Is.EqualTo(new[] { "g", "a" }));
         timeline["a"].Objects.OfType<PortalObject>().Single().Count.Value = 3;
         Assert.That(scene.GroupElements[1].LastLayer, Is.EqualTo(4));
+
+        timeline["a"].AddObject(new DrawableDecorator());
+        PortalObject second = timeline["a"].Objects.OfType<PortalObject>().Last();
+        second.Count.Value = 2;
+        Assert.That(scene.GroupElements.Select(group => group.Element.Name.Value), Is.EqualTo(new[] { "g" }), "two portals take rows");
+        second.Count.Value = 0;
+        Assert.That(scene.GroupElements.Select(group => group.Element.Name.Value), Is.EqualTo(new[] { "g", "a" }));
 
         Element removed = timeline["g"];
         scene.Children.Remove(removed);

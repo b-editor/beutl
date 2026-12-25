@@ -1,5 +1,5 @@
-﻿using System.Globalization;
-using Avalonia.Threading;
+﻿using Avalonia.Threading;
+using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.DependencyInjection;
@@ -48,8 +48,7 @@ public sealed partial class TimelineTabViewModel
 
         void OnEdited(object? sender, EventArgs e)
         {
-            // An element that moves, or comes or goes. Edits of what an element shows leave the groups as they are.
-            if (sender is Element or ProjectSystem.Scene) InvalidateGroups();
+            if (GroupLayout.IsAffectedBy(sender)) InvalidateGroups();
         }
 
         Scene.GroupElementsChanged += OnGroupsChanged;
@@ -139,16 +138,10 @@ public sealed partial class TimelineTabViewModel
         if (GetViewModelFor(next.Group) is { } model) model.IsGroupHighlighted.Value = true;
         string text = next.Joins ? Strings.Group_PutInto : Strings.Group_TakeOutOf;
         GroupChange.Value = new GroupChangeHint(
-            next.Group, string.Format(CultureInfo.CurrentCulture, text, GetDisplayName(next.Group)));
+            next.Group, string.Format(CultureInfo.CurrentCulture, text, ElementKind.GetLabel(next.Group)));
     }
 
     internal void FitGroupToContent(Element group) => GroupService.FitToContent(Scene, group);
-
-    // An element without a name goes by what it is.
-    private static string GetDisplayName(Element element)
-        => !string.IsNullOrWhiteSpace(element.Name.Value)
-            ? element.Name.Value
-            : ElementPropertyTab.ViewModels.ElementKind.GetName(ElementPropertyTab.ViewModels.ElementKind.FindMainObject(element));
 }
 
 internal sealed record GroupChangeHint(Element Group, string Text);

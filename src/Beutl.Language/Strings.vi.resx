@@ -1160,6 +1160,21 @@
   <data name="Group_TakeOutOf" xml:space="preserve">
     <value>Xóa khỏi “{0}”</value>
   </data>
+  <data name="Group_Content" xml:space="preserve">
+    <value>Phần tử</value>
+  </data>
+  <data name="Group_AddElement" xml:space="preserve">
+    <value>Thêm phần tử</value>
+  </data>
+  <data name="Group_SelectElement" xml:space="preserve">
+    <value>Chọn phần tử</value>
+  </data>
+  <data name="Group_ShowMore" xml:space="preserve">
+    <value>Xem thêm {0}</value>
+  </data>
+  <data name="Group_Ungroup" xml:space="preserve">
+    <value>Bỏ nhóm</value>
+  </data>
   <data name="Agree" xml:space="preserve">
     <value>Đồng ý</value>
   </data>

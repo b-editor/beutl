@@ -1085,6 +1085,21 @@
   <data name="Group_TakeOutOf" xml:space="preserve">
     <value>Quitar de «{0}»</value>
   </data>
+  <data name="Group_Content" xml:space="preserve">
+    <value>Elementos</value>
+  </data>
+  <data name="Group_AddElement" xml:space="preserve">
+    <value>Añadir un elemento</value>
+  </data>
+  <data name="Group_SelectElement" xml:space="preserve">
+    <value>Seleccionar elemento</value>
+  </data>
+  <data name="Group_ShowMore" xml:space="preserve">
+    <value>Mostrar {0} más</value>
+  </data>
+  <data name="Group_Ungroup" xml:space="preserve">
+    <value>Desagrupar</value>
+  </data>
   <data name="Agree" xml:space="preserve">
     <value>Aceptar</value>
   </data>
