@@ -5,8 +5,6 @@ using Beutl.Api.Services;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.PropertyEditors;
-using Beutl.NodeGraph;
-using Beutl.ProjectSystem;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
@@ -191,27 +189,5 @@ internal sealed class PropertyLinkRow : Panel
         // Most rows never fade, so only those that do get the transition.
         control.Transitions ??= [new DoubleTransition { Property = OpacityProperty, Duration = s_fadeDuration }];
         control.Opacity = FadedOpacity;
-    }
-
-    // The services of the editor that takes the row's place: those of the row's own editor, with the element that holds
-    // the property it edits. The row itself sits in the host's wrapper, so this editor gets none.
-    private sealed class LinkedEditorServices(PropertyEditorViewModel viewModel, CoreObject owner)
-        : IServiceProvider, IPropertyEditorContextVisitor
-    {
-        public object? GetService(Type serviceType)
-        {
-            if (serviceType == typeof(Element))
-                return (owner as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true);
-            if (serviceType == typeof(GraphNode))
-                return (owner as IHierarchical)?.FindHierarchicalParent<GraphNode>(includeSelf: true);
-            if (serviceType == typeof(IPropertyEditorMirror) || serviceType == typeof(IPropertyEditorControlHost))
-                return null;
-
-            return viewModel.GetService(serviceType);
-        }
-
-        public void Visit(IPropertyEditorContext context)
-        {
-        }
     }
 }

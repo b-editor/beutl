@@ -382,8 +382,8 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
                 ShowsAllProperties.Value = true;
             }
 
-            // The search can hide the row.
-            SearchInput.Value = "";
+            // A search that hides the row ends.
+            if (item.FindPropertyEditor(target, propertyName, item.FindRows(SearchText.Value)) is null) SearchInput.Value = "";
             item.IsExpanded.Value = true;
             RevealRequested.Execute((item, item.FindPropertyEditor(target, propertyName)));
             return true;

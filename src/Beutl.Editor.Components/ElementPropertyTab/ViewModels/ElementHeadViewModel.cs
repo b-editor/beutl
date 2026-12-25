@@ -134,6 +134,7 @@ internal sealed class ElementTimeLineViewModel : IDisposable
     private readonly Scene? _scene;
     private readonly IEditorClock? _clock;
     private readonly ElementKeyTimes _keyTimes;
+    private readonly SerialDisposable _pointedKeys = new();
     private PropertyEditorViewModel? _pointed;
 
     public ElementTimeLineViewModel(Element element, IServiceProvider services)
@@ -150,14 +151,8 @@ internal sealed class ElementTimeLineViewModel : IDisposable
                 : _clock.CurrentTime.CombineLatest(element.Start.GetObservable(), MediaTime? (time, start) => time - start))
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
+        _pointedKeys.AddTo(_disposables);
         PointedTimes.AddTo(_disposables);
-        // The field the pointer stays on can get and lose keyframes, as with its button.
-        Times.Skip(1)
-            .Subscribe(_ =>
-            {
-                if (_pointed is { } field) Point(field, isPointed: true);
-            })
-            .AddTo(_disposables);
     }
 
     public IReadOnlyReactiveProperty<IReadOnlyList<MediaTime>> Times => _keyTimes.Times;
@@ -196,21 +191,22 @@ internal sealed class ElementTimeLineViewModel : IDisposable
 
     public void Point(PropertyEditorViewModel field, bool isPointed)
     {
-        if (isPointed)
-        {
-            _pointed = field;
-            PointedTimes.Value = field is { IsDisposed: false } && field.GetAnimation() is { KeyFrames.Count: > 0 } animation
-                ? ReadTimes(animation)
-                : null;
-        }
-        else if (ReferenceEquals(_pointed, field))
-        {
-            _pointed = null;
-            PointedTimes.Value = null;
-        }
+        if (!isPointed && !ReferenceEquals(_pointed, field)) return;
+
+        _pointed = isPointed ? field : null;
+        // The field the pointer stays on can get and lose keyframes, as with its button.
+        _pointedKeys.Disposable = isPointed && !field.IsDisposed && field.PropertyAdapter.GetEngineProperty() is { } property
+            ? AnimationOperations.ObserveChanges(property).Subscribe(_ => ReadPointed())
+            : null;
+        ReadPointed();
     }
 
     public void Dispose() => _disposables.Dispose();
+
+    private void ReadPointed()
+        => PointedTimes.Value = _pointed is { IsDisposed: false } field && field.GetAnimation() is { KeyFrames.Count: > 0 } animation
+            ? ReadTimes(animation)
+            : null;
 
     private MediaTime[] ReadTimes(IKeyFrameAnimation animation)
     {
