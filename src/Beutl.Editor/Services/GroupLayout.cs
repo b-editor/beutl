@@ -122,7 +122,7 @@ internal sealed class GroupLayout
         foreach ((Element element, List<GroupSpan> groups) in holders)
         {
             // For something in a group in a group, the inner one counts. That can reach out of the outer one itself.
-            TimeRange range = drag?.GetPlace(element).Range ?? element.Range;
+            TimeRange range = drag?.GetShownRange(element) ?? element.Range;
             IEnumerable<TimeRange> covered = groups
                 .Where(group => !groups.Any(inner => members[group.Group.Element].Contains(inner.Group.Element)))
                 .Select(group => group.Range);

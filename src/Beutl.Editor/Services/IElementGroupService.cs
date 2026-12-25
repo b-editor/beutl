@@ -27,9 +27,19 @@ internal interface IElementGroupService
     IReadOnlyList<Element> Ungroup(Scene scene, IReadOnlyCollection<Element> elements);
 
     /// <summary>
-    /// Moves the elements in time and into the group, on rows of their own below what is in it. They keep their order.
+    /// Moves the elements in time and into the group, on rows of their own. They keep their order.
     /// </summary>
-    bool PutInto(Scene scene, Element group, IReadOnlyCollection<Element> elements, MediaTime deltaStart);
+    /// <param name="row">The first of the new rows, or null for those below what is in the group.</param>
+    bool PutInto(Scene scene, Element group, IReadOnlyCollection<Element> elements, MediaTime deltaStart, int? row = null);
+
+    /// <summary>
+    /// Finds where the elements go when they are dropped on rows of a group that are taken at that time: into the group, on
+    /// rows that are put in there.
+    /// </summary>
+    /// <param name="anchor">The one of the elements that says which group.</param>
+    /// <returns>Null when they have room, or when no group would hold the anchor.</returns>
+    (Element Group, int Row)? FindTakenRows(
+        Scene scene, IReadOnlyCollection<Element> elements, Element anchor, MediaTime deltaStart, int deltaLayer);
 
     /// <summary>Lets the rows of the group end with its content.</summary>
     bool FitToContent(Scene scene, Element element);

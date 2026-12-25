@@ -2,7 +2,7 @@
 
 namespace Beutl.Editor.Services;
 
-/// <summary>Makes room in a group for something new, right below what is in it.</summary>
+/// <summary>Makes room in a group for something new, or for what comes into it.</summary>
 internal static class GroupRoom
 {
     public static bool CanMake(Scene scene, GroupElement group, IReadOnlySet<Element>? arriving = null)
@@ -22,6 +22,10 @@ internal static class GroupRoom
             holder.Portal.Count.Value = plan.Row + rows - 1 - holder.Layer;
         return plan.Row;
     }
+
+    /// <summary>Whether rows can be put in there for the elements, so that what is on the row and below it moves down.</summary>
+    public static bool CanInsert(Scene scene, int row, int rows, IReadOnlySet<Element> arriving)
+        => (long)row + rows < int.MaxValue && new SceneRowInsertion(scene, row, rows, arriving).CanApply;
 
     /// <summary>
     /// The rows that the elements take, in order. A group among them takes all of its rows, as far as the scene goes.
