@@ -41,20 +41,7 @@ public sealed partial class CreateNewProject : LargeContentDialog
                 .DisposeWith(_bindings);
             SizeEditor.Bind(Vector2Editor<int>.SecondValueProperty, viewModel.Height.ToPropertyBinding(BindingMode.TwoWay))
                 .DisposeWith(_bindings);
-            viewModel.ProposedNameReplaced += OnProposedNameReplaced;
-            _bindings.Add(Disposable.Create(() => viewModel.ProposedNameReplaced -= OnProposedNameReplaced));
-        }
-    }
-
-    // The free name comes once the disk has answered, which can be after the name was selected on opening. A name
-    // selected as a whole stays selected as a whole, so typing still replaces it, and the focus stays where it is.
-    private void OnProposedNameReplaced(string replaced)
-    {
-        // The box holds the longer new name by now, with the selection it had.
-        if (Math.Min(NameBox.SelectionStart, NameBox.SelectionEnd) == 0
-            && Math.Max(NameBox.SelectionStart, NameBox.SelectionEnd) == replaced.Length)
-        {
-            NameBox.SelectAll();
+            _bindings.Add(ProposedNameSelection.Keep(viewModel, NameBox));
         }
     }
 

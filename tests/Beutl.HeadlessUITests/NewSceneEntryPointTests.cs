@@ -158,7 +158,7 @@ public class NewSceneEntryPointTests
             await SettleDialogAsync();
             // The keys reach the dialog, not the window behind, and Enter leaves it open.
             Assert.That(dialog.IsKeyboardFocusWithin, Is.True);
-            PressEnter(window);
+            PressKey(window, PhysicalKey.Enter);
             await SettleDialogAsync();
             Assert.Multiple(() =>
             {
@@ -177,7 +177,7 @@ public class NewSceneEntryPointTests
                 Assert.That(disk.Asked.Where(question => question.OnUIThread), Is.Empty);
             });
 
-            PressEnter(window);
+            PressKey(window, PhysicalKey.Enter);
             await closed.WaitAsync(TimeSpan.FromSeconds(10));
             // One scene, though the dialog also saw the Enter that was pressed while the disk was asked.
             Assert.That(project.Items.OfType<Scene>().Select(scene => scene.Name.Value),
@@ -196,19 +196,115 @@ public class NewSceneEntryPointTests
             HeadlessTestHelpers.Settle();
             await TestReset.ResetShellAsync();
         }
+    }
 
-        static void PressEnter(Window window)
+    // #6170: a click on a label moves the focus nowhere, before the disk answers as after it.
+    [AvaloniaTest]
+    public async Task A_click_on_a_label_leaves_the_focus_where_it_is_while_the_disk_is_asked()
+    {
+        await using HeldSceneDialog scene = await HeldSceneDialog.OpenAsync("new-scene-label");
+
+        // Before the user moves the focus, the click leaves the keys in the dialog.
+        await scene.ClickLabelAsync(Strings.Name);
+        Assert.That(scene.Dialog.IsKeyboardFocusWithin, Is.True);
+
+        // Once the user is in the name box, the click leaves the focus there and the typing goes on.
+        await scene.ClickNameBoxAsync();
+        PressKey(scene.Window, PhysicalKey.End);
+        await scene.ClickLabelAsync(Strings.Name);
+        scene.Window.KeyTextInput("x");
+
+        Assert.Multiple(() =>
         {
-            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-            window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Assert.That(scene.Focused, Is.SameAs(scene.NameBox));
+            Assert.That(scene.ViewModel.Name.Value, Is.EqualTo("Scene1x"));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_click_on_a_label_after_the_answer_leaves_the_typing_in_the_name_box()
+    {
+        await using HeldSceneDialog scene = await HeldSceneDialog.OpenAsync("new-scene-label-after");
+        await scene.AnswerAsync();
+
+        await scene.ClickNameBoxAsync();
+        PressKey(scene.Window, PhysicalKey.End);
+        await scene.ClickLabelAsync(Strings.Name);
+        scene.Window.KeyTextInput("x");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(scene.Focused, Is.SameAs(scene.NameBox));
+            Assert.That(scene.ViewModel.Name.Value, Is.EqualTo("Scene1x"));
+        });
+    }
+
+    // Tab and Shift+Tab keep the keys in the dialog while the disk is asked, so Enter presses nothing behind it.
+    [AvaloniaTest]
+    [TestCase(RawInputModifiers.None)]
+    [TestCase(RawInputModifiers.Shift)]
+    public async Task Tab_keeps_the_keys_in_the_dialog_while_the_disk_is_asked(RawInputModifiers modifiers)
+    {
+        await using HeldSceneDialog scene = await HeldSceneDialog.OpenAsync("new-scene-tab");
+        int behindClicks = 0;
+        scene.Behind.Click += (_, _) => behindClicks++;
+
+        PressKey(scene.Window, PhysicalKey.Tab, modifiers);
+        bool keptInTheDialog = scene.Dialog.IsKeyboardFocusWithin;
+        PressKey(scene.Window, PhysicalKey.Enter);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(keptInTheDialog, Is.True);
+            Assert.That(behindClicks, Is.Zero);
+        });
+    }
+
+    // #6170: the free name can come after the user tabbed into the name box, which selects the name.
+    [AvaloniaTest]
+    public async Task A_name_selected_as_a_whole_stays_selected_when_the_free_one_replaces_it()
+    {
+        // The free name, Scene10, is longer than the proposed one.
+        await using HeldSceneDialog scene = await HeldSceneDialog.OpenAsync(
+            "new-scene-selected", [.. Enumerable.Range(1, 9).Select(number => $"Scene{number}")]);
+        PressKey(scene.Window, PhysicalKey.Tab);
+        Assert.That(scene.NameBox.SelectedText, Is.EqualTo("Scene1"));
+
+        await scene.AnswerAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(scene.NameBox.SelectedText, Is.EqualTo("Scene10"));
+            Assert.That(scene.Focused, Is.SameAs(scene.NameBox));
+        });
+        scene.Window.KeyTextInput("mine");
+        Assert.That(scene.ViewModel.Name.Value, Is.EqualTo("mine"));
+    }
+
+    // Another window takes the keys and gives them back to what had them, which must still be able to take them.
+    [AvaloniaTest]
+    public async Task The_keys_come_back_to_the_dialog_after_another_window_while_the_disk_is_asked()
+    {
+        await using HeldSceneDialog scene = await HeldSceneDialog.OpenAsync("new-scene-other-window");
+        var field = new TextBox();
+        var other = new Window { Width = 300, Height = 200, Content = field };
+        try
+        {
+            other.Show();
             HeadlessTestHelpers.Settle();
-        }
+            field.Focus();
+            Assert.That(scene.Dialog.IsKeyboardFocusWithin, Is.False);
 
-        static async Task SettleDialogAsync()
+            scene.Window.Activate();
+            HeadlessTestHelpers.Settle();
+
+            Assert.That(scene.Dialog.IsKeyboardFocusWithin, Is.True);
+            PressKey(scene.Window, PhysicalKey.Escape);
+            await scene.Closed.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        finally
         {
-            HeadlessTestHelpers.Render(4);
-            await Task.Delay(300);
-            HeadlessTestHelpers.Render(4);
+            other.Close();
         }
     }
 
@@ -375,4 +471,108 @@ public class NewSceneEntryPointTests
 
     private static NativeMenuItem FindMenuItem(NativeMenu menu, string header)
         => menu.Items.OfType<NativeMenuItem>().First(item => item.Header == header);
+
+    private static void PressKey(TopLevel topLevel, PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        topLevel.KeyPressQwerty(key, modifiers);
+        topLevel.KeyReleaseQwerty(key, modifiers);
+        HeadlessTestHelpers.Settle();
+    }
+
+    private static async Task SettleDialogAsync()
+    {
+        HeadlessTestHelpers.Render(4);
+        await Task.Delay(300);
+        HeadlessTestHelpers.Render(4);
+    }
+
+    // The new scene dialog of a new project, opened over a button while the disk has yet to answer.
+    private sealed class HeldSceneDialog : IAsyncDisposable
+    {
+        private readonly HeldDisk _disk = new();
+
+        private HeldSceneDialog(Project project)
+        {
+            Window = new Window { Width = 800, Height = 720, Content = Behind };
+            Window.Show();
+            Behind.Focus();
+            ViewModel = new CreateNewSceneViewModel(TestShell.Project, TestShell.Editor, _disk.Exists);
+            Dialog = new CreateNewScene { DataContext = ViewModel };
+            Closed = Dialog.ShowAsync(Window);
+        }
+
+        // Behind the dialog, as the editor is: it has the focus when the dialog opens.
+        public Button Behind { get; } = new();
+
+        public Window Window { get; }
+
+        public CreateNewSceneViewModel ViewModel { get; }
+
+        public CreateNewScene Dialog { get; }
+
+        public Task<FAContentDialogResult> Closed { get; }
+
+        public TextBox NameBox { get; private set; } = null!;
+
+        public IInputElement? Focused => Window.FocusManager!.GetFocusedElement();
+
+        // folders are made in the project's folder first, where the new scene's folder goes.
+        public static async Task<HeldSceneDialog> OpenAsync(string name, params string[] folders)
+        {
+            await TestReset.ResetShellAsync();
+            Project project = await TestShell.CreateProjectAsync(name);
+            foreach (string folder in folders)
+                Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(project.Uri!.LocalPath)!, folder));
+
+            var scene = new HeldSceneDialog(project);
+            await SettleDialogAsync();
+            scene.NameBox = scene.Dialog.GetVisualDescendants().OfType<TextBox>()
+                .Single(box => box.Text == scene.ViewModel.Name.Value);
+            return scene;
+        }
+
+        // Clicks on the letters of the label: the rest of its width lets the click through to what is behind.
+        public Task ClickLabelAsync(string text)
+        {
+            TextBlock label = Dialog.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Text == text);
+            return ClickAsync(label, new Point(3, label.Bounds.Height / 2));
+        }
+
+        public Task ClickNameBoxAsync()
+            => ClickAsync(NameBox, new Point(NameBox.Bounds.Width / 2, NameBox.Bounds.Height / 2));
+
+        // Lets the disk answer, and waits until the answer has been applied.
+        public async Task AnswerAsync()
+        {
+            _disk.Release();
+            await ViewModel.Checking.WaitAsync(TimeSpan.FromSeconds(10));
+            HeadlessTestHelpers.Settle();
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            _disk.Release();
+            if (!Closed.IsCompleted)
+                Dialog.Hide();
+            await Closed;
+            Window.Close();
+            _disk.Dispose();
+            HeadlessTestHelpers.Settle();
+            await TestReset.ResetShellAsync();
+        }
+
+        // Clicks once the control is what a press there would hit, which the dialog coming in can put off.
+        private async Task ClickAsync(Control control, Point at)
+        {
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return Window.InputHitTest(control.TranslatePoint(at, Window)!.Value) is Visual hit
+                           && (hit == control || control.IsVisualAncestorOf(hit));
+                },
+                message: $"The {control.GetType().Name} was never hit.");
+            HeadlessTestHelpers.Click(control, at);
+        }
+    }
 }

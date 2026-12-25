@@ -874,7 +874,13 @@ public class CreateNewProjectDialogTests
             // The height box leaves Enter to the dialog, which the name box and a template card keep for themselves.
             TextBox height = shown.Dialog.GetVisualDescendants().OfType<TextBox>()
                 .Single(box => box.Name == "PART_InnerSecondTextBox");
-            void Act(int template)
+            // Nothing is created either way when the gesture never arrives, so what reaches the dialog is counted.
+            int reached = 0;
+            if (gesture == "Enter")
+                shown.Dialog.PrimaryButtonClick += (_, _) => reached++;
+            else
+                shown.Dialog.AddHandler(InputElement.DoubleTappedEvent, (_, _) => reached++, handledEventsToo: true);
+            async Task ActAsync(int template)
             {
                 if (gesture == "Enter")
                 {
@@ -883,16 +889,15 @@ public class CreateNewProjectDialogTests
                 }
                 else
                 {
-                    Control card = templates.ContainerFromIndex(template)!;
-                    HeadlessTestHelpers.Click(card, ticks: 0);
-                    HeadlessTestHelpers.Click(card, ticks: 0);
+                    await DoubleClickAsync(shown.Window, templates.ContainerFromIndex(template)!);
                 }
             }
 
-            Act(template: 1);
+            await ActAsync(template: 1);
             await SettleDialogAsync();
             Assert.Multiple(() =>
             {
+                Assert.That(reached, Is.EqualTo(1));
                 Assert.That(shown.Closed.IsCompleted, Is.False);
                 Assert.That(shown.Dialog.IsVisible, Is.True);
                 Assert.That(TestShell.Project.CurrentProject.Value, Is.Null);
@@ -901,8 +906,8 @@ public class CreateNewProjectDialogTests
 
             disk.Release();
             await AnsweredAsync(viewModel);
-            // Another card, so that this double click does not continue the one before it.
-            Act(template: 2);
+            // Another card, which the double click selects and then creates from.
+            await ActAsync(template: 2);
 
             await shown.Closed.WaitAsync(s_answerTimeout);
             await HeadlessTestHelpers.WaitUntilAsync(() => TestShell.Project.CurrentProject.Value is not null);
@@ -940,6 +945,26 @@ public class CreateNewProjectDialogTests
 
     private static object? NameError(NewDocumentViewModel viewModel)
         => viewModel.Name.GetErrors(null)?.Cast<object>().Single();
+
+    // The first press on a card selects it, which draws and can take longer than the double-click window (500 ms by
+    // default), so it is made apart, and the double click follows once that window has passed.
+    private static async Task DoubleClickAsync(Window window, Control control)
+    {
+        Point point = HeadlessTestHelpers.Center(control, window);
+        window.MouseMove(point);
+        Press();
+        HeadlessTestHelpers.Settle(4);
+        await Task.Delay(1000);
+        Press();
+        Press();
+        HeadlessTestHelpers.Settle(4);
+
+        void Press()
+        {
+            window.MouseDown(point, MouseButton.Left);
+            window.MouseUp(point, MouseButton.Left);
+        }
+    }
 
     private static void PressKey(TopLevel topLevel, PhysicalKey key)
     {
