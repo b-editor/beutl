@@ -2,6 +2,7 @@
 using Avalonia.Controls.Recycling;
 using Beutl.Configuration;
 using Beutl.Editor.Components.DockLayoutTab;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.WebBrowserTab;
 using Beutl.Logging;
 using Beutl.ProjectSystem;
@@ -167,7 +168,9 @@ public class BeutlDockFactory(EditViewModel editViewModel) : Factory
         // Empty, so it takes no room until a tool opens there, such as the properties of a selected element.
         var rightDock = CreateAnchoredDock(DockAnchor.Right);
 
-        // Preview over timeline
+        // Preview over timeline = 3 : 2
+        playerDock.Proportion = 0.6;
+        bottomDock.Proportion = 0.4;
         var previewColumn = CreateProportionalDock();
         previewColumn.Id = DockIds.PreviewColumn;
         previewColumn.Orientation = Orientation.Vertical;
@@ -176,9 +179,15 @@ public class BeutlDockFactory(EditViewModel editViewModel) : Factory
             CreateProportionalDockSplitter(),
             bottomDock);
 
-        // Agent : preview column = 1 : 2, with the empty right dock sharing nothing while it is collapsed.
-        leftDock.Proportion = 1.0 / 3;
-        previewColumn.Proportion = 2.0 / 3;
+        // The empty right dock shares nothing with the agent and the preview column while it is collapsed.
+        double windowWidth = ((IEditorWindowHost)editViewModel).Window?.ClientSize.Width ?? 0;
+        // A scene in a window of its own has no project list.
+        double projectListWidth = editViewModel.EditorService.FindDetached(editViewModel) is null
+            ? GetProjectListWidth(windowWidth, editViewModel.GetRequiredService<GlobalConfiguration>().ViewConfig)
+            : 0;
+        double agentShare = BuiltInDockLayouts.GetAgentShare(windowWidth, projectListWidth);
+        leftDock.Proportion = agentShare;
+        previewColumn.Proportion = 1 - agentShare;
 
         var root = CreateProportionalDock();
         root.Id = DockIds.RootSplit;
@@ -193,6 +202,11 @@ public class BeutlDockFactory(EditViewModel editViewModel) : Factory
 
         return CreateEditorRootDock(root);
     }
+
+    // How much of a main window this wide the open project list takes from the editor. In a narrow one it opens over the
+    // editor and takes nothing.
+    internal static double GetProjectListWidth(double windowWidth, ViewConfig viewConfig)
+        => windowWidth < ProjectListViewModel.AutoHideWidth ? 0 : viewConfig.ProjectListWidth.Value;
 
     private IToolDock CreatePlayerDock()
     {

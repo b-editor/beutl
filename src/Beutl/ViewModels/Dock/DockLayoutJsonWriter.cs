@@ -1,4 +1,5 @@
 ﻿using System.Text.Json.Nodes;
+using Beutl.Editor.Components.Helpers;
 using Dock.Model.Controls;
 using Dock.Model.Core;
 
@@ -149,6 +150,10 @@ internal static class DockLayoutJsonWriter
         if (includeToolState)
         {
             ctx.WriteToJson(obj);
+        }
+        else if (ctx is IToolLayoutState layout)
+        {
+            layout.WriteLayout(obj);
         }
 
         return obj;

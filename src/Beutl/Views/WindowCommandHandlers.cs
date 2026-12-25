@@ -64,7 +64,8 @@ internal sealed partial class WindowCommandHandlers : IDisposable
             dialog.DataContext = new CreateNewProjectViewModel(
                 _main.ProjectService,
                 _main.VersionControl, _main.Configuration,
-                templateLibrary: ProjectTemplateLibrary.CreateDefault());
+                templateLibrary: ProjectTemplateLibrary.CreateDefault(),
+                windowWidth: _main.EditorService.Window?.ClientSize.Width ?? 0);
             await ShowDialogAsync(dialog);
         }).AddTo(_disposables);
 

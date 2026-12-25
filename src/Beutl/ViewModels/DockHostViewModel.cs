@@ -248,6 +248,8 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
                         .FirstOrDefault(e => e.GetType() == extensionType) is { } ext)
                 {
                     OpenToolTabFromExtension(ext, Factory.GetAnchoredDock(anchor) ?? fallback);
+                    if (FindToolContext(extensionType) is { } tool)
+                        BuiltInDockLayouts.SetUpTool(builtIn, tool);
                 }
             }
         }
@@ -464,7 +466,8 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
     /// </summary>
     /// <remarks>
     /// Per-tool state (selected element ids, search text, ...) is dropped; it belongs to the scene
-    /// it was captured from.
+    /// it was captured from. Only what a tool has of the layout itself stays, such as the width of the
+    /// timeline's layer headers.
     /// </remarks>
     public JsonObject CaptureLayout()
     {
@@ -512,7 +515,8 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
         IRootDock restored;
         // Collects every tool built during the walk, so a mid-walk failure can dispose them.
         var built = new List<BeutlToolDockable>();
-        // A saved layout carries no tool state (see CaptureLayout), so the readers must be skipped.
+        // A saved layout carries only the layout's part of a tool's state (see CaptureLayout), so the readers must
+        // be skipped.
         var reader = new DockLayoutJsonReader(
             Factory, _editViewModel, _logger, _sceneId, built, restoringArrangementOnly: true);
         try

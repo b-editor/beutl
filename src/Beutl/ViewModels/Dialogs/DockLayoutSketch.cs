@@ -37,15 +37,15 @@ public static class DockLayoutSketch
 
     /// <summary>
     /// The arrangement BeutlDockFactory makes for <paramref name="layout"/>, with the project list when the layout
-    /// has it open.
+    /// has it open. The agent layout gives the agent <paramref name="agentShare"/> of the width.
     /// </summary>
-    public static DockSketchNode For(BuiltInDockLayout layout)
+    public static DockSketchNode For(BuiltInDockLayout layout, double agentShare)
     {
-        DockSketchNode docks = DocksFor(layout);
+        DockSketchNode docks = DocksFor(layout, agentShare);
         return BuiltInDockLayouts.ShowsProjectList(layout) ? WithProjectList(docks) : docks;
     }
 
-    private static DockSketchNode DocksFor(BuiltInDockLayout layout) => layout switch
+    private static DockSketchNode DocksFor(BuiltInDockLayout layout, double agentShare) => layout switch
     {
         // Preview : tools column = 1 : 2, the tools row over the timeline.
         BuiltInDockLayout.Portrait => Split(true, 1,
@@ -53,10 +53,10 @@ public static class DockLayoutSketch
             Split(false, 2,
                 Split(true, 1, Pane(DockSketchPaneKind.Tools, 1), Pane(DockSketchPaneKind.Tools, 1)),
                 Pane(DockSketchPaneKind.Timeline, 1))),
-        // The empty right dock takes no room.
+        // Preview over timeline = 3 : 2. The empty right dock takes no room.
         BuiltInDockLayout.Agent => Split(true, 1,
-            Pane(DockSketchPaneKind.Agent, 1),
-            Split(false, 2, Pane(DockSketchPaneKind.Preview, 1), Pane(DockSketchPaneKind.Timeline, 1))),
+            Pane(DockSketchPaneKind.Agent, agentShare),
+            Split(false, 1 - agentShare, Pane(DockSketchPaneKind.Preview, 3), Pane(DockSketchPaneKind.Timeline, 2))),
         _ => Split(false, 1,
             Split(true, 0.5,
                 Pane(DockSketchPaneKind.Tools, 0.25),

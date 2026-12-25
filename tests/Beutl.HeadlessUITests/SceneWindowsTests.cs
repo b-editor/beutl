@@ -10,6 +10,7 @@ using Avalonia.VisualTree;
 using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
+using Beutl.Extensibility;
 using Beutl.Language;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -479,7 +480,8 @@ public sealed class SceneWindowsTests
         HeadlessTestHelpers.Settle();
     }
 
-    // A dock layout applied in the window of a scene leaves the project list of the main window as it is.
+    // A dock layout applied in the window of a scene leaves the project list of the main window as it is. That window has no
+    // list beside its editor, so the agent layout halves it between the agent and the preview.
     [AvaloniaTest]
     public async Task A_layout_in_the_scene_window_leaves_the_project_list_alone()
     {
@@ -496,6 +498,8 @@ public sealed class SceneWindowsTests
 
         Assert.That(setup.Main.ProjectList.IsExpanded.Value, Is.False);
         Assert.That(setup.EditorOf(second).DockHost.CaptureLayout().ContainsKey(DockLayoutProjectList.Key), Is.False);
+        Assert.That(withList, Is.EqualTo(BuiltInDockLayout.Agent));
+        Assert.That(setup.EditorOf(second).DockHost.Factory.GetAnchoredDock(DockAnchor.Left)!.Proportion, Is.EqualTo(0.5));
     }
 
     [AvaloniaTest]
