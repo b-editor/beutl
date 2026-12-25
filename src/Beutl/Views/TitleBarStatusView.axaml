@@ -281,6 +281,9 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                <HyperlinkButton Padding="0"
+                                                 Click="OnOpenComponentsClick"
+                                                 Content="{x:Static lang:ComponentStrings.Status_Open}" />
                             </StackPanel>
                         </StackPanel>
 

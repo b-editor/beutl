@@ -374,7 +374,7 @@ public sealed class RuntimeComponentInstaller
             RuntimeComponentFailureKind.Declined,
             Component.AutoInstall == RuntimeComponentAutoInstall.Never
                 ? $"{Component.DisplayName} is not installed. It is only installed when the user asks for it."
-                : $"{Component.DisplayName} is not installed, because its installation was canceled or it was uninstalled. Restart Beutl to have it installed.");
+                : $"{Component.DisplayName} is not installed, because its installation was canceled or it was uninstalled. It can be installed in Beutl's settings.");
 
     private void ForgetFailure()
     {

@@ -152,7 +152,8 @@ public sealed partial class MainViewModel : BasePageViewModel
             AppServices.GetRequiredService<AppUpdateController>().Status,
             AppServices.GetRequiredService<AppUpdateController>().ShowDialog,
             agentWorkspaceHost.ThreadSessions.RunningCount,
-            AppServices.GetRequiredService<RuntimeComponentManager>());
+            AppServices.GetRequiredService<RuntimeComponentManager>(),
+            CreateSettingsDialog);
 
         EditorHost = new EditorHostViewModel(_projectService, _editorService);
         _idleUnloader = new ProjectIdleUnloader(

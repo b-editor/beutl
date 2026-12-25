@@ -176,12 +176,18 @@ public sealed class RuntimeInstallationTests
         int afterOther = notifications.All.Count;
         await installer.InstallAsync(reinstall: false, CancellationToken.None);
         int afterUser = notifications.All.Count;
+        installation.Fail(new RuntimeComponentException("A third one."));
+        using (notifier.Pause())
+            await installer.InstallAsync(reinstall: false, CancellationToken.None);
+        int whilePaused = notifications.All.Count;
+        await installer.EnsureInstalledAsync(CancellationToken.None);
+        int afterPause = notifications.All.Count;
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That((first.Type, first.Title), Is.EqualTo((NotificationType.Error, "FFmpeg")));
             Assert.That(first.Message, Is.EqualTo(string.Format(ComponentStrings.InstallFailed, "No luck.")));
-            Assert.That((afterSame, afterOther, afterUser), Is.EqualTo((1, 2, 3)));
+            Assert.That((afterSame, afterOther, afterUser, whilePaused, afterPause), Is.EqualTo((1, 2, 3, 3, 4)));
         }
 
         installation.Finish();
