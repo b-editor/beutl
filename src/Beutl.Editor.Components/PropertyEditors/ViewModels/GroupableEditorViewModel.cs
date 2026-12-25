@@ -22,6 +22,7 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
 {
     private ReadOnlyReactivePropertySlim<string?>? _summary;
     private ReadOnlyReactivePropertySlim<bool>? _canResetProperties;
+    private ReadOnlyReactivePropertySlim<bool>? _isGroupOff;
 
     protected GroupableEditorViewModel(IPropertyAdapter<T?> property)
         : base(property)
@@ -125,6 +126,12 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
     // Made for the first row that shows it, as well.
     public IReadOnlyReactiveProperty<bool> CanResetProperties => _canResetProperties ??= Properties
         .Select(properties => properties?.Properties.Any(editor => editor is PropertyEditorViewModel or ISharedEditorViewModel) == true)
+        .ToReadOnlyReactivePropertySlim()
+        .DisposeWith(Disposables);
+
+    // Made for the first section that shows it.
+    public IReadOnlyReactiveProperty<bool> IsGroupOff => _isGroupOff ??= Value
+        .CombineLatest(IsEnabled, (value, isEnabled) => value is TGroup && !isEnabled)
         .ToReadOnlyReactivePropertySlim()
         .DisposeWith(Disposables);
 

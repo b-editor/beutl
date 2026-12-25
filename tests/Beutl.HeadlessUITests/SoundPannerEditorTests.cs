@@ -173,7 +173,7 @@ public class SoundPannerEditorTests
     [TestCase(typeof(SourceSound))]
     [TestCase(typeof(SoundGroup))]
     [TestCase(typeof(SceneSound))]
-    public void Volume_and_speed_follow_the_source_and_the_panner_the_effects(Type soundType)
+    public void PannerFollowsAudioEffectsAtTheEndOfSoundPanels(Type soundType)
     {
         var sound = (Sound)Activator.CreateInstance(soundType)!;
         var contexts = new List<IPropertyEditorContext>();
@@ -182,16 +182,16 @@ public class SoundPannerEditorTests
         {
             string[] expected = sound switch
             {
-                SourceSound => [nameof(SourceSound.Source), nameof(Sound.Gain), nameof(Sound.Speed),
-                    nameof(Sound.OffsetPosition), nameof(Sound.Effect), "Panner", nameof(SourceSound.ChannelMap)],
+                SourceSound => [nameof(SourceSound.Source), nameof(SourceSound.ChannelMap), nameof(Sound.OffsetPosition),
+                    nameof(Sound.Gain), nameof(Sound.Speed), nameof(Sound.Effect), "Panner"],
                 SoundGroup => [nameof(SoundGroup.Children), nameof(Sound.Gain), nameof(Sound.Effect), "Panner"],
-                SceneSound => [nameof(SceneSound.ReferencedScene), nameof(Sound.Gain), nameof(Sound.Speed),
-                    nameof(Sound.OffsetPosition), nameof(Sound.Effect), "Panner"],
+                SceneSound => [nameof(SceneSound.ReferencedScene), nameof(Sound.OffsetPosition), nameof(Sound.Gain),
+                    nameof(Sound.Speed), nameof(Sound.Effect), "Panner"],
                 _ => throw new ArgumentOutOfRangeException(nameof(soundType))
             };
             Assert.That(contexts.Select(context => context is SoundPannerViewModel
                 ? "Panner" : ((PropertyEditorViewModel)context).PropertyAdapter.GetEngineProperty()!.Name), Is.EqualTo(expected));
-            Assert.That(contexts.OfType<SoundPannerViewModel>().Single().Sound, Is.SameAs(sound));
+            Assert.That(((SoundPannerViewModel)contexts[^1]).Sound, Is.SameAs(sound));
         }
         finally { foreach (var context in contexts) context.Dispose(); }
     }
