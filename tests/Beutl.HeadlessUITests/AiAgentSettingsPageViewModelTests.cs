@@ -778,6 +778,42 @@ public sealed class AiAgentSettingsPageViewModelTests
         Assert.That(vm.ExternalAgents.Any(row => row.IsInstalled), Is.False);
     }
 
+    // An app started from the Dock does not find the CLI by its name (#6238).
+    [AvaloniaTest]
+    public async Task Claude_code_is_registered_and_removed_with_the_executable_that_beutl_uses()
+    {
+        File.Delete(AgentToolkitInstallManifestStore.GetDefaultPath());
+        string directory = Directory.CreateDirectory(
+            Path.Combine(BeutlHomeIsolation.CurrentHome!, "claude code " + Guid.NewGuid().ToString("N"))).FullName;
+        string claude = Path.Combine(directory, OperatingSystem.IsWindows() ? "claude.cmd" : "claude");
+        File.WriteAllText(claude, OperatingSystem.IsWindows() ? "@exit /b 0" : "#!/bin/sh\n");
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(claude, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var commands = new List<McpCliCommand>();
+        using var vm = new AiAgentSettingsPageViewModel(new AiAgentConfig { ClaudeCodeExecutablePath = { Value = claude } })
+        {
+            RunMcpCli = command =>
+            {
+                commands.Add(command);
+                return Task.FromResult(new McpCliResult(true, 0, ""));
+            },
+        };
+        vm.McpCommand.Value = "beutl-mcp";
+        vm.InstallSkills.Value = vm.InstallSubagents.Value = false;
+
+        await vm.InstallAsync();
+        await vm.UninstallAsync(vm.ExternalAgents.Single(row => row.IsInstalled), ConfirmAll);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(commands.Select(command => command.Arguments[1]),
+                Is.EqualTo(new[] { "remove", "remove", "add", "remove", "remove" }));
+            Assert.That(commands.Select(command => command.Executable), Has.All.EqualTo(claude));
+            // A CLI from npm finds the Node.js beside it only this way.
+            Assert.That(commands.Select(command => command.SearchPath?.Split(Path.PathSeparator)[0]), Has.All.EqualTo(directory));
+        });
+    }
+
     [AvaloniaTest]
     public async Task Uninstall_keeps_commented_json_and_retries_after_manual_removal()
     {

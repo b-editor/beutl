@@ -20,7 +20,6 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
 {
     private static readonly ILogger s_logger = Log.CreateLogger<AiAgentRuntimeSettingsViewModel>();
     private readonly AiAgentConfig _config;
-    private readonly AgentBinaryLocator _locator = new();
     private readonly CompositeDisposable _disposables = [];
     private readonly SerialDisposable _probe = new();
     private readonly Action? _refreshAgentProviders;
@@ -66,6 +65,8 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
         Disposable.Create(() => config.PropertyChanged -= OnConfigPropertyChanged).DisposeWith(_disposables);
     }
 
+    // Finds the CLIs of the providers, and has read the login shell's PATH once it has looked for one.
+    internal AgentBinaryLocator Locator { get; } = new();
     internal IReadOnlyList<AgentPermissionChoiceItem> PermissionChoices { get; } = AgentPermissionChoiceItem.CreateAll();
     internal ReactivePropertySlim<AgentPermissionChoiceItem?> DefaultPermission { get; }
     // The provider, the model and the reasoning effort of new threads.
@@ -159,7 +160,7 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
         if (!_probesProviders)
             return;
 
-        _locator.RefreshSearchPath();
+        Locator.RefreshSearchPath();
         ReloadProviders();
         _refreshAgentProviders?.Invoke();
     }
@@ -223,7 +224,7 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
         IsProbing.Value = true;
         try
         {
-            var probes = await Task.Run(() => Task.WhenAll(providers.Select(provider => _locator.ProbeAsync(provider, ct))), ct);
+            var probes = await Task.Run(() => Task.WhenAll(providers.Select(provider => Locator.ProbeAsync(provider, ct))), ct);
             if (ct.IsCancellationRequested)
                 return;
 
@@ -259,7 +260,7 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
     {
         (string Id, bool? IsSignedIn)[] answers = await Task.WhenAll(probes
             .Where(probe => probe is { IsAvailable: true, IsOutdated: false })
-            .Select(async probe => (probe.Provider.Id, await _locator.CheckAuthenticationAsync(probe, ct).ConfigureAwait(false))));
+            .Select(async probe => (probe.Provider.Id, await Locator.CheckAuthenticationAsync(probe, ct).ConfigureAwait(false))));
         return answers.Where(answer => answer.IsSignedIn == false).Select(answer => answer.Id).ToHashSet(StringComparer.Ordinal);
     }
 

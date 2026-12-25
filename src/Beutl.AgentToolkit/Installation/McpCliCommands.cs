@@ -4,6 +4,9 @@ namespace Beutl.AgentToolkit.Installation;
 
 public sealed record McpCliCommand(string Executable, IReadOnlyList<string> Arguments)
 {
+    /// <summary>The PATH to run the command with, or null for the one of this process.</summary>
+    public string? SearchPath { get; init; }
+
     public string ToDisplayString()
     {
         return string.Join(" ", new[] { Executable }.Concat(Arguments.Select(Quote)));
@@ -88,6 +91,11 @@ public static class McpCliRunner
             foreach (string argument in command.Arguments)
             {
                 startInfo.ArgumentList.Add(argument);
+            }
+
+            if (command.SearchPath is { } searchPath)
+            {
+                startInfo.Environment["PATH"] = searchPath;
             }
 
             using var process = Process.Start(startInfo)

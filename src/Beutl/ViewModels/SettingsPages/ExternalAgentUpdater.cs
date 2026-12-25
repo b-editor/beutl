@@ -1,4 +1,5 @@
-﻿using Beutl.AgentToolkit.Installation;
+﻿using Beutl.Agents;
+using Beutl.AgentToolkit.Installation;
 using Beutl.Configuration;
 
 namespace Beutl.ViewModels.SettingsPages;
@@ -7,11 +8,8 @@ namespace Beutl.ViewModels.SettingsPages;
 // at startup offers.
 internal sealed class ExternalAgentUpdater(AiAgentConfig config, AgentToolkitInstallationManager? installations = null)
 {
-    private readonly AgentToolkitInstallationManager _installations = installations ?? new AgentToolkitInstallationManager
-    {
-        PreferredAgentId = config.AgentId.Value,
-        ExpectsUnrecordedMcp = config.InstallMcp.Value,
-    };
+    private readonly AgentToolkitInstallationManager _installations = installations ?? ExternalAgentInstallations.Create(
+        config, new AgentBinaryLocator(probeVersions: false), command => McpCliRunner.RunAsync(command));
 
     // The names of the agents that have something to update.
     public async Task<IReadOnlyList<string>> FindAsync() => GetNames(await ListAsync());

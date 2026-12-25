@@ -80,12 +80,10 @@ public sealed partial class AiAgentSettingsPageViewModel : IDisposable
         IsInstalling = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
         HasInstalledFiles = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
 
-        _installations = installations ?? new AgentToolkitInstallationManager
-        {
-            PreferredAgentId = config.AgentId.Value,
-            ExpectsUnrecordedMcp = config.InstallMcp.Value,
-            RunMcpCli = registration => RunMcpCli(registration),
-        };
+        RuntimeSettings = new AiAgentRuntimeSettingsViewModel(config, refreshAgentProviders, probesProviders, runtime)
+            .DisposeWith(_disposables);
+        _installations = installations
+                         ?? ExternalAgentInstallations.Create(config, RuntimeSettings.Locator, command => RunMcpCli(command));
 
         RecomputeTargets();
         SubscribeRecompute();
@@ -93,8 +91,6 @@ public sealed partial class AiAgentSettingsPageViewModel : IDisposable
 
         Install = new AsyncReactiveCommand()
             .WithSubscribe(InstallAsync)
-            .DisposeWith(_disposables);
-        RuntimeSettings = new AiAgentRuntimeSettingsViewModel(config, refreshAgentProviders, probesProviders, runtime)
             .DisposeWith(_disposables);
         ExternalAgentsStatus = new ReactivePropertySlim<string>("").DisposeWith(_disposables);
         HasSeveralUpdates = new ReactivePropertySlim<bool>().DisposeWith(_disposables);

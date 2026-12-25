@@ -28,7 +28,7 @@ internal static class AgentRuntimeConfiguration
     {
         List<AgentProviderDescriptor> providers =
         [
-            WithCommand(AgentProviderDescriptor.ClaudeCode, config.ClaudeCodeExecutablePath.Value),
+            GetClaudeCode(config),
             WithCommand(AgentProviderDescriptor.Codex, config.CodexExecutablePath.Value)
         ];
         var ids = providers.Select(provider => provider.Id).ToHashSet(StringComparer.Ordinal);
@@ -47,6 +47,10 @@ internal static class AgentRuntimeConfiguration
         }
         return providers;
     }
+
+    // Claude Code with the executable that the user chose, if any.
+    public static AgentProviderDescriptor GetClaudeCode(AiAgentConfig config)
+        => WithCommand(AgentProviderDescriptor.ClaudeCode, config.ClaudeCodeExecutablePath.Value);
 
     private static AgentProviderDescriptor WithCommand(AgentProviderDescriptor provider, string path)
         => string.IsNullOrWhiteSpace(path) ? provider : provider with { Command = path.Trim() };
