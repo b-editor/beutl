@@ -1736,7 +1736,7 @@ public sealed class ElementSplitSpeedTests
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
         element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
         MediaTime[] times = FramesFrom(MediaTime.Zero, 31, 120, rate);
-        int[] uncut = PresentedParticleCounts(times);
+        int[] uncut = ShownParticleCounts(times);
 
         _service.Split(_harness.Scene, [element], cut);
 
@@ -1745,7 +1745,7 @@ public sealed class ElementSplitSpeedTests
             // The controller samples second 1 until frame 38, before the other element starts.
             Assert.That(uncut[..7], Is.All.EqualTo(0));
             Assert.That(uncut[7..], Is.All.GreaterThan(0));
-            Assert.That(PresentedParticleCounts(times), Is.EqualTo(uncut));
+            Assert.That(ShownParticleCounts(times), Is.EqualTo(uncut));
         });
     }
 
@@ -1867,16 +1867,47 @@ public sealed class ElementSplitSpeedTests
             [.. frames.Select(frame => frame is { Objects.Length: > 0 })]);
     }
 
-    private int[] PresentedParticleCounts(MediaTime[] times)
+    // The counts of the emitter that the split element's controller shows, not of the other element's own.
+    private int[] ShownParticleCounts(MediaTime[] times)
     {
         using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
         return [.. times.Select(time =>
         {
             CompositionFrame frame = compositor.EvaluateGraphics(time);
-            var presenter = SingleResource<DrawablePresenter.Resource>(
+            ParticleEmitter.Resource emitter = SingleResource<ParticleEmitter.Resource>(
                 frame.Objects.OfType<DrawableTimeController.Resource>().Single());
-            return ((ParticleEmitter.Resource)presenter.Target!).GetAliveParticles().Length;
+            return emitter.GetAliveParticles().Length;
         })];
+    }
+
+    // An inner controller that counts from its target's start shows another element's content on that element's clock,
+    // which the cut did not move. One that counts from its own start counts from the back piece's.
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Split_NestedControllerOfAnotherElementsEmitter_ShowsTheParticlesTheUncutElementShowed(bool adjustTimeRange)
+    {
+        PutSceneInAProject();
+        var rate = new Rational(30);
+        MediaTime cut = MediaTime.FromFrames(31, rate);
+        var emitter = CreateEmitter(MediaTime.FromSeconds(3));
+        _harness.AddElement(cut, MediaTime.FromSeconds(3), zIndex: 1).AddObject(emitter);
+        var inner = new DrawableTimeController { AdjustTimeRange = { Value = adjustTimeRange } };
+        inner.Target.Expression = Expression.CreateReference<Drawable>(emitter.Id.Value);
+        var shape = new RectShape { Fill = { Value = new DrawableBrush(inner) } };
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), shape } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 31, 120, rate);
+        int[] uncut = ShownParticleCounts(times);
+
+        _service.Split(_harness.Scene, [element], cut);
+
+        Assert.Multiple(() =>
+        {
+            // The controller samples second 1 until frame 38, before the other element starts.
+            Assert.That(uncut[..7].All(count => count == 0), Is.EqualTo(adjustTimeRange));
+            Assert.That(ShownParticleCounts(times), Is.EqualTo(uncut));
+        });
     }
 
     [Test]

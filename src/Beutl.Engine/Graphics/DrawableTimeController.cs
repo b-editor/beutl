@@ -199,6 +199,14 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
                 context.DisplayTime ??= originalContextTime;
                 context.Time = obj.CalculateTargetTime(context.Time, this, targetDrawable, out bool continuesBeforeStart);
                 context.TimeRemappedTarget = targetDrawable;
+                // Counted from the target's own start, what another element holds runs on that element's clock, which
+                // the cut did not move, so what an outer controller or effect continues stops at this one.
+                if (AdjustTimeRange && targetDrawable != null && previousRemappedTarget != null
+                    && !ReferenceEquals(FlowNode.GetClipOwner(targetDrawable), FlowNode.GetClipOwner(previousRemappedTarget)))
+                {
+                    context.ContinuesBeforeStart = false;
+                }
+
                 context.ContinuesBeforeStart |= continuesBeforeStart;
                 bool changed = false;
                 if (_flowTarget != null)
