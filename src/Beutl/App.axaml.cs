@@ -69,6 +69,7 @@ public sealed class App : Application
     // The software that is installed while Beutl runs, such as the browser that draws HTML clips.
     private readonly RuntimeComponentManager _components = new();
     private readonly RuntimeComponentNotifier _componentNotifier;
+    private readonly ExtensionComponentRecorder _componentRecorder;
     // Those of the application, which show in the window used last. Each main window has its own.
     private readonly INotificationService _notifications;
     private readonly AppUpdateController _appUpdateController;
@@ -94,6 +95,7 @@ public sealed class App : Application
         _tutorialService = new TutorialServiceHandler(configuration.TutorialConfig, () => _runtime?.LastUsedWindow);
         _appUpdateController = new AppUpdateController(configuration.UpdateConfig, _notifications, () => _runtime);
         _componentNotifier = new RuntimeComponentNotifier(_components, _notifications);
+        _componentRecorder = new ExtensionComponentRecorder(_components, BeutlEnvironment.GetHomeDirectoryPath());
         _components.Register(new NodeComponent());
         _decoders = new DecoderRegistry(configuration.ExtensionConfig)
         {
@@ -288,6 +290,7 @@ public sealed class App : Application
                 windows.Dispose();
                 _appServices.Dispose();
                 _componentNotifier.Dispose();
+                _componentRecorder.Dispose();
                 _components.Dispose();
                 _sharedMediaFolderService.Dispose();
                 _sharedMediaRepositoryService.Dispose();

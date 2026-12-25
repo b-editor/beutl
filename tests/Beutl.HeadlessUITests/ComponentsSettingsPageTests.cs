@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using Beutl.Api.Services;
 using Beutl.Controls.Styling.Themes;
 using Beutl.Extensibility;
 using Beutl.Language;
@@ -150,6 +151,66 @@ public sealed class ComponentsSettingsPageTests
         Assert.That((whileShown, notifications.All.Count), Is.EqualTo((0, 1)));
     }
 
+    [AvaloniaTest]
+    public async Task What_an_uninstalled_extension_left_can_be_removed()
+    {
+        var extension = new ToolExtension(Path.Combine(_home, "tool"));
+        ExtensionGuard.SetPackage(extension, new LocalPackage { Name = "Test.Tool" });
+        var context = new ExtensionContext(new Beutl.Editor.Services.EditorServiceRegistry().Add(() => _components));
+        using var recorder = new ExtensionComponentRecorder(_components, _home);
+        extension.Load(context);
+        await _components.Find("tool")!.InstallAsync(reinstall: false, CancellationToken.None);
+        await HeadlessTestHelpers.WaitUntilAsync(() => _components.Records.GetInstalled().Count == 1);
+        bool isPackageInstalled = true;
+        using var page = new ComponentsSettingsPageViewModel(_components, _ => isPackageInstalled);
+        Assert.That(page.Sections.Value.Single().Title, Is.EqualTo(ComponentStrings.Extensions));
+        Assert.That((await SingleRowAsync(page)).Display.Value.Detail, Does.StartWith("A tool · 1.0"), "The extension that uses it is named.");
+
+        extension.Unload(context);
+        await HeadlessTestHelpers.WaitUntilAsync(() => page.Sections.Value.Length == 0, message: "One that is only turned off needs it again.");
+        isPackageInstalled = false;
+        using var next = new ComponentsSettingsPageViewModel(_components, _ => isPackageInstalled);
+        ComponentRowViewModel row = await SingleRowAsync(next);
+        Assert.That((row.Installation.Name, row.Display.Value.State, row.Display.Value.Action, row.Display.Value.HasMenu),
+            Is.EqualTo(("Tool", ComponentRowState.Unused, Strings.Delete, false)));
+
+        row.Act();
+        await HeadlessTestHelpers.WaitUntilAsync(() => next.Sections.Value.Length == 0);
+        Assert.That(Directory.Exists(Path.Combine(_home, "tool")), Is.False);
+        Assert.That(_components.Records.GetInstalled(), Is.Empty);
+    }
+
+    // Nothing says when its developer does not need it any more.
+    [AvaloniaTest]
+    public async Task What_an_extension_in_the_folder_of_its_developer_installs_is_not_remembered()
+    {
+        var extension = new ToolExtension(Path.Combine(_home, "tool"));
+        ExtensionGuard.SetPackage(extension, new LocalPackage { Name = "Test.Tool", SideLoad = true });
+        using var recorder = new ExtensionComponentRecorder(_components, _home);
+        extension.Load(new ExtensionContext(new Beutl.Editor.Services.EditorServiceRegistry().Add(() => _components)));
+
+        await _components.Find("tool")!.InstallAsync(reinstall: false, CancellationToken.None);
+        // That of another would be remembered by now.
+        await Task.Delay(100);
+
+        Assert.That(_components.Records.GetInstalled(), Is.Empty);
+    }
+
+    // The settings would offer to delete it.
+    [AvaloniaTest]
+    public async Task The_home_itself_is_not_remembered_as_what_an_extension_installed()
+    {
+        var extension = new ToolExtension(_home);
+        ExtensionGuard.SetPackage(extension, new LocalPackage { Name = "Test.Tool" });
+        using var recorder = new ExtensionComponentRecorder(_components, _home + Path.DirectorySeparatorChar);
+        extension.Load(new ExtensionContext(new Beutl.Editor.Services.EditorServiceRegistry().Add(() => _components)));
+
+        await _components.Find("tool")!.InstallAsync(reinstall: false, CancellationToken.None);
+        await Task.Delay(100);
+
+        Assert.That(_components.Records.GetInstalled(), Is.Empty);
+    }
+
     // Pictures of every state for BEUTL_HEADLESS_CAPTURE_DIR, and what holds of all of them.
     [AvaloniaTest]
     public async Task The_page_shows_every_state()
@@ -232,7 +293,7 @@ public sealed class ComponentsSettingsPageTests
         }
     }
 
-    private ComponentsSettingsPageViewModel CreatePage(RuntimeComponentNotifier? notifier = null) => new(_components, notifier);
+    private ComponentsSettingsPageViewModel CreatePage(RuntimeComponentNotifier? notifier = null) => new(_components, _ => false, notifier);
 
     private FakeComponent Add(string name, string? purpose = null, long size = 0, string icon = "PuzzlePiece",
         RuntimeComponentAutoInstall when = RuntimeComponentAutoInstall.WhenNeeded, Extension? owner = null)
@@ -260,6 +321,13 @@ public sealed class ComponentsSettingsPageTests
 
     private static Task RefreshedAsync(ComponentsSettingsPageViewModel page)
         => Task.WhenAll(page.Sections.Value.SelectMany(section => section.Rows).Select(row => row.Refreshing));
+
+    private sealed class ToolExtension(string directory) : RuntimeComponentExtension
+    {
+        public override string DisplayName => "A tool";
+
+        public override RuntimeComponent GetComponent() => new FakeComponent(directory, "tool") { Name = "Tool" };
+    }
 
     private sealed class NamedExtension(string name) : Extension
     {

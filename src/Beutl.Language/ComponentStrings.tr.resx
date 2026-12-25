@@ -18,6 +18,8 @@
   <data name="Failed" xml:space="preserve"><value>Başarısız</value></data>
   <data name="FromSystem" xml:space="preserve"><value>Sistemdeki kullanılıyor</value></data>
   <data name="Unsupported" xml:space="preserve"><value>Bu bilgisayarda kullanılamaz</value></data>
+  <data name="Unused" xml:space="preserve"><value>Kullanılmıyor</value></data>
+  <data name="ExtensionUninstalled" xml:space="preserve"><value>Eklentisi kaldırıldı</value></data>
   <data name="Reinstall" xml:space="preserve"><value>Yeniden kur</value></data>
   <data name="Uninstalling" xml:space="preserve"><value>Kaldırılıyor…</value></data>
   <data name="Actions" xml:space="preserve"><value>Diğer işlemler</value></data>

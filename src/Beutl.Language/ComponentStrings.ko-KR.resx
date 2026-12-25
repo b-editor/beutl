@@ -18,6 +18,8 @@
   <data name="Failed" xml:space="preserve"><value>실패</value></data>
   <data name="FromSystem" xml:space="preserve"><value>시스템의 것을 사용</value></data>
   <data name="Unsupported" xml:space="preserve"><value>이 PC에서는 사용할 수 없음</value></data>
+  <data name="Unused" xml:space="preserve"><value>사용 안 함</value></data>
+  <data name="ExtensionUninstalled" xml:space="preserve"><value>확장이 제거됨</value></data>
   <data name="Reinstall" xml:space="preserve"><value>다시 설치</value></data>
   <data name="Uninstalling" xml:space="preserve"><value>제거 중…</value></data>
   <data name="Actions" xml:space="preserve"><value>추가 작업</value></data>

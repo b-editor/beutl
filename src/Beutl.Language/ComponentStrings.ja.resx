@@ -18,6 +18,8 @@
   <data name="Failed" xml:space="preserve"><value>失敗</value></data>
   <data name="FromSystem" xml:space="preserve"><value>システムのものを使用</value></data>
   <data name="Unsupported" xml:space="preserve"><value>この PC では使えません</value></data>
+  <data name="Unused" xml:space="preserve"><value>未使用</value></data>
+  <data name="ExtensionUninstalled" xml:space="preserve"><value>拡張機能はアンインストール済み</value></data>
   <data name="Reinstall" xml:space="preserve"><value>再インストール</value></data>
   <data name="Uninstalling" xml:space="preserve"><value>アンインストール中…</value></data>
   <data name="Actions" xml:space="preserve"><value>その他の操作</value></data>

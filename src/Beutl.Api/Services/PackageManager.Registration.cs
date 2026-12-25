@@ -36,12 +36,7 @@ public sealed partial class PackageManager
 
         try
         {
-            extensions = LoadPackageExtensions(extensionTypes);
-            foreach (Extension extension in extensions)
-            {
-                ExtensionGuard.SetPackage(extension, package);
-            }
-
+            extensions = LoadPackageExtensions(extensionTypes, package);
             activity?.AddEvent(new ActivityEvent("Extensions loaded"));
             activity?.SetTag("ExtensionCount", extensions.Count);
 
@@ -252,14 +247,15 @@ public sealed partial class PackageManager
         }
     }
 
-    internal List<Extension> LoadPackageExtensions(IEnumerable<Type> extensionTypes)
+    internal List<Extension> LoadPackageExtensions(IEnumerable<Type> extensionTypes, LocalPackage? package = null)
     {
         var extensions = new List<Extension>();
         try
         {
-            foreach (Type type in extensionTypes)
+            // The software first, which another extension of the package may look for as it loads.
+            foreach (Type type in extensionTypes.OrderBy(type => !type.IsAssignableTo(typeof(RuntimeComponentExtension))))
             {
-                LoadExtension(type, extensions);
+                LoadExtension(type, package, extensions);
             }
 
             return extensions;
@@ -271,12 +267,15 @@ public sealed partial class PackageManager
         }
     }
 
-    private void LoadExtension(Type type, List<Extension> extensions)
+    private void LoadExtension(Type type, LocalPackage? package, List<Extension> extensions)
     {
         if (type.GetCustomAttribute<ExportAttribute>() is { }
             && type.IsAssignableTo(typeof(Extension))
             && Activator.CreateInstance(type) is Extension extension)
         {
+            // What the extension registers while it loads can already be asked for its package.
+            if (package is not null)
+                ExtensionGuard.SetPackage(extension, package);
             LoadExtension(extension);
             extensions.Add(extension);
             _logger.LogInformation("Extension {ExtensionName} loaded from assembly {AssemblyName}", type.Name, type.Assembly.GetName().Name);

@@ -22,6 +22,8 @@ internal enum ComponentRowState
     Outdated,
     Failed,
     Unsupported,
+    // Left by an extension that is uninstalled.
+    Unused,
 }
 
 // What a row of the components page shows while nothing is under way.
@@ -54,6 +56,7 @@ internal sealed record ComponentRowDisplay(ComponentRowState State, string Detai
         ComponentRowState.Outdated => ComponentStrings.UpdateAvailable,
         ComponentRowState.Failed => ComponentStrings.Failed,
         ComponentRowState.Unsupported => ComponentStrings.Unsupported,
+        ComponentRowState.Unused => ComponentStrings.Unused,
         _ => null,
     };
 
@@ -72,6 +75,7 @@ internal sealed record ComponentRowDisplay(ComponentRowState State, string Detai
         ComponentRowState.Missing => ExtensionsStrings.Install,
         ComponentRowState.Outdated => ExtensionsStrings.Update,
         ComponentRowState.Failed => ComponentStrings.Retry,
+        ComponentRowState.Unused => Strings.Delete,
         _ => null,
     };
 
@@ -134,12 +138,13 @@ internal sealed class ComponentRowViewModel : IDisposable
     // Looks at what is installed and at what is new.
     public void Refresh() => Refreshing = RefreshAsync(++_refreshes, _lifetime.Token);
 
-    // What the button of the row does: installs, updates or tries again.
+    // What the button of the row does: installs, updates or tries again, or removes what nothing uses.
     public void Act()
     {
         _uninstallFailure.Value = null;
         _ = Display.Value.State switch
         {
+            ComponentRowState.Unused => Uninstall(),
             ComponentRowState.Failed => Installer.RetryAsync(),
             ComponentRowState state => Installer.InstallAsync(reinstall: state == ComponentRowState.Outdated, CancellationToken.None),
         };
@@ -238,6 +243,7 @@ internal sealed class ComponentRowViewModel : IDisposable
             ({ Failure: not null }, _) => ComponentRowState.Failed,
             (_, null) => ComponentRowState.Unknown,
             (_, { Info: null }) => ComponentRowState.Missing,
+            (_, { Info.IsUnused: true }) => ComponentRowState.Unused,
             (_, { Release.IsUpdate: true }) => ComponentRowState.Outdated,
             (_, { Info.Origin: RuntimeComponentOrigin.External }) => ComponentRowState.External,
             _ => ComponentRowState.Installed,
@@ -254,8 +260,8 @@ internal sealed class ComponentRowViewModel : IDisposable
             IsAccent = state == ComponentRowState.Outdated
                 || (state == ComponentRowState.Missing && Component.AutoInstall != RuntimeComponentAutoInstall.WhenNeeded),
             CanReinstall = canInstall,
-            CanOpenFolder = info is { Directory: not null },
-            CanUninstall = info is { Origin: RuntimeComponentOrigin.Beutl },
+            CanOpenFolder = info is { Directory: not null, IsUnused: false },
+            CanUninstall = info is { Origin: RuntimeComponentOrigin.Beutl, IsUnused: false },
         };
     }
 
