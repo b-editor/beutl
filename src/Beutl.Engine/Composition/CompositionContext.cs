@@ -48,13 +48,29 @@ public class CompositionContext(MediaTime time) : EvaluationContext(time)
     // Set while an effect or a time controller reads its drawable at a time before its start that the uncut clip showed.
     internal bool ContinuesBeforeStart { get; set; }
 
-    // Whether a controller or effect reads the drawable starting at start before that start, as the uncut clip did.
-    // A child with its own later start is not the remapped drawable, so it does not continue.
-    internal bool ContinuesBefore(MediaTime start)
-        => ContinuesBeforeStart
-           && Time < start
-           && TimeRemappedTarget is { } target
-           && target.TimeRange.Value.Start == start;
+    // Whether a controller or effect reads obj before its start, as the uncut clip did. That holds for the drawable it
+    // maps and for what moved with it at the cut. A child anchored in time keeps its own start, even one at the cut.
+    internal bool ContinuesBefore(EngineObject obj)
+    {
+        if (!ContinuesBeforeStart
+            || Time >= obj.Start
+            || TimeRemappedTarget is not { } target
+            || target.Start != obj.Start)
+        {
+            return false;
+        }
+
+        // Below the mapped drawable, only what takes its parent's time moved. An object directly in an element is
+        // anchored too, but has no engine object above it.
+        for (EngineObject current = obj;
+             !ReferenceEquals(current, target) && current.FindHierarchicalParent<EngineObject>() is { } parent;
+             current = parent)
+        {
+            if (current.IsTimeAnchor.Value) return false;
+        }
+
+        return true;
+    }
 
     // The scene clock time being displayed before any time controller remaps Time.
     internal MediaTime? DisplayTime { get; set; }

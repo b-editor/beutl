@@ -1010,10 +1010,9 @@ public sealed class ElementSplitSpeedTests
     {
         using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
         CompositionFrame frame = compositor.EvaluateGraphics(time);
-        var group = SingleResource<DrawableGroup.Resource>(frame.Objects.OfType<Drawable.Resource>().Single());
-        var stepped = (SteppedMotion.Resource)group.FilterEffect!;
-        var sampled = (DrawableGroup.Resource)stepped.Sample!.Resource!;
-        return SingleResource<ParticleEmitter.Resource>(sampled).GetAliveParticles().Length;
+        var drawable = frame.Objects.OfType<Drawable.Resource>().Single();
+        var stepped = (SteppedMotion.Resource)drawable.FilterEffect!;
+        return SingleResource<ParticleEmitter.Resource>(stepped.Sample!.Resource!).GetAliveParticles().Length;
     }
 
     private Scene CreateInnerScene(MediaTime start, MediaTime elementStart)
@@ -1413,6 +1412,34 @@ public sealed class ElementSplitSpeedTests
         });
     }
 
+    // A child anchored in time keeps its own start through the cut, also when that start is the cut.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Split_EmitterKeepingItsStartAtTheCut_StaysEmptyUntilThatStart(bool inAnAnchoredGroup)
+    {
+        PutSceneInAProject();
+        var rate = new Rational(30);
+        MediaTime cut = MediaTime.FromFrames(31, rate);
+        var emitter = CreateEmitter(MediaTime.FromSeconds(3));
+        Drawable anchored = inAnAnchoredGroup ? new DrawableGroup { Children = { emitter } } : emitter;
+        anchored.IsTimeAnchor.Value = true;
+        anchored.TimeRange.Value = new TimeRange(cut, MediaTime.FromSeconds(2));
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), anchored } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 31, 120, rate);
+        int[] uncut = ParticleCounts(times);
+
+        _service.Split(_harness.Scene, [element], cut);
+
+        Assert.Multiple(() =>
+        {
+            // The controller samples second 1 until frame 38, before the start the emitter keeps.
+            Assert.That(uncut[..7], Is.All.EqualTo(0));
+            Assert.That(ParticleCounts(times), Is.EqualTo(uncut));
+        });
+    }
+
     [Test]
     public void UnsplitEmitterShiftedBackByAFrameRateController_StaysEmptyBeforeTheStart()
     {
@@ -1457,6 +1484,55 @@ public sealed class ElementSplitSpeedTests
         {
             Assert.That(steady, Is.GreaterThan(0));
             Assert.That(SampledParticleCount(sampleTime), Is.GreaterThanOrEqualTo(steady));
+        });
+    }
+
+    // The element anchors the drawable Stepped Motion samples, and moves it with the cut.
+    [Test]
+    public void Split_PrewarmedEmitterUnderItsOwnSteppedMotion_KeepsSampledParticlesAlive()
+    {
+        PutSceneInAProject();
+        var emitter = CreateEmitter(MediaTime.FromSeconds(3));
+        emitter.FilterEffect.Value = new SteppedMotion { FrameRate = { Value = 2f } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), emitter);
+        var rate = new Rational(30);
+        MediaTime sampleTime = MediaTime.FromSeconds(1.1);
+        int steady = SampledParticleCount(sampleTime);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(31, rate));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(steady, Is.GreaterThan(0));
+            Assert.That(SampledParticleCount(sampleTime), Is.GreaterThanOrEqualTo(steady));
+        });
+    }
+
+    [Test]
+    public void Split_SteppedMotionOverAnEmitterKeepingItsStartAtTheCut_SamplesItEmpty()
+    {
+        PutSceneInAProject();
+        var rate = new Rational(30);
+        MediaTime cut = MediaTime.FromFrames(31, rate);
+        var emitter = CreateEmitter(MediaTime.FromSeconds(3));
+        emitter.IsTimeAnchor.Value = true;
+        emitter.TimeRange.Value = new TimeRange(cut, MediaTime.FromSeconds(2));
+        var group = new DrawableGroup
+        {
+            FilterEffect = { Value = new SteppedMotion { FrameRate = { Value = 2f } } },
+            Children = { CreateGroupedVideo(), emitter },
+        };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        // Held at second 1, before the start the emitter keeps.
+        MediaTime sampleTime = MediaTime.FromSeconds(1.1);
+        int uncut = SampledParticleCount(sampleTime);
+
+        _service.Split(_harness.Scene, [element], cut);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(uncut, Is.Zero);
+            Assert.That(SampledParticleCount(sampleTime), Is.Zero);
         });
     }
 
@@ -1553,6 +1629,56 @@ public sealed class ElementSplitSpeedTests
                 SceneDrawable.Resource scene = BrushScene(compositor.EvaluateGraphics(time));
                 Assert.That(scene.Frame!.Value.Time.Start.ToSeconds(), Is.EqualTo(atStart).Within(1e-4),
                     $"At {time.ToSeconds()}s.");
+            }
+        });
+    }
+
+    [Test]
+    public void Split_BrushSceneInAShapeKeepingItsStartAtTheCut_ShowsTheSameFramesAsTheUncutElement()
+    {
+        var rate = new Rational(30);
+        MediaTime cut = MediaTime.FromFrames(31, rate);
+        Scene inner = CreateInnerScene(MediaTime.Zero, MediaTime.Zero);
+        RectShape shape = CreateBrushShape(inner);
+        shape.IsTimeAnchor.Value = true;
+        shape.TimeRange.Value = new TimeRange(cut, MediaTime.FromSeconds(2));
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), shape } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 31, 120, rate);
+        var uncut = SceneFrames(times);
+
+        _service.Split(_harness.Scene, [element], cut);
+
+        Assert.That(SceneFrames(times), Is.EqualTo(uncut));
+    }
+
+    // The expression reads the scene's local time, which is negative in the controller frame that began before the cut.
+    [Test]
+    public void Split_BrushSceneWithAnOffsetExpression_ShowsWhatItShowsAtItsStartBeforeTheBackStarts()
+    {
+        Scene inner = CreateInnerScene(MediaTime.Zero, MediaTime.Zero);
+        var scene = new SceneDrawable();
+        scene.OffsetPosition.Expression = Expression.Create<MediaTime>("TimeSpan.FromSeconds(Time)");
+        scene.ReferencedScene.Expression = SceneReferenceTestHelper.Create(_harness.Scene, inner);
+        var shape = new RectShape { Fill = { Value = new DrawableBrush(scene) } };
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), shape } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 31, 38, rate);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(31, rate));
+
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        Assert.Multiple(() =>
+        {
+            foreach (MediaTime time in times)
+            {
+                SceneDrawable.Resource resource = BrushScene(compositor.EvaluateGraphics(time));
+                Assert.That(resource.Frame!.Value.Time.Start.ToSeconds(), Is.EqualTo(0).Within(1e-4),
+                    $"At {time.ToSeconds()}s.");
+                Assert.That(resource.Frame!.Value.Objects, Is.Not.Empty, $"At {time.ToSeconds()}s.");
             }
         });
     }

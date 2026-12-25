@@ -251,10 +251,9 @@ public partial class ParticleEmitter : Drawable
 
             ResourceReconciler.ReconcileChild(this, context, emitter.ParticleDrawable, ref _particleDrawable, ref versionBumped);
 
-            MediaTime start = obj.TimeRange.Value.Start;
             double oldTime = _time;
-            _time = (context.Time - start).ToSeconds();
-            if (_time >= 0 || context.ContinuesBefore(start))
+            _time = (context.Time - obj.TimeRange.Value.Start).ToSeconds();
+            if (_time >= 0 || context.ContinuesBefore(obj))
             {
                 // Keep the original composition clock for animated properties and the particle drawable.
                 _time += Math.Max(0, _settings.PrewarmDuration.ToSeconds());

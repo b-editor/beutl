@@ -131,12 +131,15 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
                 // The embed plays the referenced scene's own window from the offset and element-local time, matching
                 // the standalone renderer's FromWindowTime evaluation (#3603).
                 MediaTime position = context.Time - obj.Start + OffsetPosition;
-                if (context.ContinuesBefore(obj.Start) && !SplitMovesOffset(obj))
+                if (context.ContinuesBefore(obj) && !SplitMovesOffset(obj))
                 {
                     // A split moves the offset of a scene directly in an element or in a group or decorator, so its
                     // position already matches the uncut scene and is left alone. Remove this hold once a split moves
                     // the offset of a scene in a brush too (#6275).
-                    MediaTime floor = OffsetPosition < MediaTime.Zero ? OffsetPosition : MediaTime.Zero;
+                    // The offset is read as at the start: before it, an expression sees a negative local time.
+                    MediaTime offset = context.WithTime(obj.Start).Get(obj.OffsetPosition);
+                    position = context.Time - obj.Start + offset;
+                    MediaTime floor = offset < MediaTime.Zero ? offset : MediaTime.Zero;
                     if (position < floor) position = floor;
                 }
 
