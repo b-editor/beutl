@@ -622,7 +622,7 @@ Bạn vẫn có thể mở các bản sao cục bộ.</value>
     <value>Có kèm cập nhật tiện ích mở rộng ({0})</value>
   </data>
   <data name="FlowInputMissingDrawable" xml:space="preserve">
-    <value>{0} cần một đối tượng hình ảnh. Hãy đặt một đối tượng trên lớp bên dưới để các clip chồng lên nhau. Hãy thêm hoặc bật một Portal trước toán tử này, rồi đặt Số lượng của Portal để bao gồm lớp đó.</value>
+    <value>Trong phạm vi của {0} không có gì để vẽ. Hãy kéo văn bản, hình khối, hình ảnh hoặc video vào khung của nó trên Timeline.</value>
   </data>
   <data name="FlowInputMissingObject3D" xml:space="preserve">
     <value>{0} cần một đối tượng 3D. Hãy đặt một đối tượng trên lớp bên dưới để các clip chồng lên nhau. Hãy thêm hoặc bật một Portal trước toán tử này, rồi đặt Số lượng của Portal để bao gồm lớp đó.</value>

@@ -1686,11 +1686,9 @@ public class TrimTimeControllerTests
         Assert.That(video.OffsetPosition.Value, Is.EqualTo(Seconds(1)));
     }
 
-    [TestCase(false, false)]
-    [TestCase(false, true)]
-    [TestCase(true, false)]
-    [TestCase(true, true)]
-    public void Resize_PortalNewOverlap_DoesNotLimitConsumerDuration(bool leftEdge, bool ripple)
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Resize_PortalNewOverlap_DoesNotLimitConsumerDuration(bool leftEdge)
     {
         var video = CreateVideo(leftEdge ? 2 : 6);
         AddElement(leftEdge ? 0 : 2, leftEdge ? 3 : 8, video).ZIndex.Value = 1;
@@ -1702,7 +1700,7 @@ public class TrimTimeControllerTests
         var constraints = SlippableMedia.CreateResizeConstraints(element, decoders: _decoders);
         MediaTime preview = leftEdge ? constraints.ClampStart(Seconds(1)) : constraints.ClampLength(Seconds(5));
         new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(_harness.Scene,
-            [new(element, Seconds(leftEdge ? 1 : 0), Seconds(leftEdge ? 4 : 5), 0)], ripple);
+            [new(element, Seconds(leftEdge ? 1 : 0), Seconds(leftEdge ? 4 : 5), 0)]);
 
         var resource = compositor.EvaluateGraphics(Seconds(2.9)).Objects.OfType<DrawableTimeController.Resource>().Single();
         Assert.Multiple(() =>
@@ -1714,6 +1712,23 @@ public class TrimTimeControllerTests
             Assert.That(video.FindHierarchicalParent<Element>()!.Length.Value, Is.EqualTo(Seconds(leftEdge ? 3 : 8)));
             Assert.That(video.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
         });
+    }
+
+    // With ripple, what follows on the rows of a portal moves along instead of coming under it.
+    [Test]
+    public void Resize_RippleOfAPortal_MovesItsRowsAlong()
+    {
+        var video = CreateVideo(6);
+        Element clip = AddElement(2, 8, video);
+        clip.ZIndex.Value = 1;
+        Element element = AddElement(0, 1, new DrawableTimeController { Speed = { Value = 200 } });
+        element.Objects.Insert(0, new PortalObject { Count = { Value = 1 } });
+        new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Resize(
+            _harness.Scene, [new(element, Seconds(0), Seconds(5), 0)], ripple: true);
+
+        Assert.That(element.Length.Value, Is.EqualTo(Seconds(5)));
+        Assert.That((clip.Start.Value, clip.Length.Value), Is.EqualTo((Seconds(6), Seconds(8))));
+        Assert.That(video.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
     }
 
     private Element AddElement(double startSeconds, double lengthSeconds, Drawable drawable)

@@ -62,6 +62,15 @@
   <data name="UngroupElements" xml:space="preserve">
     <value>Ungroup Elements</value>
   </data>
+  <data name="FitGroupToContent" xml:space="preserve">
+    <value>Fit Group to Its Content</value>
+  </data>
+  <data name="LinkElements" xml:space="preserve">
+    <value>Link Elements</value>
+  </data>
+  <data name="UnlinkElements" xml:space="preserve">
+    <value>Unlink Elements</value>
+  </data>
   <data name="CloseGap" xml:space="preserve">
     <value>Close Gap</value>
   </data>

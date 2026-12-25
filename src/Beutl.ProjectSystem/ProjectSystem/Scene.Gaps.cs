@@ -73,7 +73,9 @@ public partial class Scene
         // Moving by anything but the gap's width would not close this gap, so a clip that would still land on what
         // stays keeps it open rather than fitting around it.
         Element[] toShift = ShiftableAfter(z, gap.Range.End);
-        return toShift.Length != 0 && MoveChildrenCore(toShift, 0, -gap.Range.Duration, fitAroundConflicts: false, autoAdjustDuration);
+        MediaTime delta = -gap.Range.Duration;
+        return toShift.Length != 0
+               && MoveChildrenCore([.. IncludeContentsWithRoom(toShift, delta)], 0, delta, fitAroundConflicts: false, autoAdjustDuration);
     }
 
     /// <summary>
@@ -81,14 +83,16 @@ public partial class Scene
     /// <see langword="null"/> (the space before the first element on a ZIndex is not closed). Returns the number of
     /// gaps closed. Each element moves once, by the gaps closed before it. Locked layers
     /// are skipped and locked elements are never moved; a locked element acts as
-    /// an immovable barrier that halts the shift. Does not commit history; the
-    /// caller owns the single commit boundary.
+    /// an immovable barrier that halts the shift. The content of a group moves with
+    /// it and keeps its place in it. Does not commit history; the caller owns the
+    /// single commit boundary.
     /// </summary>
     public int CloseAllGaps(IReadOnlySet<int>? layers, bool autoAdjustDuration)
     {
         int closed = 0;
         MediaTime? movedEnd = null;
-        foreach (IGrouping<int, Element> layer in Children.GroupBy(e => e.ZIndex.Value))
+        // From the first layer down, so that a group takes its content along before the layers of the content are closed up.
+        foreach (IGrouping<int, Element> layer in Children.GroupBy(e => e.ZIndex.Value).OrderBy(g => g.Key))
         {
             if ((layers == null || layers.Contains(layer.Key)) && !IsLayerLocked(layer.Key))
             {
@@ -109,9 +113,11 @@ public partial class Scene
         var locked = new bool[cohorts.Length];
 
         MediaTime coveredEnd = cohorts[0].Key;
+        var groupsSoFar = new HashSet<GroupElement>();
         for (int i = 0; i < cohorts.Length; i++)
         {
             if (cohorts[i].Key > coveredEnd) gaps[i] = cohorts[i].Key - coveredEnd;
+            locked[i] = cohorts[i].Any(IsElementLocked) || StartsContentOfAGroup(cohorts[i], groupsSoFar);
             foreach (Element element in cohorts[i])
             {
                 if (element.Range.End > coveredEnd) coveredEnd = element.Range.End;
@@ -127,9 +133,8 @@ public partial class Scene
         MediaTime? reach = null;
         for (int i = cohorts.Length - 1; i >= 0; i--)
         {
-            if (cohorts[i].Any(IsElementLocked))
+            if (locked[i])
             {
-                locked[i] = true;
                 wall = cohorts[i].Any(e => !e.Range.IsEmpty) ? cohorts[i].Key : earliest ?? wall;
                 earliest = null;
                 reach = null;
@@ -163,7 +168,7 @@ public partial class Scene
             shift = locked[i] ? MediaTime.Zero : shift + gaps[i];
             if (shift == MediaTime.Zero) continue;
 
-            foreach (Element element in cohorts[i])
+            foreach (Element element in IncludeContentsWithRoom([.. cohorts[i]], -shift))
             {
                 element.Start.Value -= shift;
                 if (movedEnd is null || element.Range.End > movedEnd) movedEnd = element.Range.End;
@@ -171,6 +176,24 @@ public partial class Scene
         }
 
         return closed;
+    }
+
+    // Whether the elements are the first of a group on their layer, and in it for all of their time. Their place belongs to
+    // the group, so they do not close up to what is before it.
+    private bool StartsContentOfAGroup(IEnumerable<Element> elements, HashSet<GroupElement> groupsSoFar)
+    {
+        bool starts = false;
+        foreach (GroupElement group in _groupElements)
+        {
+            foreach (Element element in elements)
+            {
+                if (!group.Holds(element)) continue;
+                TimeRange range = group.Element.Range;
+                starts |= groupsSoFar.Add(group) && element.Start.Value >= range.Start && element.Range.End <= range.End;
+            }
+        }
+
+        return starts;
     }
 
     // The elements at or after fromStart that a gap close may slide left, in timeline order. A locked

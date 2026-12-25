@@ -57,6 +57,15 @@
   <data name="UngroupElements" xml:space="preserve">
     <value>グループを解除</value>
   </data>
+  <data name="FitGroupToContent" xml:space="preserve">
+    <value>グループの範囲を調整</value>
+  </data>
+  <data name="LinkElements" xml:space="preserve">
+    <value>要素をリンク</value>
+  </data>
+  <data name="UnlinkElements" xml:space="preserve">
+    <value>要素のリンクを解除</value>
+  </data>
   <data name="CloseGap" xml:space="preserve">
     <value>隙間を詰める</value>
   </data>

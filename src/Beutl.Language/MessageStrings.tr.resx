@@ -622,13 +622,13 @@ Yerel kopyaları yine de açabilirsiniz.</value>
     <value>Eklenti güncellemeleri dahil ({0})</value>
   </data>
   <data name="FlowInputMissingDrawable" xml:space="preserve">
-    <value>{0} için bir görsel nesne gerekir. Klipler çakışacak şekilde altındaki bir katmana bir tane yerleştirin. Bu operatörden önce bir Portal ekleyin veya etkinleştirin, ardından Portal öğesinin Sayı değerini o katmanı kapsayacak şekilde ayarlayın.</value>
+    <value>{0} aralığında çizilecek bir şey yok. Zaman çizelgesinde çerçevesine bir metin, şekil, görüntü veya video sürükleyin.</value>
   </data>
   <data name="FlowInputMissingObject3D" xml:space="preserve">
-    <value>{0} için bir 3B nesne gerekir. Klipler çakışacak şekilde altındaki bir katmana bir tane yerleştirin. Bu operatörden önce bir Portal ekleyin veya etkinleştirin, ardından Portal öğesinin Sayı değerini o katmanı kapsayacak şekilde ayarlayın.</value>
+    <value>{0} içinde 3B nesne yok. Zaman çizelgesinde çerçevesine bir tane sürükleyin.</value>
   </data>
   <data name="FlowInputMissingSound" xml:space="preserve">
-    <value>{0} için bir ses nesnesi gerekir. Klipler çakışacak şekilde altındaki bir katmana bir tane yerleştirin. Bu operatörden önce bir Portal ekleyin veya etkinleştirin, ardından Portal öğesinin Sayı değerini o katmanı kapsayacak şekilde ayarlayın.</value>
+    <value>{0} içinde ses yok. Zaman çizelgesinde çerçevesine bir tane sürükleyin.</value>
   </data>
   <data name="CouldNotReturnToPreviousProject" xml:space="preserve">
     <value>'{0}' projesine geri dönülemedi. Hâlâ yüklü; devam etmek için bir proje seçin.</value>

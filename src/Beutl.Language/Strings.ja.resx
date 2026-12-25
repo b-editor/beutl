@@ -525,8 +525,8 @@
   <data name="SelectElementsAtPosition" xml:space="preserve">
     <value>この位置にある要素（全レイヤー）</value>
   </data>
-  <data name="SelectGroupElements" xml:space="preserve">
-    <value>同じグループの要素</value>
+  <data name="SelectLinkedElements" xml:space="preserve">
+    <value>リンクした要素</value>
   </data>
   <data name="InvertSelection" xml:space="preserve">
     <value>選択を反転</value>
@@ -1127,6 +1127,12 @@
   </data>
   <data name="UngroupSelectedElements" xml:space="preserve">
     <value>グループ化を解除</value>
+  </data>
+  <data name="LinkSelectedElements" xml:space="preserve">
+    <value>選択した要素をリンク</value>
+  </data>
+  <data name="UnlinkSelectedElements" xml:space="preserve">
+    <value>要素のリンクを解除</value>
   </data>
   <data name="Agree" xml:space="preserve">
     <value>同意</value>
@@ -2932,13 +2938,13 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>音声ミュート</value>
   </data>
   <data name="VersionChange_GroupAdded" xml:space="preserve">
-    <value>グループを追加</value>
+    <value>要素をリンク</value>
   </data>
   <data name="VersionChange_GroupRemoved" xml:space="preserve">
-    <value>グループを削除</value>
+    <value>要素のリンクを解除</value>
   </data>
   <data name="VersionChange_GroupChanged" xml:space="preserve">
-    <value>グループを変更</value>
+    <value>リンクする要素を変更</value>
   </data>
   <data name="VersionChange_ElementExcludedFormat" xml:space="preserve">
     <value>{0}をシーンから除外</value>
@@ -4080,7 +4086,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>無音を削除して前詰め</value>
   </data>
   <data name="SilenceSplit_Linked" xml:space="preserve">
-    <value>グループにも適用</value>
+    <value>リンクした要素にも適用</value>
   </data>
   <data name="SilenceSplit_Apply" xml:space="preserve">
     <value>全体に適用</value>
@@ -4098,7 +4104,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>シーンが変更されました。更新して、もう一度解析してください。</value>
   </data>
   <data name="SilenceSplit_LockedLinked" xml:space="preserve">
-    <value>グループ内にロックされた要素があります。ロックを解除するか、グループへの適用をオフにしてください。</value>
+    <value>リンクした要素の中に、ロックされた要素があります。ロックを解除するか、リンクした要素への適用をオフにしてください。</value>
   </data>
   <data name="SilenceSplit_InvalidParameters" xml:space="preserve">
     <value>閾値は −120～0 dB、最小無音時間は正の値、保護時間は 0 以上で入力してください。</value>
@@ -4107,7 +4113,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>音声要素を右クリックして「無音区間で自動分割」を選択してください。</value>
   </data>
   <data name="SilenceSplit_ShortSegment" xml:space="preserve">
-    <value>検出した位置で分割すると、グループ内の要素に1フレーム未満の区間ができます。無音の設定を調整するか、グループ編集をオフにしてください。</value>
+    <value>検出した位置で分割すると、リンクした要素に1フレーム未満の区間ができます。無音の設定を調整するか、リンクした要素への適用をオフにしてください。</value>
   </data>
   <data name="SilenceSplit_Preparing" xml:space="preserve">
     <value>要素を準備中…</value>
@@ -4134,7 +4140,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>最小間隔（ms）</value>
   </data>
   <data name="CutDetection_Linked" xml:space="preserve">
-    <value>グループにも適用</value>
+    <value>リンクした要素にも適用</value>
   </data>
   <data name="CutDetection_Split" xml:space="preserve">
     <value>分割</value>
@@ -4158,7 +4164,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>シーンが変更されました。更新して、もう一度解析してください。</value>
   </data>
   <data name="CutDetection_LockedLinked" xml:space="preserve">
-    <value>グループ内にロックされた要素があります。ロックを解除するか、グループへの適用をオフにしてください。</value>
+    <value>リンクした要素の中に、ロックされた要素があります。ロックを解除するか、リンクした要素への適用をオフにしてください。</value>
   </data>
   <data name="CutDetection_InvalidParameters" xml:space="preserve">
     <value>しきい値は 0.01～1、最小間隔は正の値で入力してください。</value>
@@ -4167,7 +4173,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>動画要素を右クリックして「カットを検出」を選択してください。</value>
   </data>
   <data name="CutDetection_ShortSegment" xml:space="preserve">
-    <value>検出した位置で分割すると、グループ内の要素に1フレーム未満の区間ができます。設定を調整するか、グループ編集をオフにしてください。</value>
+    <value>検出した位置で分割すると、リンクした要素に1フレーム未満の区間ができます。設定を調整するか、リンクした要素への適用をオフにしてください。</value>
   </data>
   <data name="CutDetection_Applying" xml:space="preserve">
     <value>分割を反映中…</value>

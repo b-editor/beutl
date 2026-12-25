@@ -40,6 +40,21 @@ internal static class DuplicateHelper
         return ids.Count == 0 ? [] : [.. scene.Children.Where(element => ids.Contains(element.Id.Value))];
     }
 
+    // What an edit of the seed acts on, in scene order: the elements, those linked with them, and everything in the
+    // groups among them.
+    internal static Element[] FindTargets(Scene scene, IEnumerable<Guid> seedIds, Guid? anchorId = null)
+    {
+        Element[] targets = FindWithGroupSiblings(scene, seedIds, anchorId);
+        while (true)
+        {
+            HashSet<Element> withContents = scene.IncludeGroupContents(targets);
+            if (withContents.Count == targets.Length) return targets;
+
+            // Something in a group can be linked with an element outside it.
+            targets = FindWithGroupSiblings(scene, withContents.Select(element => element.Id.Value));
+        }
+    }
+
     // The groups as far as the copies reach, naming the copies. copies[i] is the copy of sources[i].
     internal static List<ImmutableHashSet<Guid>> MapGroups(
         IEnumerable<ImmutableHashSet<Guid>> groups,

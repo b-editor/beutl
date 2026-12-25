@@ -79,7 +79,11 @@ internal sealed class ElementNudgeService : IElementNudgeService
         try
         {
             using (_session.Enter())
+            {
+                GroupBoxKeeper? boxes = GroupBoxKeeper.Capture(scene, targets);
                 scene.MoveChildren(0, delta, targets.ToArray(), _configuration.AutoAdjustSceneDuration.Value);
+                boxes?.Apply();
+            }
         }
         finally
         {

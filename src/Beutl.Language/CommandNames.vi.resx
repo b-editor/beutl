@@ -62,6 +62,15 @@
   <data name="UngroupElements" xml:space="preserve">
     <value>Bỏ nhóm các phần tử</value>
   </data>
+  <data name="FitGroupToContent" xml:space="preserve">
+    <value>Vừa nhóm với nội dung</value>
+  </data>
+  <data name="LinkElements" xml:space="preserve">
+    <value>Liên kết các phần tử</value>
+  </data>
+  <data name="UnlinkElements" xml:space="preserve">
+    <value>Bỏ liên kết các phần tử</value>
+  </data>
   <data name="CloseGap" xml:space="preserve">
     <value>Đóng khoảng trống</value>
   </data>

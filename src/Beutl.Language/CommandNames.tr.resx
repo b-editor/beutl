@@ -62,6 +62,15 @@
   <data name="UngroupElements" xml:space="preserve">
     <value>Öğelerin grubunu çöz</value>
   </data>
+  <data name="FitGroupToContent" xml:space="preserve">
+    <value>Grubu içeriğe sığdır</value>
+  </data>
+  <data name="LinkElements" xml:space="preserve">
+    <value>Öğeleri bağla</value>
+  </data>
+  <data name="UnlinkElements" xml:space="preserve">
+    <value>Öğelerin bağlantısını kaldır</value>
+  </data>
   <data name="CloseGap" xml:space="preserve">
     <value>Boşluğu kapat</value>
   </data>

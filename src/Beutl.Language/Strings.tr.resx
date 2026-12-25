@@ -362,8 +362,8 @@
   <data name="SelectElementsAtPosition" xml:space="preserve">
     <value>Bu konumdaki öğeler (tüm katmanlar)</value>
   </data>
-  <data name="SelectGroupElements" xml:space="preserve">
-    <value>Aynı gruptaki öğeler</value>
+  <data name="SelectLinkedElements" xml:space="preserve">
+    <value>Bağlantılı öğeler</value>
   </data>
   <data name="InvertSelection" xml:space="preserve">
     <value>Seçimi ters çevir</value>
@@ -1132,6 +1132,12 @@
   </data>
   <data name="UngroupSelectedElements" xml:space="preserve">
     <value>Seçili öğelerin grubunu çöz</value>
+  </data>
+  <data name="LinkSelectedElements" xml:space="preserve">
+    <value>Seçili öğeleri bağla</value>
+  </data>
+  <data name="UnlinkSelectedElements" xml:space="preserve">
+    <value>Seçili öğelerin bağlantısını kaldır</value>
   </data>
   <data name="Agree" xml:space="preserve">
     <value>Kabul et</value>
@@ -2937,13 +2943,13 @@ Düzenlemeden önce çakışmaları harici bir Git aracıyla çözün. Proje do�
     <value>Ses sessize alma</value>
   </data>
   <data name="VersionChange_GroupAdded" xml:space="preserve">
-    <value>Grup eklendi</value>
+    <value>Öğeler bağlandı</value>
   </data>
   <data name="VersionChange_GroupRemoved" xml:space="preserve">
-    <value>Grup kaldırıldı</value>
+    <value>Öğelerin bağlantısı kaldırıldı</value>
   </data>
   <data name="VersionChange_GroupChanged" xml:space="preserve">
-    <value>Grup değiştirildi</value>
+    <value>Bağlantılı öğeler değiştirildi</value>
   </data>
   <data name="VersionChange_ElementExcludedFormat" xml:space="preserve">
     <value>{0} sahneden kaldırıldı</value>
@@ -4084,7 +4090,7 @@ indirilen medya burada görünür.</value>
     <value>Sessizliği sil ve ripple uygula</value>
   </data>
   <data name="SilenceSplit_Linked" xml:space="preserve">
-    <value>Gruplanmış öğeleri dahil et</value>
+    <value>Bağlantılı öğeleri dahil et</value>
   </data>
   <data name="SilenceSplit_Apply" xml:space="preserve">
     <value>Öğenin tamamına uygula</value>
@@ -4102,7 +4108,7 @@ indirilen medya burada görünür.</value>
     <value>Sahne değişti. Uygulamadan önce çözümlemeyi yenileyin.</value>
   </data>
   <data name="SilenceSplit_LockedLinked" xml:space="preserve">
-    <value>Gruplanmış bir öğe kilitli. Kilidini açın veya gruplanmış düzenlemeyi kapatın.</value>
+    <value>Bağlantılı bir öğe kilitli. Kilidini açın veya bağlantılı öğeleri dahil etmeyin.</value>
   </data>
   <data name="SilenceSplit_InvalidParameters" xml:space="preserve">
     <value>−120 ile 0 dB arasında bir eşik, pozitif bir en kısa süre ve negatif olmayan bir dolgu girin.</value>
@@ -4111,7 +4117,7 @@ indirilen medya burada görünür.</value>
     <value>Bir ses öğesine sağ tıklayın ve Sessizliğe göre otomatik böl'ü seçin.</value>
   </data>
   <data name="SilenceSplit_ShortSegment" xml:space="preserve">
-    <value>Algılanan bir kesim, gruplanmış bir öğede bir kareden kısa bir bölüm oluşturacak. Sessizlik ayarlarını düzenleyin veya gruplanmış düzenlemeyi kapatın.</value>
+    <value>Algılanan bir kesim, bağlantılı bir öğede bir kareden kısa bir bölüm oluşturacak. Sessizlik ayarlarını düzenleyin veya bağlantılı öğeleri dahil etmeyin.</value>
   </data>
   <data name="SilenceSplit_Preparing" xml:space="preserve">
     <value>Öğeler hazırlanıyor…</value>
@@ -4138,7 +4144,7 @@ indirilen medya burada görünür.</value>
     <value>En kısa aralık (ms)</value>
   </data>
   <data name="CutDetection_Linked" xml:space="preserve">
-    <value>Gruplanmış öğeleri dahil et</value>
+    <value>Bağlantılı öğeleri dahil et</value>
   </data>
   <data name="CutDetection_Split" xml:space="preserve">
     <value>Böl</value>
@@ -4162,7 +4168,7 @@ indirilen medya burada görünür.</value>
     <value>Sahne değişti. Uygulamadan önce çözümlemeyi yenileyin.</value>
   </data>
   <data name="CutDetection_LockedLinked" xml:space="preserve">
-    <value>Gruplanmış bir öğe kilitli. Kilidini açın veya gruplanmış düzenlemeyi kapatın.</value>
+    <value>Bağlantılı bir öğe kilitli. Kilidini açın veya bağlantılı öğeleri dahil etmeyin.</value>
   </data>
   <data name="CutDetection_InvalidParameters" xml:space="preserve">
     <value>0,01 ile 1 arasında bir eşik ve pozitif bir en kısa aralık girin.</value>
@@ -4171,7 +4177,7 @@ indirilen medya burada görünür.</value>
     <value>Bir video öğesine sağ tıklayın ve Kesimleri algıla'yı seçin.</value>
   </data>
   <data name="CutDetection_ShortSegment" xml:space="preserve">
-    <value>Algılanan bir kesim, gruplanmış bir öğede bir kareden kısa bir bölüm oluşturacak. Ayarları düzenleyin veya gruplanmış düzenlemeyi kapatın.</value>
+    <value>Algılanan bir kesim, bağlantılı bir öğede bir kareden kısa bir bölüm oluşturacak. Ayarları düzenleyin veya bağlantılı öğeleri dahil etmeyin.</value>
   </data>
   <data name="CutDetection_Applying" xml:space="preserve">
     <value>Bölünüyor…</value>

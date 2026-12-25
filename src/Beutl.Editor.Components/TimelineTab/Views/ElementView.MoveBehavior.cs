@@ -9,6 +9,7 @@ using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.JsonConverters;
 using Beutl.Logging;
+using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Beutl.Services;
@@ -228,7 +229,7 @@ public sealed partial class ElementView
             int resultLayer = anchor.ZIndex.Value;
             if (_relatedElements.Count == 1 && anchor == viewModel.Model)
             {
-                if (!viewModel.Scene.IsLayerLocked(request.ZIndex)
+                if (!viewModel.Scene.IsPlaceLocked(request.ZIndex, new TimeRange(request.NewStart, request.NewLength))
                     && viewModel.Timeline.EditorContext.GetService<IElementResizeService>() is ElementResizeService resize)
                 {
                     var placement = resize.PreviewResize(viewModel.Scene, [request], ripple: false, anchor);
@@ -458,8 +459,8 @@ public sealed partial class ElementView
 
             if (!duplicate && elems.Length == 1 && pressedMoves)
             {
-                // IElementResizeService.Resize does not check the lock of the destination layer, so check it here.
-                if (viewModel.Scene.IsLayerLocked(newIndex))
+                // IElementResizeService.Resize does not check the locks of the destination, so check them here.
+                if (viewModel.Scene.IsPlaceLocked(newIndex, new TimeRange(newStart, viewModel.Model.Length.Value)))
                 {
                     ForceRestoreVisualToModel(relatedElements);
                     return;

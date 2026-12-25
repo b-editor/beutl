@@ -311,8 +311,8 @@
   <data name="SelectElementsAtPosition" xml:space="preserve">
     <value>此位置的元素（所有图层）</value>
   </data>
-  <data name="SelectGroupElements" xml:space="preserve">
-    <value>同一组中的元素</value>
+  <data name="SelectLinkedElements" xml:space="preserve">
+    <value>已链接的元素</value>
   </data>
   <data name="InvertSelection" xml:space="preserve">
     <value>反选</value>
@@ -1057,6 +1057,12 @@
   </data>
   <data name="UngroupSelectedElements" xml:space="preserve">
     <value>取消所选元素分组</value>
+  </data>
+  <data name="LinkSelectedElements" xml:space="preserve">
+    <value>链接所选元素</value>
+  </data>
+  <data name="UnlinkSelectedElements" xml:space="preserve">
+    <value>取消所选元素的链接</value>
   </data>
   <data name="Agree" xml:space="preserve">
     <value>同意</value>
@@ -3599,13 +3605,13 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>音频静音</value>
   </data>
   <data name="VersionChange_GroupAdded" xml:space="preserve">
-    <value>已添加组</value>
+    <value>已链接元素</value>
   </data>
   <data name="VersionChange_GroupRemoved" xml:space="preserve">
-    <value>已删除组</value>
+    <value>已取消元素链接</value>
   </data>
   <data name="VersionChange_GroupChanged" xml:space="preserve">
-    <value>已更改组</value>
+    <value>已更改链接的元素</value>
   </data>
   <data name="VersionChange_ElementExcludedFormat" xml:space="preserve">
     <value>已将{0}移出场景</value>
@@ -4082,7 +4088,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>删除静音并前移</value>
   </data>
   <data name="SilenceSplit_Linked" xml:space="preserve">
-    <value>同时处理分组元素</value>
+    <value>同时处理已链接的元素</value>
   </data>
   <data name="SilenceSplit_Apply" xml:space="preserve">
     <value>应用到整个片段</value>
@@ -4100,7 +4106,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>场景已更改。请刷新分析后再应用。</value>
   </data>
   <data name="SilenceSplit_LockedLinked" xml:space="preserve">
-    <value>分组中有元素被锁定。请解锁或关闭分组编辑。</value>
+    <value>已链接的元素被锁定。请解锁，或不处理已链接的元素。</value>
   </data>
   <data name="SilenceSplit_InvalidParameters" xml:space="preserve">
     <value>请输入 −120 至 0 dB 的阈值、正数的最短时长和非负的保护时间。</value>
@@ -4109,7 +4115,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>右键单击音频元素，然后选择“按静音自动分割”。</value>
   </data>
   <data name="SilenceSplit_ShortSegment" xml:space="preserve">
-    <value>在检测到的位置分割会使分组片段产生不足一帧的区间。请调整静音设置或关闭分组编辑。</value>
+    <value>在检测到的位置分割会使已链接的元素产生不足一帧的区间。请调整静音设置，或不处理已链接的元素。</value>
   </data>
   <data name="SilenceSplit_Preparing" xml:space="preserve">
     <value>正在准备片段…</value>
@@ -4136,7 +4142,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>最小间隔 (ms)</value>
   </data>
   <data name="CutDetection_Linked" xml:space="preserve">
-    <value>同时处理分组元素</value>
+    <value>同时处理已链接的元素</value>
   </data>
   <data name="CutDetection_Split" xml:space="preserve">
     <value>分割</value>
@@ -4160,7 +4166,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>场景已更改。请刷新分析后再应用。</value>
   </data>
   <data name="CutDetection_LockedLinked" xml:space="preserve">
-    <value>分组中有元素被锁定。请解锁或关闭分组编辑。</value>
+    <value>已链接的元素被锁定。请解锁，或不处理已链接的元素。</value>
   </data>
   <data name="CutDetection_InvalidParameters" xml:space="preserve">
     <value>请输入 0.01 至 1 的阈值和正数的最小间隔。</value>
@@ -4169,7 +4175,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>右键单击视频元素，然后选择“检测剪切点”。</value>
   </data>
   <data name="CutDetection_ShortSegment" xml:space="preserve">
-    <value>在检测到的位置分割会使分组片段产生不足一帧的区间。请调整设置或关闭分组编辑。</value>
+    <value>在检测到的位置分割会使已链接的元素产生不足一帧的区间。请调整设置，或不处理已链接的元素。</value>
   </data>
   <data name="CutDetection_Applying" xml:space="preserve">
     <value>正在分割…</value>

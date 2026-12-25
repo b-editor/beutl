@@ -200,8 +200,20 @@ internal static class ElementEditability
         });
     }
 
+    // Whether a locked group holds the element. Groups and the element can both move, and groups can grow over it.
+    public static IObservable<bool> ObserveLockedGroups(Element element, Scene scene)
+        => Observable.FromEventPattern(
+                handler => scene.GroupElementsChanged += handler,
+                handler => scene.GroupElementsChanged -= handler)
+            .Select(_ => Unit.Default)
+            .Merge(element.ZIndex.GetObservable().Select(_ => Unit.Default))
+            .Merge(element.Start.GetObservable().Select(_ => Unit.Default))
+            .Merge(element.Length.GetObservable().Select(_ => Unit.Default))
+            .Select(_ => scene.IsInLockedGroup(element.ZIndex.Value, element.Range))
+            .DistinctUntilChanged();
+
     // Fires on subscription and whenever the element's lock, its recovery protection, or the lock
-    // of the layer it is on may have changed.
+    // of the layer it is on or a group that holds it may have changed.
     private static IObservable<Unit> CreateElementChanges(Element element, Scene? scene)
     {
         IObservable<Unit> elementChanges = element.IsLocked.GetObservable()
@@ -214,6 +226,6 @@ internal static class ElementEditability
 
         return elementChanges
             .Merge(element.ZIndex.GetObservable().Select(_ => Unit.Default))
-            .CombineLatest(ObserveLayerChanges(scene), (_, _) => Unit.Default);
+            .CombineLatest(ObserveLayerChanges(scene), ObserveLockedGroups(element, scene), (_, _, _) => Unit.Default);
     }
 }

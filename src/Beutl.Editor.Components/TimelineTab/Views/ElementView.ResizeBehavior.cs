@@ -488,7 +488,7 @@ public sealed partial class ElementView
         private void BeginEdgeResize(ElementViewModel viewModel)
         {
             ElementViewModel[] participants = _resizeType is AlignmentX.Left or AlignmentX.Right
-                ? TrimGroupCollector.CollectResizeMembers(viewModel.GetGroupOrSelectedModels(), viewModel.Model,
+                ? TrimGroupCollector.CollectResizeMembers(viewModel.GetLinkedOrSelectedModels(), viewModel.Model,
                         _resizeType == AlignmentX.Left)
                     .Select(viewModel.Timeline.GetViewModelFor)
                     .OfType<ElementViewModel>()

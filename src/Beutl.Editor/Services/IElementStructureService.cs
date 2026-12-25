@@ -15,7 +15,9 @@ public interface IElementStructureService
 
     void Split(Scene scene, IReadOnlyList<Element> targets, MediaTime at);
 
+    /// <summary>Links the elements in <see cref="Scene.Groups"/>, so they are selected, moved and deleted together.</summary>
     void Group(Scene scene, IReadOnlyCollection<Guid> ids);
 
+    /// <summary>Takes the elements out of their links.</summary>
     void Ungroup(Scene scene, IReadOnlyCollection<Guid> ids);
 }

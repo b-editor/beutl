@@ -620,13 +620,13 @@ Do you want to restart the application?</value>
     <value>Extension updates included ({0})</value>
   </data>
   <data name="FlowInputMissingDrawable" xml:space="preserve">
-    <value>{0} needs a visual object. Place one on a layer below so the clips overlap. Add or enable a Portal before this operator, then set the Portal’s Count to include that layer.</value>
+    <value>There is nothing to draw in the range of {0}. Drag a text, a shape, an image or a video into its frame on the timeline.</value>
   </data>
   <data name="FlowInputMissingObject3D" xml:space="preserve">
-    <value>{0} needs a 3D object. Place one on a layer below so the clips overlap. Add or enable a Portal before this operator, then set the Portal’s Count to include that layer.</value>
+    <value>There is no 3D object in the range of {0}. Drag one into its frame on the timeline.</value>
   </data>
   <data name="FlowInputMissingSound" xml:space="preserve">
-    <value>{0} needs an audio object. Place one on a layer below so the clips overlap. Add or enable a Portal before this operator, then set the Portal’s Count to include that layer.</value>
+    <value>There is no sound in the range of {0}. Drag one into its frame on the timeline.</value>
   </data>
   <data name="CouldNotReturnToPreviousProject" xml:space="preserve">
     <value>Could not return to '{0}'. It is still loaded; select a project to continue.</value>

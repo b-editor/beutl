@@ -4,7 +4,8 @@ namespace Beutl.Editor.Services;
 
 /// <summary>
 /// Reorders layers: elements at <c>oldLayer</c> move to <c>newLayer</c> and the
-/// layers between shift by one. <see cref="ApplyMove"/> owns the
+/// layers between shift by one. A layer with groups on it takes the layers they hold
+/// along, and a layer dropped between those of a group joins it. <see cref="ApplyMove"/> owns the
 /// <see cref="Element.ZIndex"/> writes (direct + shifted sets) and commits one
 /// <c>MoveLayer</c> entry, returning a <see cref="LayerMovePlan"/> of affected
 /// elements so the View can drive matching animations afterward.

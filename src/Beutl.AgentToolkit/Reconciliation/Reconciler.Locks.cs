@@ -19,8 +19,9 @@ public sealed partial class Reconciler
     private const string LockHint = "Agents can lock elements and layers but cannot unlock them.";
 
     // Agent edits follow the editor's locks (Scene.IsElementLockedByUser): a locked element, or one on a
-    // locked layer, cannot change, and nothing may be placed on a locked layer; locking is allowed, unlocking
-    // is not. An element that could not be fully loaded may only be deleted or repaired, as in the editor.
+    // locked layer or in a locked group, cannot change, and nothing may be placed on a locked layer;
+    // locking is allowed, unlocking is not. An element that could not be fully loaded may only be deleted
+    // or repaired, as in the editor.
     // Elements and layers are matched by Id, not by change path, because the diff keeps the caller's key spelling.
     private static void ThrowIfLockedChanges(IEditingSession session, CoreObject sandboxRoot, JsonObject currentDocument)
     {
@@ -343,6 +344,15 @@ public sealed partial class Reconciler
                 $"Element {identity} is on locked layer {element.ZIndex.Value}, so an agent cannot change, delete or move it.",
                 target,
                 $"Leave this element out of the edit, or ask the user to unlock layer {element.ZIndex.Value} in the timeline. {LockHint}");
+        }
+
+        if (scene.IsInLockedGroup(element.ZIndex.Value, element.Range))
+        {
+            return new ToolError(
+                ErrorCode.ValidationRejected,
+                $"Element {identity} is in a locked group, so an agent cannot change, delete or move it.",
+                target,
+                $"Leave this element out of the edit, or ask the user to unlock the group in the timeline. {LockHint}");
         }
 
         return new ToolError(

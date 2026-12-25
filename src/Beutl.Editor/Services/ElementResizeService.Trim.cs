@@ -62,7 +62,7 @@ internal sealed partial class ElementResizeService
             (Element front, IReadOnlyList<Element> middles, Element back) = lanes[i];
             // Invariant per lane: front.Length + Σ middles.Length + back.Length is unchanged.
             front.Length.Value += clamped;
-            foreach (Element middle in middles)
+            foreach (Element middle in scene.IncludeContentsWithRoom([.. middles], clamped))
             {
                 middle.Start.Value += clamped;
             }

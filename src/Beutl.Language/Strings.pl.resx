@@ -362,8 +362,8 @@
   <data name="SelectElementsAtPosition" xml:space="preserve">
     <value>Elementy w tym miejscu (wszystkie warstwy)</value>
   </data>
-  <data name="SelectGroupElements" xml:space="preserve">
-    <value>Elementy w tej samej grupie</value>
+  <data name="SelectLinkedElements" xml:space="preserve">
+    <value>Połączone elementy</value>
   </data>
   <data name="InvertSelection" xml:space="preserve">
     <value>Odwróć zaznaczenie</value>
@@ -1132,6 +1132,12 @@
   </data>
   <data name="UngroupSelectedElements" xml:space="preserve">
     <value>Rozgrupuj zaznaczone elementy</value>
+  </data>
+  <data name="LinkSelectedElements" xml:space="preserve">
+    <value>Połącz zaznaczone elementy</value>
+  </data>
+  <data name="UnlinkSelectedElements" xml:space="preserve">
+    <value>Rozłącz zaznaczone elementy</value>
   </data>
   <data name="Agree" xml:space="preserve">
     <value>Zgadzam się</value>
@@ -2937,13 +2943,13 @@ Rozwiąż konflikty za pomocą zewnętrznego narzędzia Git przed edycją. Proje
     <value>Wyciszenie dźwięku</value>
   </data>
   <data name="VersionChange_GroupAdded" xml:space="preserve">
-    <value>Dodano grupę</value>
+    <value>Połączono elementy</value>
   </data>
   <data name="VersionChange_GroupRemoved" xml:space="preserve">
-    <value>Usunięto grupę</value>
+    <value>Rozłączono elementy</value>
   </data>
   <data name="VersionChange_GroupChanged" xml:space="preserve">
-    <value>Zmieniono grupę</value>
+    <value>Zmieniono połączone elementy</value>
   </data>
   <data name="VersionChange_ElementExcludedFormat" xml:space="preserve">
     <value>Usunięto ze sceny: {0}</value>
@@ -4084,7 +4090,7 @@ gdy zapisywanie historii jest włączone.</value>
     <value>Usuń ciszę i zamknij luki</value>
   </data>
   <data name="SilenceSplit_Linked" xml:space="preserve">
-    <value>Uwzględnij elementy w grupie</value>
+    <value>Uwzględnij połączone elementy</value>
   </data>
   <data name="SilenceSplit_Apply" xml:space="preserve">
     <value>Zastosuj do całego elementu</value>
@@ -4102,7 +4108,7 @@ gdy zapisywanie historii jest włączone.</value>
     <value>Scena uległa zmianie. Odśwież analizę przed zastosowaniem.</value>
   </data>
   <data name="SilenceSplit_LockedLinked" xml:space="preserve">
-    <value>Element w grupie jest zablokowany. Odblokuj go lub wyłącz edycję grupową.</value>
+    <value>Połączony element jest zablokowany. Odblokuj go lub nie uwzględniaj połączonych elementów.</value>
   </data>
   <data name="SilenceSplit_InvalidParameters" xml:space="preserve">
     <value>Wpisz próg od −120 do 0 dB, dodatni minimalny czas trwania i nieujemny margines.</value>
@@ -4111,7 +4117,7 @@ gdy zapisywanie historii jest włączone.</value>
     <value>Kliknij prawym przyciskiem myszy element dźwiękowy i wybierz Automatyczny podział według ciszy.</value>
   </data>
   <data name="SilenceSplit_ShortSegment" xml:space="preserve">
-    <value>Wykryte cięcie utworzyłoby w elemencie z grupy fragment krótszy niż jedna klatka. Dostosuj ustawienia ciszy lub wyłącz edycję grupową.</value>
+    <value>Wykryte cięcie utworzyłoby w połączonym elemencie fragment krótszy niż jedna klatka. Dostosuj ustawienia ciszy lub nie uwzględniaj połączonych elementów.</value>
   </data>
   <data name="SilenceSplit_Preparing" xml:space="preserve">
     <value>Przygotowywanie elementów…</value>
@@ -4138,7 +4144,7 @@ gdy zapisywanie historii jest włączone.</value>
     <value>Minimalny odstęp (ms)</value>
   </data>
   <data name="CutDetection_Linked" xml:space="preserve">
-    <value>Uwzględnij elementy w grupie</value>
+    <value>Uwzględnij połączone elementy</value>
   </data>
   <data name="CutDetection_Split" xml:space="preserve">
     <value>Podziel</value>
@@ -4162,7 +4168,7 @@ gdy zapisywanie historii jest włączone.</value>
     <value>Scena uległa zmianie. Odśwież analizę przed zastosowaniem.</value>
   </data>
   <data name="CutDetection_LockedLinked" xml:space="preserve">
-    <value>Element w grupie jest zablokowany. Odblokuj go lub wyłącz edycję grupową.</value>
+    <value>Połączony element jest zablokowany. Odblokuj go lub nie uwzględniaj połączonych elementów.</value>
   </data>
   <data name="CutDetection_InvalidParameters" xml:space="preserve">
     <value>Wpisz próg od 0,01 do 1 i dodatni minimalny odstęp.</value>
@@ -4171,7 +4177,7 @@ gdy zapisywanie historii jest włączone.</value>
     <value>Kliknij prawym przyciskiem myszy element wideo i wybierz Wykryj cięcia.</value>
   </data>
   <data name="CutDetection_ShortSegment" xml:space="preserve">
-    <value>Wykryte cięcie utworzyłoby w elemencie z grupy fragment krótszy niż jedna klatka. Dostosuj ustawienia lub wyłącz edycję grupową.</value>
+    <value>Wykryte cięcie utworzyłoby w połączonym elemencie fragment krótszy niż jedna klatka. Dostosuj ustawienia lub nie uwzględniaj połączonych elementów.</value>
   </data>
   <data name="CutDetection_Applying" xml:space="preserve">
     <value>Dzielenie…</value>

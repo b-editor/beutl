@@ -28,11 +28,10 @@ internal sealed class ElementMoveService : IElementMoveService
 
         if (deltaStart == MediaTime.Zero && deltaZIndex == 0) return ElementMoveOutcome.None;
 
-        Element[] editable = GetMovableElements(scene, elements, deltaZIndex);
+        Element[] editable = GetMovableElements(scene, elements, deltaStart, deltaZIndex);
         if (editable.Length == 0) return ElementMoveOutcome.None;
 
-        scene.MoveChildren(deltaZIndex, deltaStart, editable, _configuration.AutoAdjustSceneDuration.Value);
-        _historyManager.Commit(CommandNames.MoveElement);
+        MoveAndCommit(scene, editable, deltaStart, deltaZIndex);
         return ElementMoveOutcome.Moved;
     }
 
@@ -41,7 +40,7 @@ internal sealed class ElementMoveService : IElementMoveService
     {
         if (deltaStart == MediaTime.Zero && deltaZIndex == 0) return (element.Start.Value, element.ZIndex.Value);
 
-        Element[] editable = GetMovableElements(scene, elements, deltaZIndex);
+        Element[] editable = GetMovableElements(scene, elements, deltaStart, deltaZIndex);
         if (editable.Contains(element) && scene.ResolveGroupMove(editable, deltaZIndex, deltaStart) is { } delta)
             return (element.Start.Value + delta, element.ZIndex.Value + deltaZIndex);
 
@@ -73,8 +72,8 @@ internal sealed class ElementMoveService : IElementMoveService
         if (anchorStart < MediaTime.Zero) anchorStart = MediaTime.Zero;
         int anchorZIndex = Math.Max(minSourceZIndex + deltaZIndex, 0);
 
-        // Refuse landing the duplicate (or its move fallback) on a locked layer.
-        if (AnyDestinationLayerLocked(scene, source, anchorZIndex - minSourceZIndex))
+        // Refuse landing the duplicate (or its move fallback) on a locked layer or in a locked group.
+        if (AnyDestinationLocked(scene, source, anchorStart - minSourceStart, anchorZIndex - minSourceZIndex))
         {
             return ElementMoveOutcome.None;
         }
@@ -94,26 +93,33 @@ internal sealed class ElementMoveService : IElementMoveService
             return ElementMoveOutcome.None;
         }
 
-        scene.MoveChildren(deltaZIndex, deltaStart, source, _configuration.AutoAdjustSceneDuration.Value);
-        _historyManager.Commit(CommandNames.MoveElement);
+        MoveAndCommit(scene, source, deltaStart, deltaZIndex);
         return ElementMoveOutcome.FellBackToMove;
+    }
+
+    private void MoveAndCommit(Scene scene, Element[] elements, MediaTime deltaStart, int deltaZIndex)
+    {
+        GroupBoxKeeper? boxes = GroupBoxKeeper.Capture(scene, elements);
+        scene.MoveChildren(deltaZIndex, deltaStart, elements, _configuration.AutoAdjustSceneDuration.Value);
+        boxes?.Apply();
+        _historyManager.Commit(CommandNames.MoveElement);
     }
 
     private static Element[] FilterUnlocked(Scene scene, IReadOnlyList<Element> elements)
         => elements.Where(e => !scene.IsElementLocked(e)).ToArray();
 
-    private static Element[] GetMovableElements(Scene scene, IReadOnlyList<Element> elements, int deltaZIndex)
+    private static Element[] GetMovableElements(Scene scene, IReadOnlyList<Element> elements, MediaTime deltaStart, int deltaZIndex)
     {
         Element[] editable = FilterUnlocked(scene, elements);
         // A locked destination cancels the whole move.
-        return AnyDestinationLayerLocked(scene, editable, deltaZIndex) ? [] : editable;
+        return AnyDestinationLocked(scene, editable, deltaStart, deltaZIndex) ? [] : editable;
     }
 
-    private static bool AnyDestinationLayerLocked(Scene scene, IReadOnlyList<Element> elements, int deltaZIndex)
+    private static bool AnyDestinationLocked(Scene scene, IReadOnlyList<Element> elements, MediaTime deltaStart, int deltaZIndex)
     {
         foreach (Element e in elements)
         {
-            if (scene.IsLayerLocked(Math.Max(e.ZIndex.Value + deltaZIndex, 0))) return true;
+            if (scene.IsPlaceLocked(Math.Max(e.ZIndex.Value + deltaZIndex, 0), e.Range.AddStart(deltaStart))) return true;
         }
 
         return false;

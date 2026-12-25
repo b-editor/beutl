@@ -44,7 +44,7 @@ public class TimelineBulkSelectionTests
         Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Text), Is.EqualTo(new[]
         {
             Strings.SelectAll,
-            Strings.SelectGroupElements, Strings.SelectLayerElements, Strings.SelectElementsAtPosition,
+            Strings.SelectLinkedElements, Strings.SelectLayerElements, Strings.SelectElementsAtPosition,
             Strings.SelectPrecedingElements, Strings.SelectFollowingElements,
             Strings.SelectPrecedingElementsAllLayers, Strings.SelectFollowingElementsAllLayers,
             Strings.InvertSelection, Strings.DeselectAll
@@ -85,8 +85,8 @@ public class TimelineBulkSelectionTests
         HeadlessTestHelpers.Render(3);
 
         FAMenuFlyoutSubItem menu = await OpenMenuAsync(host, onElement ? elements[1] : null, onElement ? 2.5 : 3.5);
-        Assert.That(Item(menu, Strings.SelectGroupElements).IsEnabled, Is.True);
-        HeadlessTestHelpers.Click(Item(menu, Strings.SelectGroupElements), move: true);
+        Assert.That(Item(menu, Strings.SelectLinkedElements).IsEnabled, Is.True);
+        HeadlessTestHelpers.Click(Item(menu, Strings.SelectLinkedElements), move: true);
         Assert.That(Selected(host), Is.EquivalentTo(onElement
             ? new[] { elements[1], elements[4] }
             : new[] { elements[0], elements[2] }));
@@ -103,7 +103,7 @@ public class TimelineBulkSelectionTests
         HeadlessTestHelpers.Click(Item(menu, Strings.DeselectAll), move: true);
         Assert.That(Selected(host), Is.Empty);
         menu = await OpenMenuAsync(host, null, 3.5);
-        Assert.That(Item(menu, Strings.SelectGroupElements).IsEnabled, Is.False);
+        Assert.That(Item(menu, Strings.SelectLinkedElements).IsEnabled, Is.False);
         ((FAMenuFlyout)host.Timeline.ContextFlyout!).Hide();
     }
 

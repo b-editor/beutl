@@ -56,6 +56,7 @@ public partial class Element : Hierarchical, INotifyEdited
             Edited?.Invoke(this, EventArgs.Empty);
         };
         IsEnabled.ValueChanged += (_, _) => Edited?.Invoke(this, EventArgs.Empty);
+        IsLocked.ValueChanged += (_, _) => (HierarchicalParent as Scene)?.NotifyGroupElementChanged(this);
         MatteSourceKind.ValueChanged += (_, _) => Edited?.Invoke(this, EventArgs.Empty);
         MatteSourceZIndex.ValueChanged += (_, _) => Edited?.Invoke(this, EventArgs.Empty);
         MatteMode.ValueChanged += (_, _) => Edited?.Invoke(this, EventArgs.Empty);
@@ -378,16 +379,22 @@ public partial class Element : Hierarchical, INotifyEdited
     private void OnObjectAttached(EngineObject obj)
     {
         obj.Edited += OnObjectEdited;
+        if (obj is PortalObject portal) portal.Count.ValueChanged += OnPortalCountChanged;
         UpdateObjectFromElement(obj);
     }
 
     private void OnObjectDetached(EngineObject obj)
     {
         obj.Edited -= OnObjectEdited;
+        if (obj is PortalObject portal) portal.Count.ValueChanged -= OnPortalCountChanged;
     }
+
+    private void OnPortalCountChanged(object? sender, PropertyValueChangedEventArgs<int> e)
+        => (HierarchicalParent as Scene)?.NotifyGroupElementChanged(this);
 
     private void OnObjectsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
+        (HierarchicalParent as Scene)?.UpdateGroupElement(this);
         Edited?.Invoke(this, EventArgs.Empty);
     }
 

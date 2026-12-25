@@ -1,5 +1,4 @@
-﻿using System.Collections.Immutable;
-using System.Diagnostics.CodeAnalysis;
+﻿using System.Diagnostics.CodeAnalysis;
 using System.Reactive;
 using System.Runtime.InteropServices;
 using Beutl.Editor;
@@ -113,8 +112,15 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
             -1, TimelineTabViewModel.NudgeUnit.Second),
         Nudge("timeline.nudgeRightSecond", Strings.NudgeRightSecond, [new("Alt+OemPeriod")],
             +1, TimelineTabViewModel.NudgeUnit.Second),
-        Command(ToggleGroupCommandId, Strings.Group, "",
+        Command("timeline.group", Strings.GroupSelectedElements, "",
             [new("Ctrl+G"), new("Cmd+G", OSPlatform.OSX)],
+            timeline => timeline.GroupSelection(), timeline => timeline.CanGroupSelection()),
+        Command("timeline.ungroup", Strings.UngroupSelectedElements, "",
+            [new("Ctrl+Shift+G"), new("Cmd+Shift+G", OSPlatform.OSX)],
+            timeline => timeline.UngroupSelection(), timeline => timeline.CanUngroupSelection()),
+        // Links elements, or takes them apart. It had the name and the keys of a group before there were groups to make.
+        Command(ToggleGroupCommandId, Strings.LinkSelectedElements, "",
+            [new("Ctrl+L"), new("Cmd+L", OSPlatform.OSX)],
             timeline => GetGroupToggleAction(timeline)?.Command.Execute(),
             timeline => GetGroupToggleAction(timeline) is not null),
         ToolMode("timeline.toggleRazorMode", Strings.RazorTool, Strings.RazorTool_Description,
@@ -332,8 +338,8 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
             .Any(e => ElementStructureService.LeavesAFrameOnEachSide(scene, e, time));
     }
 
-    // The editable clips a split acts on. An open timeline uses the clip's own rule (its selection and
-    // group, the way Ctrl+K does); otherwise the selected element and its group.
+    // The editable elements a split acts on. An open timeline uses the element's own rule (its selection, links and
+    // groups, the way Ctrl+K does); otherwise the selected element with its links and what it holds.
     private static Element[] GetSplitTargets(IEditorContext editorContext, Scene scene, Element element)
     {
         if (editorContext.FindToolTab<TimelineTabViewModel>()?.GetViewModelFor(element) is { } viewModel)
@@ -343,10 +349,7 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
                 .ToArray();
         }
 
-        ImmutableHashSet<Guid>? group = scene.Groups.FirstOrDefault(g => g.Contains(element.Id.Value));
-        return (group is null ? [element] : scene.Children.Where(e => group.Contains(e.Id.Value)))
-            .Where(e => !scene.IsElementLocked(e))
-            .ToArray();
+        return [.. DuplicateHelper.FindTargets(scene, [element.Id.Value]).Where(e => !scene.IsElementLocked(e))];
     }
 
     // The clips a template saves, locked ones too, since saving only reads them. An open timeline uses the clip's
@@ -361,7 +364,7 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
 
         IEnumerable<Guid> selection = editorContext.GetService<IEditorSelection>()?.SelectedElements
             .Select(e => e.Id.Value) ?? [];
-        return DuplicateHelper.FindWithGroupSiblings(scene, selection.Append(element.Id.Value));
+        return DuplicateHelper.FindTargets(scene, selection.Append(element.Id.Value));
     }
 
     private static async Task SaveAsTemplateAsync(

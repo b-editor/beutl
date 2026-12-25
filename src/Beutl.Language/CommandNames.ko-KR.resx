@@ -62,6 +62,15 @@
   <data name="UngroupElements" xml:space="preserve">
     <value>요소 그룹 해제</value>
   </data>
+  <data name="FitGroupToContent" xml:space="preserve">
+    <value>그룹을 내용에 맞추기</value>
+  </data>
+  <data name="LinkElements" xml:space="preserve">
+    <value>요소 연결</value>
+  </data>
+  <data name="UnlinkElements" xml:space="preserve">
+    <value>요소 연결 해제</value>
+  </data>
   <data name="CloseGap" xml:space="preserve">
     <value>간격 닫기</value>
   </data>

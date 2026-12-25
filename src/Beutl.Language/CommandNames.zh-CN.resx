@@ -62,6 +62,15 @@
   <data name="UngroupElements" xml:space="preserve">
     <value>取消元素分组</value>
   </data>
+  <data name="FitGroupToContent" xml:space="preserve">
+    <value>使组适合内容</value>
+  </data>
+  <data name="LinkElements" xml:space="preserve">
+    <value>链接元素</value>
+  </data>
+  <data name="UnlinkElements" xml:space="preserve">
+    <value>取消元素链接</value>
+  </data>
   <data name="CloseGap" xml:space="preserve">
     <value>关闭间隙</value>
   </data>

@@ -62,6 +62,15 @@
   <data name="UngroupElements" xml:space="preserve">
     <value>Разгруппировать элементы</value>
   </data>
+  <data name="FitGroupToContent" xml:space="preserve">
+    <value>Подогнать группу под содержимое</value>
+  </data>
+  <data name="LinkElements" xml:space="preserve">
+    <value>Связать элементы</value>
+  </data>
+  <data name="UnlinkElements" xml:space="preserve">
+    <value>Разорвать связь элементов</value>
+  </data>
   <data name="CloseGap" xml:space="preserve">
     <value>Закрыть промежуток</value>
   </data>

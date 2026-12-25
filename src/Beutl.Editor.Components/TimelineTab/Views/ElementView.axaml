@@ -203,13 +203,33 @@
                 <ui:FAMenuFlyoutSeparator />
                 <ui:FAMenuFlyoutSubItem x:Name="bulkSelectionMenu" Text="{x:Static lang:Strings.BulkSelection}" />
                 <ui:FAMenuFlyoutItem x:Name="groupSelectedElements"
+                                     usage:UsageTracking.Feature="Timeline.GroupSelection"
+                                     Click="GroupSelection_Click"
+                                     InputGesture="{h:GetCommandGesture timeline.group,
+                                                                      ExtensionType={x:Type p:TimelineTabExtension}}"
+                                     Text="{x:Static lang:Strings.GroupSelectedElements}">
+                    <ui:FAMenuFlyoutItem.IconSource>
+                        <icons:FluentIconSource Icon="Group" />
+                    </ui:FAMenuFlyoutItem.IconSource>
+                </ui:FAMenuFlyoutItem>
+                <ui:FAMenuFlyoutItem x:Name="ungroupSelectedElements"
+                                     usage:UsageTracking.Feature="Timeline.UngroupSelection"
+                                     Click="UngroupSelection_Click"
+                                     InputGesture="{h:GetCommandGesture timeline.ungroup,
+                                                                      ExtensionType={x:Type p:TimelineTabExtension}}"
+                                     Text="{x:Static lang:Strings.UngroupSelectedElements}">
+                    <ui:FAMenuFlyoutItem.IconSource>
+                        <icons:FluentIconSource Icon="GroupDismiss" />
+                    </ui:FAMenuFlyoutItem.IconSource>
+                </ui:FAMenuFlyoutItem>
+                <ui:FAMenuFlyoutItem x:Name="linkSelectedElements"
                                      usage:UsageTracking.Feature="Timeline.GroupSelectedElements"
                                      Command="{Binding GroupSelectedElements}"
-                                     Text="{x:Static lang:Strings.GroupSelectedElements}" />
-                <ui:FAMenuFlyoutItem x:Name="ungroupSelectedElements"
+                                     Text="{x:Static lang:Strings.LinkSelectedElements}" />
+                <ui:FAMenuFlyoutItem x:Name="unlinkSelectedElements"
                                      usage:UsageTracking.Feature="Timeline.UngroupSelectedElements"
                                      Command="{Binding UngroupSelectedElements}"
-                                     Text="{x:Static lang:Strings.UngroupSelectedElements}" />
+                                     Text="{x:Static lang:Strings.UnlinkSelectedElements}" />
                 <ui:FAMenuFlyoutSeparator />
                 <ui:FAMenuFlyoutItem x:Name="changeColor"
                                      usage:UsageTracking.Feature="Timeline.ChangeColor"
