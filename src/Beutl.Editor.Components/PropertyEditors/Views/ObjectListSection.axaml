@@ -17,6 +17,18 @@
                 </ui:FAMenuFlyout>
             </Grid.ContextFlyout>
             <TextBlock Classes="sectionTitle" Text="{Binding #root.Title}" />
+            <!--  Only while all of them are off, as the list of all properties can leave them: it says so and turns them on.  -->
+            <ToggleButton x:Name="groupVisibilityButton"
+                          Width="28"
+                          Height="28"
+                          Margin="0,0,36,0"
+                          Padding="0"
+                          HorizontalAlignment="Right"
+                          FontSize="16"
+                          IsChecked="{Binding IsEnabled.Value}"
+                          IsEnabled="{Binding CanEditProperty.Value}"
+                          IsVisible="{Binding IsGroupOff.Value, FallbackValue=False}"
+                          Theme="{StaticResource VisibilityToggleButtonStyle}" />
             <Button x:Name="addButton"
                     AutomationProperties.Name="{x:Static lang:Strings.PropertyPanel_AddEffect}"
                     Classes="sectionButton"
