@@ -201,6 +201,7 @@
                                     <TextBlock Name="PART_HeaderTextBlock"
                                            Text="{TemplateBinding Header}"
                                            Theme="{StaticResource PropertyFieldName}" />
+                                    <ContentPresenter Content="{TemplateBinding NameContent}" />
                                     <!--  Its middle is under those of the icons that end other fields.  -->
                                     <Border Name="Swatch"
                                             Width="16"

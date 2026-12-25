@@ -7,6 +7,8 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
+using Beutl.Editor.Components.PropertyEditors.Views;
+using Beutl.Engine.Expressions;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics3D;
@@ -330,6 +332,74 @@ public sealed partial class ElementPanelTests
             Assert.That(boxes.Select(box => box.IsKeyboardFocusWithin), Is.All.False);
             Assert.That(shape.CornerRadius.Value, Is.EqualTo(new CornerRadius(5, 6, 0, 0)));
             Assert.That(panel.History.HasPendingOperations, Is.False);
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task The_first_and_the_last_value_of_a_movement_share_a_row_unless_they_are_a_table()
+    {
+        var shadow = new DropShadow();
+        var shape = new RoundedRectShape();
+        using Panel_ panel = await Panel_.OpenAsync(() => WithEffects(shape, shadow));
+        OpenHeadings(panel.View);
+        Animate(shadow.Position, (0, new Graphics.Point(0, 6)), (1, new Graphics.Point(40, 30)));
+        Animate(shape.CornerRadius, (0, new CornerRadius(5, 5, 0, 0)), (1, new CornerRadius(25, 25, 0, 0)));
+
+        var tops = new List<(PropertyEditor Field, double Top)>();
+        PropertyEditor[] position = Fields(shadow.Position);
+        PropertyEditor[] radius = Fields(shape.CornerRadius);
+        Assert.Multiple(() =>
+        {
+            Assert.That(position[1].Bounds.Width, Is.EqualTo(position[0].Bounds.Width));
+            Assert.That(position.Select(Top), Is.All.EqualTo(Top(position[0])));
+            Assert.That(position.SelectMany(field => field.GetVisualDescendants().OfType<PropertyEditorMenu>()).Select(menu => menu.Bounds.Width),
+                Is.All.Zero, "A value at a keyframe has no keyframes.");
+            Assert.That(radius[1].Bounds.Width, Is.EqualTo(radius[0].Bounds.Width).And.GreaterThan(position[0].Bounds.Width * 2));
+            Assert.That(Top(radius[1]), Is.GreaterThan(Top(radius[0])));
+            Assert.That(radius.Select(field => field.GetVisualDescendants().OfType<VectorLetters>().First().Bounds.Height),
+                Is.EqualTo(new[] { VectorLetters.LineHeight, 0 }));
+        });
+
+        PropertyEditor[] Fields(IProperty property)
+        {
+            using var movement = new MovementViewModel(panel.Editor(property));
+            var window = new Window { Content = new MovementView { DataContext = movement } };
+            window.Show();
+            HeadlessTestHelpers.Render(4);
+            PropertyEditor[] fields = [.. window.GetVisualDescendants().OfType<PropertyEditor>()];
+            tops.AddRange(fields.Select(field => (field, field.TranslatePoint(default, window)!.Value.Y)));
+            window.Close();
+            return fields;
+        }
+
+        double Top(PropertyEditor field) => tops.Single(top => top.Field == field).Top;
+    }
+
+    // Its number stands where other fields have their name, and drags it.
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task A_pin_that_moves_has_the_button_that_changes_how(bool isLinked)
+    {
+        var pin = new PuppetPin();
+        var shadow = new DropShadow();
+        Animate(isLinked ? shadow.Position : pin.Position, (0, new Graphics.Point(0.1f, 0.2f)), (1, new Graphics.Point(0.55f, 0.75f)));
+        using Panel_ panel = await Panel_.OpenAsync(() => WithEffects(new RectShape(), new Puppet { Pins = { pin, new PuppetPin() } }, shadow));
+        if (isLinked) pin.Position.Expression = new ReferenceExpression<Graphics.Point>(shadow.Id.Value, nameof(DropShadow.Position));
+        OpenHeadings(panel.View);
+        await panel.RestAsync();
+        VectorEditorBase[] pins = [.. panel.View.GetVisualDescendants().OfType<VectorEditorBase>()
+            .Where(editor => editor.IsEffectivelyVisible && editor.Classes.Contains("numbered-list-item"))];
+        Assert.That(pins.Select(row => row.GetVisualDescendants().OfType<MovementButton>().Single().IsVisible), Is.EqualTo(new[] { true, false }));
+        VectorEditorBase field = pins[0];
+        MovementButton button = field.GetVisualDescendants().OfType<MovementButton>().Single();
+        TextBlock number = field.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "NumberText");
+        Assert.Multiple(() =>
+        {
+            Assert.That(field.GetVisualDescendants().OfType<PropertyEditorMenu>().Single().IsField, Is.True);
+            Assert.That(BoundsOf(panel, button).Left, Is.GreaterThanOrEqualTo(BoundsOf(panel, number).Right));
+            Assert.That(BoundsOf(panel, button).Right, Is.LessThan(BoundsOf(panel, Boxes(field)[0]).Right));
+            Assert.That(field.InputHitTest(number.TranslatePoint(new Point(2, 8), field)!.Value), Is.SameAs(field.ReorderHandle));
         });
     }
 

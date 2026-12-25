@@ -590,6 +590,48 @@
   <data name="PropertyPanel_StartMovement" xml:space="preserve">
     <value>Añadir movimiento</value>
   </data>
+  <data name="Movement_TitleFormat" xml:space="preserve">
+    <value>Movimiento de {0}</value>
+  </data>
+  <data name="Movement_Start" xml:space="preserve">
+    <value>Desde</value>
+  </data>
+  <data name="Movement_End" xml:space="preserve">
+    <value>Hasta</value>
+  </data>
+  <data name="Movement_Change" xml:space="preserve">
+    <value>Cambiar cómo se mueve</value>
+  </data>
+  <data name="Movement_Previous" xml:space="preserve">
+    <value>Movimiento anterior</value>
+  </data>
+  <data name="Movement_Next" xml:space="preserve">
+    <value>Movimiento siguiente</value>
+  </data>
+  <data name="Movement_Play" xml:space="preserve">
+    <value>Reproducir</value>
+  </data>
+  <data name="Movement_Remove" xml:space="preserve">
+    <value>Quitar movimiento</value>
+  </data>
+  <data name="Movement_Steady" xml:space="preserve">
+    <value>Constante</value>
+  </data>
+  <data name="Movement_SlowDown" xml:space="preserve">
+    <value>Frenar</value>
+  </data>
+  <data name="Movement_SpeedUp" xml:space="preserve">
+    <value>Acelerar</value>
+  </data>
+  <data name="Movement_Smooth" xml:space="preserve">
+    <value>Suave</value>
+  </data>
+  <data name="Movement_Overshoot" xml:space="preserve">
+    <value>Rebasar</value>
+  </data>
+  <data name="Movement_Bounce" xml:space="preserve">
+    <value>Rebotar</value>
+  </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>Mixto</value>
   </data>

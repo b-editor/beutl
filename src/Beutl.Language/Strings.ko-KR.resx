@@ -590,6 +590,48 @@
   <data name="PropertyPanel_StartMovement" xml:space="preserve">
     <value>움직임 추가</value>
   </data>
+  <data name="Movement_TitleFormat" xml:space="preserve">
+    <value>{0}의 움직임</value>
+  </data>
+  <data name="Movement_Start" xml:space="preserve">
+    <value>시작</value>
+  </data>
+  <data name="Movement_End" xml:space="preserve">
+    <value>끝</value>
+  </data>
+  <data name="Movement_Change" xml:space="preserve">
+    <value>움직이는 방식 바꾸기</value>
+  </data>
+  <data name="Movement_Previous" xml:space="preserve">
+    <value>이전 움직임</value>
+  </data>
+  <data name="Movement_Next" xml:space="preserve">
+    <value>다음 움직임</value>
+  </data>
+  <data name="Movement_Play" xml:space="preserve">
+    <value>움직임 보기</value>
+  </data>
+  <data name="Movement_Remove" xml:space="preserve">
+    <value>움직임 지우기</value>
+  </data>
+  <data name="Movement_Steady" xml:space="preserve">
+    <value>일정하게</value>
+  </data>
+  <data name="Movement_SlowDown" xml:space="preserve">
+    <value>점점 느리게</value>
+  </data>
+  <data name="Movement_SpeedUp" xml:space="preserve">
+    <value>점점 빠르게</value>
+  </data>
+  <data name="Movement_Smooth" xml:space="preserve">
+    <value>부드럽게</value>
+  </data>
+  <data name="Movement_Overshoot" xml:space="preserve">
+    <value>지나쳤다 돌아오기</value>
+  </data>
+  <data name="Movement_Bounce" xml:space="preserve">
+    <value>튀기</value>
+  </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>혼합</value>
   </data>

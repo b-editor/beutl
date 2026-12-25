@@ -6,6 +6,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Beutl.Animation;
+using Beutl.Animation.Easings;
 using Beutl.Collections;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor;
@@ -13,6 +14,7 @@ using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
+using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
@@ -636,6 +638,187 @@ public sealed partial class ElementPanelTests
 
         Assert.That(panel.Tab.Reveal(panel.Transforms[0], nameof(TranslateTransform.Y)), Is.True);
         Assert.That(revealed, Is.SameAs(panel.Placement.Fields[1]));
+    }
+
+    [AvaloniaTest]
+    public async Task The_movement_window_changes_how_a_value_gets_from_key_to_key()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape(), start: 1);
+        var shape = (RectShape)panel.Object;
+        KeyFrameAnimation<float> animation = Animate(shape.Width, (0, 10), (0.5, 60), (1.5, 90));
+        panel.History.Commit("test setup");
+        panel.Clock.Seek(MediaTime.FromSeconds(1.2));
+        HeadlessTestHelpers.Render(3);
+        using var movement = new MovementViewModel(panel.Editor(shape.Width));
+        Assert.Multiple(() =>
+        {
+            Assert.That(movement.Position.Value, Is.EqualTo("1 / 2"));
+            Assert.That(movement.HasPrevious.Value, Is.False);
+            Assert.That(movement.Length.Value, Is.EqualTo(string.Format(Strings.PropertyPanel_Seconds, "0.50")));
+            Assert.That(((PropertyEditorViewModel<float>)movement.Start.Value!).GetEditingValue(), Is.EqualTo(10));
+            Assert.That(((PropertyEditorViewModel<float>)movement.End.Value!).GetEditingValue(), Is.EqualTo(60));
+        });
+
+        // The end of a part is the start of the next one, which the window does not go on to when it has been played.
+        await movement.PlayAsync();
+        Assert.That((movement.Position.Value, panel.Clock.CurrentTime.Value), Is.EqualTo(("1 / 2", MediaTime.FromSeconds(1.2))));
+
+        movement.GoToNext();
+        Assert.That(movement.Position.Value, Is.EqualTo("2 / 2"));
+        MovementKind smooth = MovementKind.All.Single(kind => kind.Easing is CubicEaseInOut);
+        movement.SetEasing(smooth);
+        Assert.Multiple(() =>
+        {
+            Assert.That(animation.KeyFrames[2].Easing.Value, Is.InstanceOf<CubicEaseInOut>().And.Not.SameAs(smooth.Easing));
+            Assert.That(animation.KeyFrames[1].Easing.Value, Is.Not.InstanceOf<CubicEaseInOut>());
+        });
+
+        ((PropertyEditorViewModel<float>)movement.End.Value!).SetValue(90, 120);
+        Assert.That(((KeyFrame<float>)animation.KeyFrames[2]).Value.Value, Is.EqualTo(120));
+        panel.History.Undo();
+        panel.History.Undo();
+        Assert.That(animation.KeyFrames[2].Easing.Value, Is.Not.InstanceOf<CubicEaseInOut>());
+
+        bool ended = false;
+        movement.Ended += (_, _) => ended = true;
+        movement.Remove();
+        Assert.Multiple(() =>
+        {
+            Assert.That(shape.Width.GetPropertyAnimation(), Is.Null);
+            Assert.That(shape.Width.Value, Is.EqualTo(90), "The value stays where the movement ended.");
+            Assert.That(ended, Is.True);
+        });
+        panel.History.Undo();
+        Assert.That(shape.Width.GetPropertyAnimation(), Is.SameAs(animation));
+    }
+
+    // A keyframe does not know what its value is for.
+    [AvaloniaTest]
+    public async Task The_values_of_a_movement_have_the_steps_and_the_unit_of_the_property()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape { FilterEffect = { Value = new Bloom() } });
+        IExpressionProperty<float> intensity = ((Bloom)((RectShape)panel.Object).FilterEffect.Value!).Intensity;
+        Animate(intensity, (0, 0), (1, 1));
+        ((FilterEffectEditorViewModel)panel.EffectRows[0].DataContext!).IsExpanded.Value = true;
+        HeadlessTestHelpers.Render(4);
+        PropertyEditorViewModel field = panel.Editor(intensity);
+        using var movement = new MovementViewModel(field);
+        var end = (PropertyEditorViewModel)movement.End.Value!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(end.PropertyAdapter.GetAttributes().OfType<NumberStepAttribute>().Single().SmallChange, Is.EqualTo(0.01));
+            Assert.That(end.UnitSymbol, Is.EqualTo(field.UnitSymbol));
+            Assert.That(end.HeaderWithoutUnit, Is.EqualTo(Strings.Movement_End));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task The_movement_button_of_a_color_opens_its_own_window_alone_which_is_dim_while_the_element_is_locked()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape { FilterEffect = { Value = new DropShadow() } });
+        IExpressionProperty<Color> color = ((DropShadow)((RectShape)panel.Object).FilterEffect.Value!).Color;
+        Animate(color, (0, Colors.Red), (1, Colors.Blue));
+        ((FilterEffectEditorViewModel)panel.EffectRows[0].DataContext!).IsExpanded.Value = true;
+        HeadlessTestHelpers.Render(4);
+        HeadlessTestHelpers.Click(panel.Field(color).GetVisualDescendants().OfType<MovementButton>().Single());
+        HeadlessTestHelpers.Render(4);
+        MovementView window = panel.Window.GetVisualDescendants().OfType<MovementView>().Single();
+        Assert.That(panel.Window.GetVisualDescendants().OfType<DraggablePickerFlyoutPresenter>(), Is.Empty);
+
+        PropertyFieldsPanel values = window.GetVisualDescendants().OfType<PropertyFieldsPanel>().Single();
+        Assert.That(values.IsEffectivelyEnabled, Is.True);
+        panel.Element.IsLocked.Value = true;
+        HeadlessTestHelpers.Render(2);
+        Assert.That(values.IsEffectivelyEnabled, Is.False);
+    }
+
+    [AvaloniaTest]
+    public async Task A_movement_is_played_alone_while_the_timeline_loops_another_range()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        var shape = (RectShape)panel.Object;
+        Animate(shape.Width, (1, 10), (1.4, 60));
+        panel.EditorContext.FindToolTab<TimelineTabViewModel>()!.FrameSelection.Value = new(MediaTime.Zero, MediaTime.FromSeconds(0.4));
+        panel.EditorContext.Player.IsLoopEnabled.Value = true;
+        using var movement = new MovementViewModel(panel.Editor(shape.Width));
+        var shown = new List<MediaTime>();
+        using IDisposable subscription = panel.Clock.CurrentTime.Subscribe(shown.Add);
+        await movement.PlayAsync().WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.Multiple(() =>
+        {
+            // Between where the playhead was and where it goes back to.
+            Assert.That(shown.Skip(1).SkipLast(1), Has.All.InRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1.5)));
+            Assert.That(panel.Clock.CurrentTime.Value, Is.EqualTo(MediaTime.Zero));
+        });
+    }
+
+    // A player that still renders its last frame keeps the window's playing waiting.
+    [AvaloniaTest]
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task A_movement_is_not_played_on_once_its_window_is_closed(bool closesBeforeItStarts)
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        var shape = (RectShape)panel.Object;
+        Animate(shape.Width, (1, 10), (3, 60));
+        IPreviewPlayer player = panel.EditorContext.Player;
+        var movement = new MovementViewModel(panel.Editor(shape.Width));
+        var shown = new List<MediaTime>();
+        using IDisposable subscription = panel.Clock.CurrentTime.Subscribe(shown.Add);
+        if (closesBeforeItStarts) player.Play();
+        Task playing = movement.PlayAsync();
+        if (!closesBeforeItStarts)
+            await HeadlessTestHelpers.WaitUntilAsync(() => panel.Clock.CurrentTime.Value > MediaTime.FromSeconds(1));
+
+        movement.Dispose();
+        await playing.WaitAsync(TimeSpan.FromSeconds(20));
+        await HeadlessTestHelpers.WaitUntilAsync(() => !player.IsPlaying.Value);
+        HeadlessTestHelpers.Settle(4);
+        Assert.Multiple(() =>
+        {
+            Assert.That(shown, Has.All.LessThan(MediaTime.FromSeconds(closesBeforeItStarts ? 1 : 3)));
+            Assert.That(panel.Clock.CurrentTime.Value, Is.LessThan(MediaTime.FromSeconds(1)), "The playhead goes back to where it was.");
+        });
+    }
+
+    // The frame at the end of the scene is not shown, and one before it can be left out by a slow render.
+    [AvaloniaTest]
+    public async Task A_movement_at_the_end_of_the_scene_goes_back_to_where_the_playhead_was()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        var shape = (RectShape)panel.Object;
+        panel.EditorContext.Scene.Duration.Value = MediaTime.FromSeconds(2);
+        Animate(shape.Width, (1.6, 10), (2, 60));
+        using var movement = new MovementViewModel(panel.Editor(shape.Width));
+        await movement.PlayAsync().WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.That((panel.EditorContext.Player.IsPlaying.Value, panel.Clock.CurrentTime.Value), Is.EqualTo((false, MediaTime.Zero)));
+    }
+
+    [AvaloniaTest]
+    public async Task A_movement_that_is_played_again_on_the_way_goes_back_to_where_the_playhead_was_at_first()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        var shape = (RectShape)panel.Object;
+        Animate(shape.Width, (1, 10), (1.8, 60));
+        using var movement = new MovementViewModel(panel.Editor(shape.Width));
+        Task first = movement.PlayAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => panel.Clock.CurrentTime.Value > MediaTime.FromSeconds(1));
+        await movement.PlayAsync().WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.That((first.IsCompletedSuccessfully, panel.Clock.CurrentTime.Value), Is.EqualTo((true, MediaTime.Zero)));
+    }
+
+    [AvaloniaTest]
+    public async Task The_part_of_a_movement_follows_a_move_of_the_element()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape(), start: 1);
+        var shape = (RectShape)panel.Object;
+        Animate(shape.Width, (0, 10), (1, 60));
+        panel.Clock.Seek(MediaTime.FromSeconds(1.5));
+        var parts = new List<bool?>();
+        using IDisposable subscription = MovementPart.Observe(panel.Editor(shape.Width)).Subscribe(part => parts.Add(part?.HoldsPlayhead));
+        panel.Element.Start.Value = MediaTime.FromSeconds(5);
+        HeadlessTestHelpers.Settle();
+        Assert.That((parts[0], parts[^1]), Is.EqualTo(((bool?)true, (bool?)false)));
     }
 
     [AvaloniaTest]

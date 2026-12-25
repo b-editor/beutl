@@ -1,0 +1,80 @@
+<UserControl x:Class="Beutl.Editor.Components.PropertyEditors.Views.MovementView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:editorConverters="using:Beutl.Controls.Converters"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:local="using:Beutl.Editor.Components.PropertyEditors.Views"
+             xmlns:vm="using:Beutl.Editor.Components.PropertyEditors.ViewModels"
+             Width="296"
+             x:CompileBindings="True"
+             x:DataType="vm:MovementViewModel">
+    <StackPanel Spacing="8">
+        <Grid Height="24" Margin="0,0,6,0" ColumnDefinitions="*,Auto">
+            <TextBlock VerticalAlignment="Center"
+                       Text="{Binding Title}"
+                       TextTrimming="CharacterEllipsis" />
+            <StackPanel Grid.Column="1"
+                        IsVisible="{Binding Position.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Orientation="Horizontal"
+                        Spacing="2">
+                <Button x:Name="previousButton"
+                        Padding="0"
+                        AutomationProperties.Name="{x:Static lang:Strings.Movement_Previous}"
+                        Classes="size-24x24"
+                        Click="PreviousClick"
+                        IsEnabled="{Binding HasPrevious.Value}"
+                        Theme="{StaticResource TransparentButton}"
+                        ToolTip.Tip="{x:Static lang:Strings.Movement_Previous}">
+                    <icons:FluentIcon FontSize="12" Icon="ChevronLeft" />
+                </Button>
+                <TextBlock VerticalAlignment="Center"
+                           FontSize="12"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           Text="{Binding Position.Value}" />
+                <Button x:Name="nextButton"
+                        Padding="0"
+                        AutomationProperties.Name="{x:Static lang:Strings.Movement_Next}"
+                        Classes="size-24x24"
+                        Click="NextClick"
+                        IsEnabled="{Binding HasNext.Value}"
+                        Theme="{StaticResource TransparentButton}"
+                        ToolTip.Tip="{x:Static lang:Strings.Movement_Next}">
+                    <icons:FluentIcon FontSize="12" Icon="ChevronRight" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!--  A presenter has its content for a data context, so its own bindings start from the view.  -->
+        <local:PropertyFieldsPanel IsEnabled="{Binding CanEdit.Value}" SharesNarrowRows="True">
+            <ContentPresenter Content="{Binding $parent[local:MovementView].((vm:MovementViewModel)DataContext).Start.Value}" ContentTemplate="{x:Static editorConverters:PropertyEditorContextToViewConverter.Field}" />
+            <ContentPresenter Content="{Binding $parent[local:MovementView].((vm:MovementViewModel)DataContext).End.Value}" ContentTemplate="{x:Static editorConverters:PropertyEditorContextToViewConverter.Field}" />
+        </local:PropertyFieldsPanel>
+
+        <UniformGrid x:Name="kinds"
+                     Columns="3"
+                     ColumnSpacing="8"
+                     IsEnabled="{Binding CanEdit.Value}"
+                     RowSpacing="8" />
+
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+            <Button x:Name="playButton" Click="PlayClick">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <icons:FluentIcon FontSize="14" Icon="Play" IconVariant="Filled" />
+                    <TextBlock Text="{x:Static lang:Strings.Movement_Play}" />
+                </StackPanel>
+            </Button>
+            <TextBlock Grid.Column="2"
+                       Margin="8,0"
+                       VerticalAlignment="Center"
+                       FontSize="12"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       Text="{Binding Length.Value}" />
+            <Button x:Name="removeButton"
+                    Grid.Column="3"
+                    Click="RemoveClick"
+                    Content="{x:Static lang:Strings.Movement_Remove}"
+                    IsEnabled="{Binding CanEdit.Value}" />
+        </Grid>
+    </StackPanel>
+</UserControl>

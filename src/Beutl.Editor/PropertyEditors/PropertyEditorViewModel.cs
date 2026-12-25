@@ -804,6 +804,11 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     {
     }
 
+    // Ends the movement of the value, which stays what the last keyframe made it.
+    internal virtual void EndAnimation()
+    {
+    }
+
     public virtual void RemoveAnimation()
     {
     }

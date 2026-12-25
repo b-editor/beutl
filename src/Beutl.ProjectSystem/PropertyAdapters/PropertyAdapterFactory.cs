@@ -91,6 +91,15 @@ public static class PropertyAdapterFactory
         return factory(property, obj);
     }
 
+    // attributes describe the property in place of its own, as those of an animated property describe the value of a keyframe.
+    internal static IPropertyAdapter CreateEngineAdapter(IProperty property, CoreObject obj, Attribute[] attributes)
+        => (IPropertyAdapter)Activator.CreateInstance(
+            typeof(EnginePropertyAdapter<>).MakeGenericType(property.ValueType),
+            BindingFlags.Instance | BindingFlags.NonPublic,
+            binder: null,
+            [property, obj, attributes],
+            culture: null)!;
+
     private static Func<IProperty, CoreObject, IPropertyAdapter> CompileFactory(Type adapterType)
     {
         ConstructorInfo[] ctors = adapterType.GetConstructors();

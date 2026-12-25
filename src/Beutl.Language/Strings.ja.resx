@@ -636,6 +636,48 @@
   <data name="PropertyPanel_StartMovement" xml:space="preserve">
     <value>動きを付ける</value>
   </data>
+  <data name="Movement_TitleFormat" xml:space="preserve">
+    <value>{0}の動き</value>
+  </data>
+  <data name="Movement_Start" xml:space="preserve">
+    <value>始</value>
+  </data>
+  <data name="Movement_End" xml:space="preserve">
+    <value>終</value>
+  </data>
+  <data name="Movement_Change" xml:space="preserve">
+    <value>動き方を変える</value>
+  </data>
+  <data name="Movement_Previous" xml:space="preserve">
+    <value>前の動き</value>
+  </data>
+  <data name="Movement_Next" xml:space="preserve">
+    <value>次の動き</value>
+  </data>
+  <data name="Movement_Play" xml:space="preserve">
+    <value>動きを見る</value>
+  </data>
+  <data name="Movement_Remove" xml:space="preserve">
+    <value>動きを消す</value>
+  </data>
+  <data name="Movement_Steady" xml:space="preserve">
+    <value>一定</value>
+  </data>
+  <data name="Movement_SlowDown" xml:space="preserve">
+    <value>だんだん遅く</value>
+  </data>
+  <data name="Movement_SpeedUp" xml:space="preserve">
+    <value>だんだん速く</value>
+  </data>
+  <data name="Movement_Smooth" xml:space="preserve">
+    <value>なめらか</value>
+  </data>
+  <data name="Movement_Overshoot" xml:space="preserve">
+    <value>行きすぎて戻る</value>
+  </data>
+  <data name="Movement_Bounce" xml:space="preserve">
+    <value>はずむ</value>
+  </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>混在</value>
   </data>

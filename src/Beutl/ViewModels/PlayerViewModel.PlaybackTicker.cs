@@ -22,6 +22,7 @@ public partial class PlayerViewModel
         private readonly AudioPlaybackClock _clock;
         private readonly Rational _rate;
         private readonly LoopPlayback? _loop;
+        private readonly PartPlayback? _part;
         private readonly int _startFrame;
         private readonly int _endFrame;
         private readonly MediaTime _startTime;
@@ -56,6 +57,7 @@ public partial class PlayerViewModel
             _clock = clock;
             _rate = rate;
             _loop = loop;
+            _part = owner._part;
             _startFrame = startFrame;
             _endFrame = endFrame;
             _startTime = startTime;
@@ -168,18 +170,21 @@ public partial class PlayerViewModel
                     {
                         // ループ用に endFrame で打ち切る場合、音声側にも停止を伝える。
                         // ただし停止要求中はループの自然終端とみなさず、再開させない。
-                        if (!_owner._stopRequested && _owner.IsLoopEnabled.Value && reachedEnd
+                        if (!_owner._stopRequested && _owner.Loops && reachedEnd
                             && (_loop == null || _loop.ReachedNaturalEnd))
                         {
                             ReachedNaturalEnd = true;
                             clearIsPlaying = true;
                         }
-                        else if (_owner._stopRequested || _loop != null)
+                        else if (_owner._stopRequested || _loop != null || _part != null)
                         {
                             // A pause that raced the loop re-arm leaves IsPlaying=true; clear it so the
-                            // audio task stops here instead of running to the scene's natural end.
+                            // audio task stops here instead of running to the scene's natural end. A part stops
+                            // here too, instead of at the end of the last audio buffer.
                             clearIsPlaying = true;
                         }
+
+                        if (reachedEnd && !_owner._stopRequested) _part?.MarkPlayed();
                     });
 
                     if (clearIsPlaying)
@@ -256,6 +261,7 @@ public partial class PlayerViewModel
                         return;
                     }
 
+                    if (!_owner._stopRequested) _part?.MarkPlayed();
                     Post(() => _owner.IsPlaying.Value = false);
                     _tcs.TrySetResult(true);
                     return;

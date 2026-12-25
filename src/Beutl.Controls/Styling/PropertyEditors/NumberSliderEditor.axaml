@@ -287,6 +287,7 @@
                                            IsHitTestVisible="False"
                                            Text="{TemplateBinding Header}"
                                            Theme="{StaticResource PropertyFieldName}" />
+                                        <ContentPresenter Content="{TemplateBinding NameContent}" />
                                         <TextBox x:Name="PART_InnerTextBox"
                                                  controls:TextBoxAttachment.EnterDownBehavior="LostFocus"
                                                  IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"

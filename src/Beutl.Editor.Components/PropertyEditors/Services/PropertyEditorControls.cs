@@ -212,13 +212,7 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
                 .ToBinding();
         }
 
-        // While the pointer is on a field whose value moves, the time line above shows its keyframes alone.
-        if (context is PropertyEditorViewModel { PropertyAdapter: IAnimatablePropertyAdapter } animated)
-        {
-            editor.GetObservable(InputElement.IsPointerOverProperty)
-                .Skip(1)
-                .Subscribe(isOver => animated.GetService<ElementTimeLineViewModel>()?.Point(animated, isOver));
-        }
+        if (context is PropertyEditorViewModel animated) ShowMovement(editor, animated);
 
         var menu = new PropertyEditorMenu { IsField = true, ShowsAtRest = editor.EditsNumbers };
         editor.MenuContent = menu;
@@ -228,6 +222,18 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
             FitNumbers(field, vector, numbers);
         ShareRow(field, editor, context);
         return field;
+    }
+
+    // A field whose value moves draws how behind its name, and while the pointer is on it the time line above shows its keyframes
+    // alone.
+    internal static void ShowMovement(PropertyEditor field, PropertyEditorViewModel viewModel)
+    {
+        if (viewModel.PropertyAdapter is not IAnimatablePropertyAdapter) return;
+
+        field.GetObservable(InputElement.IsPointerOverProperty)
+            .Skip(1)
+            .Subscribe(isOver => viewModel.GetService<ElementTimeLineViewModel>()?.Point(viewModel, isOver));
+        field.NameContent = new MovementButton(viewModel);
     }
 
     // Most sizes start as one number while theirs are the same. A field shows all of its numbers once they are not, but never

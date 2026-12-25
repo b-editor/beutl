@@ -39,7 +39,7 @@ public sealed partial class PropertyFieldsPanel : Panel
 
     static PropertyFieldsPanel()
     {
-        AffectsMeasure<PropertyFieldsPanel>(PropertyFieldPanel.IndentProperty);
+        AffectsMeasure<PropertyFieldsPanel>(PropertyFieldPanel.IndentProperty, SharesNarrowRowsProperty);
         SharedRowProperty.Changed.AddClassHandler<Control>((control, _) => Invalidate(control));
         NumbersRowProperty.Changed.AddClassHandler<Control>((control, _) => Invalidate(control));
 
@@ -52,6 +52,10 @@ public sealed partial class PropertyFieldsPanel : Panel
 
     [GeneratedAttachedProperty]
     internal static partial NumbersRowField? GetNumbersRow(Control control);
+
+    // Whether two fields that can share a row do so however narrow it is, as the first and the last value of a movement.
+    [GeneratedStyledProperty]
+    public partial bool SharesNarrowRows { get; set; }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -103,7 +107,7 @@ public sealed partial class PropertyFieldsPanel : Panel
     private IEnumerable<Row> Rows(double width)
     {
         double indent = PropertyFieldPanel.GetIndent(this);
-        bool twoColumns = double.IsFinite(width) && width + indent >= MinTwoColumnsWidth;
+        bool twoColumns = double.IsFinite(width) && (SharesNarrowRows || width + indent >= MinTwoColumnsWidth);
         double second = (width + indent - Gap) / 2;
         double first = second - indent;
         Control? waiting = null;
@@ -112,7 +116,9 @@ public sealed partial class PropertyFieldsPanel : Panel
             if (!child.IsVisible) continue;
 
             SharedRowField? field = twoColumns ? GetSharedRow(Content(child)) : null;
-            double needed = field is null ? double.PositiveInfinity : MeasureName(field.Name) + field.ValueWidth;
+            double needed = field is null ? double.PositiveInfinity
+                : SharesNarrowRows ? 0
+                : MeasureName(field.Name) + field.ValueWidth;
             if (waiting is not null && needed <= second && !field!.StartsPair)
             {
                 yield return new Row([new Cell(waiting, 0, first), new Cell(child, first + Gap, second)]);
