@@ -558,8 +558,10 @@ public sealed partial class ElementPanelTests
         HeadlessTestHelpers.Render(2);
         Assert.That(line.PointedTimes, Is.EqualTo(new[] { MediaTime.FromSeconds(1.5) }), "Only the keys of the field under the pointer stay in color.");
 
-        ((KeyFrameAnimation<float>)shape.Height.GetPropertyAnimation()!).KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1.9) } });
-        await HeadlessTestHelpers.WaitUntilAsync(() => line.PointedTimes?.Count == 2);
+        // Where the width has one already.
+        ((KeyFrameAnimation<float>)shape.Height.GetPropertyAnimation()!).KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0.7) } }, out _);
+        HeadlessTestHelpers.Render(2);
+        Assert.That(line.PointedTimes, Is.EqualTo(new[] { MediaTime.FromSeconds(0.7), MediaTime.FromSeconds(1.5) }));
 
         void Drag(double part)
             => panel.Window.MouseMove(line.TranslatePoint(new Point(line.Bounds.Width * part, 5), panel.Window)!.Value);

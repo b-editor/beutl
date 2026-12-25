@@ -251,13 +251,14 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
 
     // Returns the top-level editor that shows `target` or its `propertyName`, or null when the
     // change concerns the whole object. Nested objects (a transform, an effect, an animation and
-    // its keyframes) resolve to the editor of the property that holds them.
-    internal IPropertyEditorContext? FindPropertyEditor(CoreObject target, string? propertyName)
+    // its keyframes) resolve to the editor of the property that holds them. rows are those to look in, or null for all.
+    internal IPropertyEditorContext? FindPropertyEditor(
+        CoreObject target, string? propertyName, IEnumerable<IPropertyEditorContext?>? rows = null)
     {
         return ReferenceEquals(target, Model) && propertyName is null
             ? null
             : FindEditor(
-                Properties.SelectMany(context => context is PropertyEditorGroupContext group ? group.Properties : [context]),
+                (rows ?? Properties).SelectMany(context => context is PropertyEditorGroupContext group ? group.Properties : [context]),
                 target,
                 propertyName);
     }

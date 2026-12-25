@@ -35,6 +35,9 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         _translate = new(this);
         _scale = new(this);
         _rotation = new(this);
+        CanEditFields = transform.HasExpression
+            .CombineLatest(transform.CanEditProperty, (hasExpression, canEdit) => !hasExpression || canEdit)
+            .ToReadOnlyReactivePropertySlim();
 
         List<IPropertyEditorContext> rest = [.. others];
         AlignmentX = Take<AlignmentXEditorViewModel>(rest);
@@ -56,6 +59,9 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
     public AlignmentYEditorViewModel? AlignmentY { get; }
 
     public RelativePointEditorViewModel? Origin { get; }
+
+    // Whether this object leaves the fields to their own state: once it is locked, it does not place the one it follows either.
+    public IReadOnlyReactiveProperty<bool> CanEditFields { get; }
 
     public ReactivePropertySlim<bool> IsFlippedHorizontally { get; } = new();
 
@@ -98,6 +104,7 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         _translate.Dispose();
         _scale.Dispose();
         _rotation.Dispose();
+        CanEditFields.Dispose();
         IsFlippedHorizontally.Dispose();
         IsFlippedVertically.Dispose();
         ShowsStack.Dispose();
@@ -282,7 +289,10 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         private List<IPropertyEditorContext> CreateEditors(T target)
         {
             var editors = new List<IPropertyEditorContext>();
-            var visitor = new ChildVisitor(section.Transform);
+            // A transform that belongs to another element is locked with that one.
+            IPropertyEditorContextVisitor visitor = section._followed is null
+                ? new ChildVisitor(section.Transform)
+                : new LinkedEditorServices(section.Transform, target);
             CoreObjectPropertyEditorBuilder.CreateContexts(
                 [.. target.GetDisplayProperties().Select(property => PropertyAdapterFactory.CreateAdapter(property, target))],
                 section._extensionProvider,
