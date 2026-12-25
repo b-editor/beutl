@@ -48,7 +48,8 @@ internal sealed class ExtensionComponentRecorder : IDisposable
         {
             RuntimeComponentInfo? info = await component.FindInstalledAsync(CancellationToken.None).ConfigureAwait(false);
             if (info is { Origin: RuntimeComponentOrigin.Beutl, Directory: { } directory }
-                && Path.GetFullPath(directory) != Path.GetFullPath(_homeDirectory)
+                // Never the home itself, which the settings would offer to delete.
+                && !FilePathComparison.IsSameOrDescendant(directory, _homeDirectory)
                 && FilePathComparison.IsSameOrDescendant(_homeDirectory, directory))
             {
                 _components.Records.Remember(new RuntimeComponentRecord(component.Id, component.DisplayName, packageId, Path.GetFullPath(directory)));

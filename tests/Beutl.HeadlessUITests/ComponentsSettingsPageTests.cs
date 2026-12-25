@@ -196,6 +196,21 @@ public sealed class ComponentsSettingsPageTests
         Assert.That(_components.Records.GetInstalled(), Is.Empty);
     }
 
+    // The settings would offer to delete it.
+    [AvaloniaTest]
+    public async Task The_home_itself_is_not_remembered_as_what_an_extension_installed()
+    {
+        var extension = new ToolExtension(_home);
+        ExtensionGuard.SetPackage(extension, new LocalPackage { Name = "Test.Tool" });
+        using var recorder = new ExtensionComponentRecorder(_components, _home + Path.DirectorySeparatorChar);
+        extension.Load(new ExtensionContext(new Beutl.Editor.Services.EditorServiceRegistry().Add(() => _components)));
+
+        await _components.Find("tool")!.InstallAsync(reinstall: false, CancellationToken.None);
+        await Task.Delay(100);
+
+        Assert.That(_components.Records.GetInstalled(), Is.Empty);
+    }
+
     // Pictures of every state for BEUTL_HEADLESS_CAPTURE_DIR, and what holds of all of them.
     [AvaloniaTest]
     public async Task The_page_shows_every_state()
