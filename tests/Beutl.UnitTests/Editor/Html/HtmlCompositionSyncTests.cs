@@ -5245,6 +5245,10 @@ public sealed class HtmlCompositionSyncTests
         sync.Flush();
         _scene.RemoveChild(back[0]);
         sync.Flush();
+        Assert.That(
+            File.ReadAllText(_media),
+            Is.EqualTo(Edit(Edit(MediaComposition, DemoTimes, Timing(2, 2)), "data-media-start=\"1\"", "data-media-start=\"3\"")),
+            "the back sound has the clip, as its picture had it last");
 
         _scene.RemoveChild(back[1]);
         Element? pasted = isPasted ? Paste(back[1], 6) : null;
