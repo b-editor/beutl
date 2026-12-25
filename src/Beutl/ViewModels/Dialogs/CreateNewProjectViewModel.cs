@@ -9,6 +9,7 @@ using Beutl.Editor.VersionControl;
 using Beutl.Logging;
 using Beutl.ProjectSystem;
 using Beutl.Services;
+using Beutl.ViewModels.Dock;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
@@ -77,7 +78,8 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
             .AddTo(_disposables);
 
         BuiltInTemplates = ProjectTemplateItem.CreateBuiltIn();
-        double agentShare = BuiltInDockLayouts.GetAgentShare(windowWidth, configuration.ViewConfig.ProjectListWidth.Value);
+        double agentShare = BuiltInDockLayouts.GetAgentShare(
+            windowWidth, BeutlDockFactory.GetProjectListWidth(windowWidth, configuration.ViewConfig));
         LayoutOptions = new ObservableCollection<DockLayoutOption>(
             BuiltInDockLayouts.All.Select(layout => DockLayoutOption.ForBuiltIn(layout, agentShare))
                 .Concat((savedLayouts ?? DockLayoutPresetService.Instance.Items).Select(DockLayoutOption.ForPreset)));

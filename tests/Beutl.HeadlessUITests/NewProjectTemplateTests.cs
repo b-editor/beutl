@@ -515,6 +515,7 @@ public class NewProjectTemplateTests
     [AvaloniaTest]
     [TestCase(BuiltInDockLayout.Landscape, 1470)]
     [TestCase(BuiltInDockLayout.Portrait, 1470)]
+    [TestCase(BuiltInDockLayout.Agent, 960)]
     [TestCase(BuiltInDockLayout.Agent, 1470)]
     [TestCase(BuiltInDockLayout.Agent, 1920)]
     public async Task A_built_in_layout_sketch_matches_the_layout_the_editor_makes(BuiltInDockLayout layout, double windowWidth)
