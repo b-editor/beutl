@@ -82,4 +82,17 @@ public sealed class McpCliCommandsTests
             Assert.That(missing.Output, Is.Not.Empty);
         });
     }
+
+    [Test]
+    public async Task Runner_gives_the_command_its_search_path()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "beutl-search-path");
+        McpCliCommand command = OperatingSystem.IsWindows()
+            ? new McpCliCommand("cmd.exe", ["/d", "/c", "echo %PATH%"])
+            : new McpCliCommand("/bin/sh", ["-c", "echo \"$PATH\""]);
+
+        McpCliResult result = await McpCliRunner.RunAsync(command with { SearchPath = directory });
+
+        Assert.That(result.Output, Is.EqualTo(directory));
+    }
 }
