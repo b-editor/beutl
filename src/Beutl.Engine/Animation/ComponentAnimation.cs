@@ -81,13 +81,14 @@ public sealed partial class ComponentAnimation<T, TComponent> : Hierarchical, IC
     }
 
     public T GetEditingValue(MediaTime time)
-        => ((IComponentKeyFrames<T>)this).GetEditingValue(time, animation =>
+        => ((IComponentKeyFrames<T>)this).GetEditingValue(time, animation => animation.ToLocal(time), animation =>
         {
             MediaTime keyTime = animation.ToLocal(time);
             return animation.KeyFrames.FirstOrDefault(keyFrame => keyFrame.KeyTime.Value == keyTime);
         });
 
-    T IComponentKeyFrames<T>.GetEditingValue(MediaTime time, Func<IKeyFrameAnimation, IKeyFrame?> pick)
+    T IComponentKeyFrames<T>.GetEditingValue(
+        MediaTime time, Func<IKeyFrameAnimation, MediaTime> toKeyTime, Func<IKeyFrameAnimation, IKeyFrame?> pick)
     {
         T value = UnitSource.Value is { } source ? source.GetAnimatedValue(time)! : BaseValue.Value;
         for (int i = 0; i < _components.Length; i++)
@@ -97,7 +98,7 @@ public sealed partial class ComponentAnimation<T, TComponent> : Hierarchical, IC
             if (component.HasExpression)
                 current = component.Evaluate(new EvaluationContext(time));
             else if (component.GetKeyFrameAnimation() is { KeyFrames.Count: > 0 } animation)
-                current = pick(animation) is KeyFrame<TComponent> keyFrame ? keyFrame.Value.Value! : animation.GetAnimatedValue(time)!;
+                current = pick(animation) is KeyFrame<TComponent> keyFrame ? keyFrame.Value.Value! : animation.Interpolate(toKeyTime(animation))!;
             value = s_set.Components[i].Set(value, current);
         }
         return value;

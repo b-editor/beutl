@@ -13,7 +13,6 @@ using Beutl.Editor;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
-using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Media;
 using Beutl.PropertyAdapters;
@@ -156,6 +155,34 @@ public sealed class ValueAtPlayheadTests
         row.Leave();
         Assert.That(row.Keys, Is.EqualTo(new[] { (1.0, 200f), (2.0, 340f), (3.0, 400f), (5.0, 600f) }));
         Assert.That(row.History.UndoCount, Is.EqualTo(2));
+    }
+
+    // As a drag in the graph editor moves it.
+    [AvaloniaTest]
+    public void A_keyframe_is_edited_while_it_is_at_the_playhead_and_not_once_it_is_moved_away()
+    {
+        using var row = new KeyedRow<float>(3, 200, 400, 600);
+        row.Show();
+        IKeyFrame moved = row.Animation.KeyFrames[1];
+        Assert.That(row.Model.EditingKeyFrame.Value, Is.SameAs(moved));
+
+        moved.KeyTime.Value = MediaTime.FromSeconds(3.5);
+        HeadlessTestHelpers.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(row.Model.EditingKeyFrame.Value, Is.Null);
+            Assert.That(row.Model.IsAtKeyFrame.Value, Is.False);
+            Assert.That(((NumberEditor<float>)row.Control).Value, Is.EqualTo(row.Animation.Interpolate(MediaTime.FromSeconds(3))));
+        });
+
+        row.Type("320");
+        row.Leave();
+        Assert.That(row.Keys, Is.EqualTo(new[] { (1.0, 200f), (3.0, 320f), (3.5, 400f), (5.0, 600f) }));
+
+        row.MoveTo(4);
+        Assert.That(row.Model.EditingKeyFrame.Value, Is.Null);
+        moved.KeyTime.Value = MediaTime.FromSeconds(4);
+        Assert.That(row.Model.EditingKeyFrame.Value, Is.SameAs(moved));
     }
 
     [AvaloniaTest]

@@ -628,12 +628,11 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
                         .CombineLatest(animatableProperty.ObserveAnimation
                             .Select(animation => animation == null
                                 ? Observable.ReturnThenNever<IListProperty<IKeyFrame>?>(null)
-                                : animation.KeyFrames.CollectionChangedAsObservable()
-                                    .Select(_ => animation.KeyFrames)
-                                    .StartWith(animation.KeyFrames)
+                                // A keyframe that is moved in time can leave the playhead, or come to it.
+                                : AnimationOperations.ObserveChanges(animation)
                                     .CombineLatest(AnimationOperations.ObserveTimeRange(animation, _node),
                                         animation.UseGlobalClock.GetObservable(),
-                                        (keyFrames, _, _) => keyFrames))
+                                        (_, _, _) => animation.KeyFrames))
                             .Switch(),
                             frameRate,
                             static (time, keyFrames, _) => (time, keyFrames))

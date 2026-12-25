@@ -36,9 +36,9 @@ public interface IComponentAnimation<T> : IComponentAnimation, IPropertyAnimatio
 // scene and can add one.
 internal interface IComponentKeyFrames<T>
 {
-    // Each component's value in the keyframe that pick gives of its animation, or what its keyframes make at time where
-    // pick gives none.
-    T GetEditingValue(MediaTime time, Func<IKeyFrameAnimation, IKeyFrame?> pick);
+    // Each component's value in the keyframe that pick gives of its animation, or what its keyframes make at the time that
+    // toKeyTime gives on their clock where pick gives none. time is that of the timeline, for expressions.
+    T GetEditingValue(MediaTime time, Func<IKeyFrameAnimation, MediaTime> toKeyTime, Func<IKeyFrameAnimation, IKeyFrame?> pick);
 
     // Writes the components in which value differs from shown, each to the keyframe that pick gives of its animation.
     void SetValue(T value, T shown, Func<IKeyFrameAnimation, IKeyFrame?> pick);

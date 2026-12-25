@@ -283,10 +283,13 @@ public class ComponentAnimationTests
             Is.EqualTo(new object[] { 20f, 40f, 60f }));
     }
 
+    // The last two have the playhead between two frames, where the keyframe goes on the nearest.
     [AvaloniaTest]
-    [TestCase(false)]
-    [TestCase(true)]
-    public void An_edit_between_keyframes_adds_one_to_the_component_it_changes_alone(bool endsAtStart)
+    [TestCase(false, 1)]
+    [TestCase(true, 1)]
+    [TestCase(false, 1.01)]
+    [TestCase(true, 1.01)]
+    public void An_edit_between_keyframes_adds_one_to_the_component_it_changes_alone(bool endsAtStart, double playhead)
     {
         var owner = new ComponentTestObject<Vector2>();
         ((IModifiableHierarchical)new ComponentTestRoot()).AddChild(owner);
@@ -304,7 +307,7 @@ public class ComponentAnimationTests
         IKeyFrameAnimation y = split.Components[1].GetKeyFrameAnimation()!;
         Easing easing = x.KeyFrames[1].Easing.Value;
         using var history = new PropertyEditorTestHost.HistoryScope(owner);
-        using var time = new ReactivePropertySlim<MediaTime>(MediaTime.FromSeconds(1));
+        using var time = new ReactivePropertySlim<MediaTime>(MediaTime.FromSeconds(playhead));
         var clock = new Mock<IEditorClock>();
         clock.SetupGet(value => value.CurrentTime).Returns(time);
         using var vm = VectorEditors.Vector2(new AnimatablePropertyAdapter<Vector2>(owner.Value, owner));

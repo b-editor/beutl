@@ -90,7 +90,12 @@ internal static class AnimationOperations
         IPropertyAnimation animation, MediaTime time, Scene? scene, EngineObject? fallbackOwner = null)
     {
         if (animation is IComponentKeyFrames<T> components)
-            return components.GetEditingValue(time, keyFrames => FindEditingKeyFrame(keyFrames, time, scene, fallbackOwner));
+        {
+            return components.GetEditingValue(
+                time,
+                keyFrames => ConvertKeyTime(keyFrames, time, scene, fallbackOwner),
+                keyFrames => FindEditingKeyFrame(keyFrames, time, scene, fallbackOwner));
+        }
 
         var typed = (KeyFrameAnimation<T>)animation;
         return FindEditingKeyFrame(typed, time, scene, fallbackOwner) is KeyFrame<T> keyFrame
