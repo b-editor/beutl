@@ -707,9 +707,6 @@
   <data name="NodeDownloadFailed" xml:space="preserve">
     <value>无法下载智能体运行环境</value>
   </data>
-  <data name="NodeOffline" xml:space="preserve">
-    <value>Beutl 无法连接到 nuget.org。请检查网络连接。</value>
-  </data>
   <data name="NodeRetry" xml:space="preserve">
     <value>重试</value>
   </data>

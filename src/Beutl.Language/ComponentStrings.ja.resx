@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Failed" xml:space="preserve"><value>失敗</value></data>
+  <data name="Unsupported" xml:space="preserve"><value>この PC では使えません</value></data>
+  <data name="Uninstalling" xml:space="preserve"><value>アンインストール中…</value></data>
+  <data name="Retry" xml:space="preserve"><value>再試行</value></data>
+  <data name="Preparing" xml:space="preserve"><value>準備中…</value></data>
+  <data name="Downloading" xml:space="preserve"><value>ダウンロード中… {0}</value></data>
+  <data name="Verifying" xml:space="preserve"><value>検証中…</value></data>
+  <data name="Extracting" xml:space="preserve"><value>展開中…</value></data>
+  <data name="Finishing" xml:space="preserve"><value>仕上げ中…</value></data>
+  <data name="FailureOffline" xml:space="preserve"><value>{0} に接続できません。ネットワーク接続を確認してください。</value></data>
+  <data name="FailureServer" xml:space="preserve"><value>{0} がエラー {1} を返しました。しばらくしてから、もう一度お試しください。</value></data>
+  <data name="FailureStalled" xml:space="preserve"><value>{0} との接続が途切れました。もう一度お試しください。</value></data>
+  <data name="FailureDamaged" xml:space="preserve"><value>ダウンロードしたファイルが壊れています。もう一度お試しください。</value></data>
+  <data name="FailureDiskFull" xml:space="preserve"><value>ディスクの空き容量が足りません。</value></data>
+  <data name="FailureInUse" xml:space="preserve"><value>ファイルが使用中です。Beutl をすべて閉じて開き直してから、もう一度お試しください。</value></data>
+  <data name="InstallFailed" xml:space="preserve"><value>インストールできませんでした。{0}</value></data>
+  <data name="Cef" xml:space="preserve"><value>Chromium（CEF）</value></data>
+  <data name="Cef_Purpose" xml:space="preserve"><value>HTML クリップの描画</value></data>
+  <data name="Node_Purpose" xml:space="preserve"><value>AI エージェントの実行</value></data>
+  <data name="Status_Label" xml:space="preserve"><value>インストール</value></data>
+</root>

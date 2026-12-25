@@ -15,6 +15,7 @@ using Beutl.Configuration;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Media.Decoding;
+using Beutl.RuntimeComponents;
 using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -39,10 +40,11 @@ public static class AgentToolkitMcpServer
         ProfileSharedMediaFolders.Read(configuration.EditorConfig, profileDirectory);
         var decoders = new DecoderRegistry(configuration.ExtensionConfig);
         var fonts = new Beutl.Media.FontManager(configuration.FontConfig);
+        var components = new RuntimeComponentManager();
 
         // Without the decoders the app registers at startup, every video, sound and animated image
         // would render as offline media and analyze_audio_rhythm could not open any file.
-        DecoderRegistration.EnsureRegistered(decoders);
+        DecoderRegistration.EnsureRegistered(decoders, components);
         // Without the app's fallback fonts, CJK and emoji in a font that lacks them would render as boxes.
         // The editor sets CurrentUICulture from its language setting; this server follows the system's, the setting's default.
         Beutl.Media.BundledFonts.Apply(fonts, CultureInfo.CurrentUICulture);
@@ -53,6 +55,8 @@ public static class AgentToolkitMcpServer
             .AddSingleton(configuration)
             .AddSingleton(fonts)
             .AddSingleton(decoders)
+            // Made here, so that the end of the server stops a download that is under way.
+            .AddSingleton(_ => components)
             .AddSingleton(_ => new ObjectTemplateService(
                 new SceneRenderServices(fonts, decoders, configuration.EditorConfig, configuration.ProxyStoreConfig),
                 Path.Combine(profileDirectory, "templates")))
@@ -71,7 +75,9 @@ public static class AgentToolkitMcpServer
         // File sessions leave the projects that a running Beutl has loaded to its live tools.
         services.AddSingleton<ILoadedProjectLocator>(provider => provider.GetRequiredService<LiveMcpBroker>());
         services.AddOptions<McpServerOptions>()
-            .Configure<LiveMcpBroker>((options, broker) => broker.ConfigureServer(options));
+            .Configure<LiveMcpBroker>((options, broker) => broker.ConfigureServer(options))
+            // Asked for as the server starts, as what nobody has asked for is not disposed at its end.
+            .Configure<RuntimeComponentManager>(static (_, _) => { });
 
         // The tools of the installed packages' extensions, loaded as the server starts. They are added after the built-in
         // tools, which win a name collision, and run here without an editor; calls that name an instanceId still go to the

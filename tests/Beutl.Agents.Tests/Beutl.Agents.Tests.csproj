@@ -10,6 +10,7 @@
     <Using Include="NUnit.Framework" />
     <ProjectReference Include="../../src/Beutl.Agents/Beutl.Agents.csproj" />
     <ProjectReference Include="../../src/Beutl.Agents.Worker/Beutl.Agents.Worker.csproj" />
+    <Compile Include="../Beutl.UnitTests/Core/RuntimeComponents/FakeServer.cs" Link="FakeServer.cs" />
     <None Update="Fixtures/*.mjs" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Fixtures/*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Fixtures/*.jsonl" CopyToOutputDirectory="PreserveNewest" />

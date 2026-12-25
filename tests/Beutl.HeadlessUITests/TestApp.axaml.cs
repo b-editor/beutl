@@ -4,9 +4,10 @@ using Beutl.Configuration;
 using Beutl.Editor.VersionControl;
 using Beutl.Extensibility;
 using Beutl.Helpers;
-using Beutl.Html;
 using Beutl.Media.Decoding;
+using Beutl.RuntimeComponents;
 using Beutl.Services.StartupTasks;
+using Beutl.UnitTests.Core.RuntimeComponents;
 using Beutl.ViewModels;
 
 namespace Beutl.HeadlessUITests;
@@ -21,8 +22,14 @@ public sealed class TestApp : Application
     internal Beutl.Media.FontManager Fonts { get; }
     internal NotificationCapture Notifications { get; } = NotificationCapture.CreateForwardingRoot();
     internal GlobalConfiguration Configuration { get; } = new();
-    // The one download of the browser that draws HTML clips, as the application has it; a test that needs another replaces it.
-    internal CefInstallService HtmlRendererInstall { get; set; } = new();
+    // What is installed while Beutl runs, as the application has it, without anything in it. A test registers what it needs. Nothing is
+    // installed by itself or downloaded.
+    internal RuntimeComponentManager Components { get; } = new(
+        BeutlEnvironment.GetHomeDirectoryPath(),
+        static () => new FakeServer(_ => throw new HttpRequestException(HttpRequestError.ConnectionError, "The tests have no network.")))
+    {
+        AllowsStartupInstallations = false,
+    };
     internal Beutl.Services.LibraryService Library { get; } = new();
     internal Beutl.Editor.Services.ObjectTemplateService Templates { get; }
     internal Beutl.Services.Tutorials.ITutorialService Tutorials { get; }
@@ -47,7 +54,7 @@ public sealed class TestApp : Application
             .Add(() => Configuration)
             .Add(() => Fonts)
             .Add(() => Decoders)
-            .Add(() => HtmlRendererInstall)
+            .Add(() => Components)
             .Add(() => _sharedMediaFolders)
             .Add(() => _sharedMediaRepositories)
             .AddOwned(() => new Beutl.Editor.Components.FileBrowserTab.Services.FileThumbnailService(Decoders, Templates))

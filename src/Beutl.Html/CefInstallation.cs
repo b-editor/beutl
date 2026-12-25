@@ -15,12 +15,7 @@ public static class CefInstallation
             return CefLayout.IsComplete(overridden) ? overridden : null;
         }
 
-        if (!CefInstaller.IsSupported)
-        {
-            return null;
-        }
-
-        var installer = new CefInstaller();
-        return installer.IsInstalled ? installer.InstallDirectory : null;
+        var component = new CefComponent();
+        return component.IsInstalled ? component.InstallDirectory : null;
     }
 }

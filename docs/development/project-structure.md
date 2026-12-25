@@ -3,7 +3,7 @@
 | Project | Responsibility |
 |---|---|
 | `Beutl.Utilities`, `Beutl.Threading` | Low-level helpers, and the `Dispatcher` with its scheduling primitives. |
-| `Beutl.Core` | `CoreObject`/`IProperty`, serialization, file sources, collections, and the Beutl home directory layout. |
+| `Beutl.Core` | `CoreObject`/`IProperty`, serialization, file sources, collections, the Beutl home directory layout, and the installation of software that Beutl or an extension needs and does not ship (`RuntimeComponents`). |
 | `Beutl.Configuration` | Application settings (`GlobalConfiguration` and its sections). |
 | `Beutl.Language` | Localized string resources; see `src/Beutl.Language/README.md` for which file to use. |
 | `Beutl.Engine` | Core rendering, animation, audio, composition, and media abstractions. It must not depend on UI projects. |
@@ -23,7 +23,7 @@
 | `Beutl.Extensions.MediaFoundation`, `Beutl.Extensions.AVFoundation` | Platform media backends for Windows and macOS. |
 | `Beutl.FFmpegIpc` | MIT IPC transport and adapters used to communicate with the FFmpeg worker. |
 | `Beutl.FFmpegWorker` | GPL-3.0-or-later worker process. MIT projects reach it only through `Beutl.FFmpegIpc`. |
-| `Beutl.Html`, `Beutl.CefWorker` | MIT HTML rendering: `Beutl.Html` starts the worker, installs CEF when a caller asks it to (`CefInstaller`), asks for frames and implements the engine's `IHtmlPageProvider` that the HTML clip (`HtmlClip` in `Beutl.Engine`) draws with; `Beutl.CefWorker` is the process that runs CEF and draws a page at a time. It reuses the `Beutl.FFmpegIpc` transport. |
+| `Beutl.Html`, `Beutl.CefWorker` | MIT HTML rendering: `Beutl.Html` starts the worker, says how CEF is installed (`CefComponent`), asks for frames and implements the engine's `IHtmlPageProvider` that the HTML clip (`HtmlClip` in `Beutl.Engine`) draws with; `Beutl.CefWorker` is the process that runs CEF and draws a page at a time. It reuses the `Beutl.FFmpegIpc` transport. |
 | `Beutl.ExceptionHandler`, `Beutl.PackageTools.UI` | Separate processes that show crash reports and install, update, or remove packages. |
 
 More detailed invariants live beside the modules in `src/Beutl.Engine/README.md`, `src/Beutl.Editor/README.md`, `src/Beutl.NodeGraph/README.md`, `src/Beutl.FFmpegWorker/README.md`, and `src/Beutl.CefWorker/README.md`. `tests/README.md` maps each module to its test project.

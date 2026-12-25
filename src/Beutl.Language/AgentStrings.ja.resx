@@ -929,9 +929,6 @@
   <data name="NodeDownloadFailed" xml:space="preserve">
     <value>エージェントの実行環境をダウンロードできませんでした</value>
   </data>
-  <data name="NodeOffline" xml:space="preserve">
-    <value>nuget.org に接続できません。ネットワーク接続を確認してください。</value>
-  </data>
   <data name="NodeRetry" xml:space="preserve">
     <value>もう一度試す</value>
   </data>

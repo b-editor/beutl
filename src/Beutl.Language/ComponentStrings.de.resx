@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Failed" xml:space="preserve"><value>Fehlgeschlagen</value></data>
+  <data name="Unsupported" xml:space="preserve"><value>Auf diesem PC nicht verfügbar</value></data>
+  <data name="Uninstalling" xml:space="preserve"><value>Wird deinstalliert…</value></data>
+  <data name="Retry" xml:space="preserve"><value>Erneut versuchen</value></data>
+  <data name="Preparing" xml:space="preserve"><value>Wird vorbereitet…</value></data>
+  <data name="Downloading" xml:space="preserve"><value>Wird heruntergeladen… {0}</value></data>
+  <data name="Verifying" xml:space="preserve"><value>Wird geprüft…</value></data>
+  <data name="Extracting" xml:space="preserve"><value>Wird entpackt…</value></data>
+  <data name="Finishing" xml:space="preserve"><value>Wird abgeschlossen…</value></data>
+  <data name="FailureOffline" xml:space="preserve"><value>Keine Verbindung zu {0}. Prüfen Sie die Netzwerkverbindung.</value></data>
+  <data name="FailureServer" xml:space="preserve"><value>{0} hat mit Fehler {1} geantwortet. Versuchen Sie es später erneut.</value></data>
+  <data name="FailureStalled" xml:space="preserve"><value>Die Verbindung zu {0} ist abgebrochen. Versuchen Sie es erneut.</value></data>
+  <data name="FailureDamaged" xml:space="preserve"><value>Die heruntergeladene Datei ist beschädigt. Versuchen Sie es erneut.</value></data>
+  <data name="FailureDiskFull" xml:space="preserve"><value>Auf dem Datenträger ist nicht genügend Speicherplatz frei.</value></data>
+  <data name="FailureInUse" xml:space="preserve"><value>Die Dateien werden verwendet. Schließen Sie alle Beutl-Fenster, starten Sie Beutl neu und versuchen Sie es erneut.</value></data>
+  <data name="InstallFailed" xml:space="preserve"><value>Installation nicht möglich. {0}</value></data>
+  <data name="Cef" xml:space="preserve"><value>Chromium (CEF)</value></data>
+  <data name="Cef_Purpose" xml:space="preserve"><value>Zeichnet HTML-Clips</value></data>
+  <data name="Node_Purpose" xml:space="preserve"><value>Führt KI-Agenten aus</value></data>
+  <data name="Status_Label" xml:space="preserve"><value>Installationen</value></data>
+</root>

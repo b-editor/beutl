@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Failed" xml:space="preserve"><value>Thất bại</value></data>
+  <data name="Unsupported" xml:space="preserve"><value>Không dùng được trên máy này</value></data>
+  <data name="Uninstalling" xml:space="preserve"><value>Đang gỡ cài đặt…</value></data>
+  <data name="Retry" xml:space="preserve"><value>Thử lại</value></data>
+  <data name="Preparing" xml:space="preserve"><value>Đang chuẩn bị…</value></data>
+  <data name="Downloading" xml:space="preserve"><value>Đang tải xuống… {0}</value></data>
+  <data name="Verifying" xml:space="preserve"><value>Đang kiểm tra…</value></data>
+  <data name="Extracting" xml:space="preserve"><value>Đang giải nén…</value></data>
+  <data name="Finishing" xml:space="preserve"><value>Đang hoàn tất…</value></data>
+  <data name="FailureOffline" xml:space="preserve"><value>Không thể kết nối tới {0}. Hãy kiểm tra kết nối mạng.</value></data>
+  <data name="FailureServer" xml:space="preserve"><value>{0} trả về lỗi {1}. Hãy thử lại sau.</value></data>
+  <data name="FailureStalled" xml:space="preserve"><value>Mất kết nối tới {0}. Hãy thử lại.</value></data>
+  <data name="FailureDamaged" xml:space="preserve"><value>Tệp đã tải xuống bị hỏng. Hãy thử lại.</value></data>
+  <data name="FailureDiskFull" xml:space="preserve"><value>Ổ đĩa không đủ dung lượng trống.</value></data>
+  <data name="FailureInUse" xml:space="preserve"><value>Các tệp đang được sử dụng. Hãy đóng mọi cửa sổ Beutl, mở lại rồi thử lại.</value></data>
+  <data name="InstallFailed" xml:space="preserve"><value>Không thể cài đặt. {0}</value></data>
+  <data name="Cef" xml:space="preserve"><value>Chromium (CEF)</value></data>
+  <data name="Cef_Purpose" xml:space="preserve"><value>Vẽ các clip HTML</value></data>
+  <data name="Node_Purpose" xml:space="preserve"><value>Chạy các tác nhân AI</value></data>
+  <data name="Status_Label" xml:space="preserve"><value>Cài đặt</value></data>
+</root>

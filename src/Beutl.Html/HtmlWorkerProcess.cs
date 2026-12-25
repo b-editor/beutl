@@ -8,6 +8,7 @@ using Beutl.FFmpegIpc.Protocol;
 using Beutl.FFmpegIpc.Protocol.Messages;
 using Beutl.FFmpegIpc.Transport;
 using Beutl.Logging;
+using Beutl.RuntimeComponents;
 using Beutl.Utilities;
 using Microsoft.Extensions.Logging;
 
@@ -186,6 +187,28 @@ public sealed class HtmlWorkerProcess : IDisposable
         }
     }
 
+    /// <summary>
+    /// Ends the worker and starts no other one before <paramref name="action"/> has ended, so that it can replace or remove the files that
+    /// the worker runs from. The pages that were open are gone, as after a crash, and the next call that needs a worker starts one.
+    /// </summary>
+    internal async Task WhileStoppedAsync(Func<Task> action, CancellationToken ct)
+    {
+        await _startLock.WaitAsync(ct);
+        try
+        {
+            RequestShutdown();
+            Stop(shuttingDown: true);
+            await action();
+            // What failed with the files that were there says nothing about the new ones.
+            _lastStartupFailure = null;
+            _bootstrapDisabled = false;
+        }
+        finally
+        {
+            _startLock.Release();
+        }
+    }
+
     private IpcConnection? TryGetConnection()
     {
         lock (_gate)
@@ -201,6 +224,8 @@ public sealed class HtmlWorkerProcess : IDisposable
         Stop();
         string root = _cefRoot()
             ?? throw new HtmlRuntimeMissingException("CEF is not installed, so HTML pages cannot be drawn.");
+        // Versions that nothing uses are deleted after a while.
+        RuntimeComponentFiles.MarkUsed(Path.Combine(root, CefComponent.MarkerName));
         string worker = ResolveWorkerExecutable(_baseDirectory, File.Exists)
             ?? throw new HtmlWorkerException("The HTML renderer (Beutl.CefWorker) is not deployed next to the application.");
 
@@ -732,6 +757,12 @@ public sealed class HtmlWorkerProcess : IDisposable
         }
 
         _disposed.Cancel();
+        RequestShutdown();
+        Stop(shuttingDown: true);
+    }
+
+    private void RequestShutdown()
+    {
         IpcConnection? connection;
         lock (_gate)
         {
@@ -748,7 +779,5 @@ public sealed class HtmlWorkerProcess : IDisposable
             {
             }
         }
-
-        Stop(shuttingDown: true);
     }
 }

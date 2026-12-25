@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Failed" xml:space="preserve"><value>Failed</value></data>
+  <data name="Unsupported" xml:space="preserve"><value>Not available on this PC</value></data>
+  <data name="Uninstalling" xml:space="preserve"><value>Uninstalling…</value></data>
+  <data name="Retry" xml:space="preserve"><value>Try Again</value></data>
+  <data name="Preparing" xml:space="preserve"><value>Preparing…</value></data>
+  <data name="Downloading" xml:space="preserve"><value>Downloading… {0}</value></data>
+  <data name="Verifying" xml:space="preserve"><value>Verifying…</value></data>
+  <data name="Extracting" xml:space="preserve"><value>Extracting…</value></data>
+  <data name="Finishing" xml:space="preserve"><value>Finishing…</value></data>
+  <data name="FailureOffline" xml:space="preserve"><value>Could not connect to {0}. Check your network connection.</value></data>
+  <data name="FailureServer" xml:space="preserve"><value>{0} answered with error {1}. Try again later.</value></data>
+  <data name="FailureStalled" xml:space="preserve"><value>The connection to {0} was lost. Try again.</value></data>
+  <data name="FailureDamaged" xml:space="preserve"><value>The downloaded file is damaged. Try again.</value></data>
+  <data name="FailureDiskFull" xml:space="preserve"><value>There is not enough free space on the disk.</value></data>
+  <data name="FailureInUse" xml:space="preserve"><value>Its files are in use. Close every Beutl window, open Beutl again and try again.</value></data>
+  <data name="InstallFailed" xml:space="preserve"><value>Could not be installed. {0}</value></data>
+  <data name="Cef" xml:space="preserve"><value>Chromium (CEF)</value></data>
+  <data name="Cef_Purpose" xml:space="preserve"><value>Draws HTML clips</value></data>
+  <data name="Node_Purpose" xml:space="preserve"><value>Runs AI agents</value></data>
+  <data name="Status_Label" xml:space="preserve"><value>Installations</value></data>
+</root>
