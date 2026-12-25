@@ -68,6 +68,8 @@ internal static class AnimationOperations
     // The keyframe that an edit made with the playhead at time changes: the one on that frame. An edit with none there adds
     // one, so this is null, unless the playhead is outside the time of the object the animation belongs to. A keyframe added
     // there would show nowhere, so the edit changes the nearest one instead: the first before that time, the last after it.
+    // A type with nothing in between, such as an enum, has the value of the next keyframe all the way to it, so that is the one
+    // to change: one added here would rule the time before the playhead, and not the time after it.
     internal static IKeyFrame? FindEditingKeyFrame(
         IKeyFrameAnimation animation, MediaTime time, Scene? scene, EngineObject? fallbackOwner = null)
     {
@@ -76,6 +78,13 @@ internal static class AnimationOperations
 
         MediaTime keyTime = ConvertKeyTime(animation, time, scene, fallbackOwner);
         if (keyFrames.FindKeyFrameOnFrame(keyTime, scene.GetFrameRate()) is { } onFrame) return onFrame;
+
+        if (!AnimatorRegistry.HasAnimator(animation.ValueType))
+        {
+            // Up to a keyframe without a value, the one before it holds.
+            (IKeyFrame? previous, IKeyFrame? next) = keyFrames.GetPreviousAndNextKeyFrame(keyTime);
+            return next is { Value: not null } ? next : previous ?? next;
+        }
 
         // An object with no time of its own, such as the one that holds the value of a scene's input, is there at any time.
         TimeRange range = GetOwner(animation, fallbackOwner)?.TimeRange.Value ?? default;
@@ -191,6 +200,11 @@ internal static class AnimationOperations
                 float t = (float)((double)(keyTime - prevKeyFrame.KeyTime.Value).Flicks / duration.Flicks);
                 (easing, SplineEasing right) = SplineEasingHelper.SplitByT(existingEasing, t);
                 split = (nextKeyFrame, right);
+            }
+            else if (defaultEasing && prevIKeyFrame is not null && nextIKeyFrame?.Easing.Value is { } whole and not LinearEasing)
+            {
+                // Another easing cannot be cut in two, but both parts can move as the whole did. What holds goes on to hold.
+                easing = whole.Copy();
             }
             else
             {
