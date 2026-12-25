@@ -194,8 +194,8 @@ internal sealed partial class HtmlCompositionSync
         }
     }
 
-    // Puts back the start tags that those writes changed. A tag that somebody else has changed since is left as it is. Returns the text, and the ids of the
-    // clips whose tags were put back.
+    // Takes back what those writes changed in the start tags. An attribute that something else has changed since is left as it is. Returns the text, and the
+    // ids of the clips whose tags were put back.
     private (string Text, IReadOnlyCollection<string> ClipIds) PutTagsBack(Placement placement, string text)
     {
         (string ClipId, Takeover Takeover)[] takeovers = FindUndoneTakeovers(placement);
@@ -204,26 +204,13 @@ internal sealed partial class HtmlCompositionSync
             return (text, []);
         }
 
-        Dictionary<string, string> tags = HtmlCompositionWriter.ReadTags(text);
-        var before = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach ((string clipId, Takeover takeover) in takeovers)
         {
-            if (tags.GetValueOrDefault(clipId) != takeover.Tags[clipId].After)
-            {
-                continue;
-            }
-
             _places[placement.Path][clipId] = takeover.PlaceBefore with { Element = Guid.Empty };
-            foreach ((string id, (string tagBefore, string tagAfter)) in takeover.Tags)
-            {
-                if (tags.GetValueOrDefault(id) == tagAfter)
-                {
-                    tags[id] = before[id] = tagBefore;
-                }
-            }
         }
 
-        return before.Count == 0 ? (text, []) : (HtmlCompositionWriter.ReplaceTags(text, before), before.Keys);
+        return HtmlCompositionWriter.TakeBack(
+            text, takeovers.SelectMany(t => t.Takeover.Tags).ToLookup(tag => tag.Key, tag => tag.Value, StringComparer.Ordinal));
     }
 
     // Whether the element is where the file puts its clip. A length that is only a guess says nothing, and any length agrees with it.

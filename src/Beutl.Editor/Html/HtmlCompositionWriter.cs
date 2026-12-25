@@ -267,22 +267,82 @@ internal static class HtmlCompositionWriter
             .ToDictionary(clip => clip.Key, clip => html[clip.Value.Start..clip.Value.StartTagEnd], StringComparer.Ordinal);
     }
 
-    /// <summary>Gives clips other start tags, by the ids of the clips.</summary>
-    public static string ReplaceTags(string html, IReadOnlyDictionary<string, string> tags)
+    /// <summary>
+    /// Takes back what writes have changed in the start tags of clips: each attribute that still is as a write left it becomes what it was before.
+    /// </summary>
+    /// <param name="html">The text of the file.</param>
+    /// <param name="writes">The start tags before and after each write, by the id of the clip, with the last write first.</param>
+    /// <returns>The text, and the ids of the clips whose tags are others in it.</returns>
+    public static (string Text, IReadOnlyCollection<string> ClipIds) TakeBack(string html, ILookup<string, (string Before, string After)> writes)
     {
         ArgumentNullException.ThrowIfNull(html);
-        ArgumentNullException.ThrowIfNull(tags);
+        ArgumentNullException.ThrowIfNull(writes);
         HtmlDocument document = HtmlDocument.Parse(html);
         var patches = new PatchSet(html);
+        var clipIds = new List<string>();
         foreach ((string id, HtmlElement element) in FindClipElements(document, HtmlCompositionReader.FindRoot(document)))
         {
-            if (tags.TryGetValue(id, out string? tag))
+            if (!writes.Contains(id))
             {
-                patches.Replace(element.Start, element.StartTagEnd, tag);
+                continue;
+            }
+
+            Dictionary<string, string> found = ReadAttributes(element);
+            var attributes = new Dictionary<string, string>(found, StringComparer.OrdinalIgnoreCase);
+            foreach ((string before, string after) in writes[id])
+            {
+                Dictionary<string, string> earlier = ReadAttributes(HtmlDocument.Parse(before).Elements[0]);
+                foreach ((string name, string written) in ReadAttributes(HtmlDocument.Parse(after).Elements[0]))
+                {
+                    if (attributes.GetValueOrDefault(name) != written)
+                    {
+                        continue;
+                    }
+
+                    if (earlier.TryGetValue(name, out string? text))
+                    {
+                        attributes[name] = text;
+                    }
+                    else
+                    {
+                        attributes.Remove(name);
+                    }
+                }
+            }
+
+            if (attributes.Count == found.Count && attributes.All(attribute => found[attribute.Key] == attribute.Value))
+            {
+                continue;
+            }
+
+            clipIds.Add(id);
+            int end = element.NameEnd;
+            foreach (HtmlAttribute attribute in element.Attributes)
+            {
+                string? text = attributes.GetValueOrDefault(attribute.Name);
+                if (text != found[attribute.Name] && ReferenceEquals(element.Find(attribute.Name), attribute))
+                {
+                    // One that was added goes with the space in front of it.
+                    patches.Replace(text is null ? end : attribute.NameStart, attribute.End, text ?? string.Empty);
+                }
+
+                end = attribute.End;
             }
         }
 
-        return patches.Apply();
+        return (patches.Apply(), clipIds);
+    }
+
+    // The text of each attribute, by its name. Of two that have one name the first counts.
+    private static Dictionary<string, string> ReadAttributes(HtmlElement element)
+    {
+        var attributes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (HtmlAttribute attribute in element.Attributes)
+        {
+            attributes.TryAdd(attribute.Name, element.Document.Text[attribute.NameStart..attribute.End]);
+        }
+
+        return attributes;
     }
 
     private static Dictionary<string, HtmlElement> FindClipElements(HtmlDocument document, HtmlElement? root)

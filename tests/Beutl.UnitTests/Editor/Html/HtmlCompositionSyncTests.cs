@@ -4868,6 +4868,24 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
+    public void A_clip_that_says_nothing_of_its_length_is_given_one_where_the_page_ends_with_a_clip_that_the_same_write_moves()
+    {
+        string endless = Edit(
+            Edit(Composition, "data-start=\"1\" data-duration=\"4\"", "data-start=\"1\""), "data-start=\"0\" data-duration=\"10\"", "data-start=\"0\"");
+        File.WriteAllText(_file, endless);
+        HtmlCompositionSync sync = Place();
+        Element title = At("title");
+        double end = title.Range.End.ToSeconds();
+        title.Start.Value = MediaTime.FromSeconds(2);
+        title.Length.Value = MediaTime.FromSeconds(end - 2);
+        At("next").Length.Value = MediaTime.FromSeconds(6);
+
+        sync.Flush();
+
+        Assert.That(TimeOf(title), Is.EqualTo((2d, end - 2)));
+    }
+
+    [Test]
     public void Undo_of_a_move_that_somebody_else_made_leaves_a_clip_that_says_nothing_of_its_length_as_it_is()
     {
         string endless = Edit(Composition, "data-start=\"1\" data-duration=\"4\"", "data-start=\"1\"");
@@ -4905,6 +4923,27 @@ public sealed class HtmlCompositionSyncTests
 
         Assert.That(Text, Is.EqualTo(Repainted(Composition)));
         Assert.That(TimeOf(At("next")), Is.EqualTo((3.5, 3d)));
+    }
+
+    // Undo of the speed writes the one that the file had not said.
+    [Test]
+    public void Undo_of_a_paste_takes_the_time_back_also_where_an_edit_has_left_another_attribute()
+    {
+        PlaceMedia();
+        using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
+        Element[] cut = [At("demo"), At("demo (audio)")];
+        Array.ForEach(cut, element => _scene.RemoveChild(element));
+        history.History.Commit();
+        Element[] pasted = [.. cut.Select(element => Paste(element, 5))];
+        history.History.Commit();
+        pasted[0].Objects.OfType<SourceVideo>().Single().Speed.Value = 200;
+        history.History.Commit();
+        history.History.Undo();
+        Assert.That(File.ReadAllText(_media), Does.Contain("data-start=\"5\"").And.Contain("data-playback-rate=\"1\""));
+
+        history.History.Undo();
+
+        Assert.That(File.ReadAllText(_media).Replace(" data-playback-rate=\"1\"", string.Empty), Is.EqualTo(MediaComposition));
     }
 
     [Test]

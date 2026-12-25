@@ -396,9 +396,11 @@ internal sealed partial class HtmlCompositionSync
         return [.. edits.Values];
     }
 
-    // Whether the element is as long as its clip is without saying so, from where the element starts.
+    // Whether the element is as long as its clip is without saying so, from where the element starts. A composition that says no length ends with its clips,
+    // which the same write can move.
     private static bool HasOpenLength(HtmlComposition composition, HtmlPlannedElement? planned, Element element)
         => planned is { LengthIsGuess: false, Clip.Duration: null }
+           && composition.RootDuration is > 0
            && SameTime(
                element.Length.Value,
                MediaTime.FromSeconds(HtmlCompositionPlanner.GetOpenLength(composition, element.Start.Value.ToSeconds())));
