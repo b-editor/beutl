@@ -21,6 +21,9 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
     private readonly Slot<ScaleTransform> _scale;
     private readonly Slot<RotationTransform> _rotation;
     private readonly IPropertyEditorContext[] _others;
+    private readonly IDisposable _shownTransform;
+    // The transform that an expression, such as a link, gives the object in place of its own.
+    private Transform? _followed;
     private bool _scalesSeparately;
 
     public PlacementSectionViewModel(string title, TransformEditorViewModel transform, IEnumerable<IPropertyEditorContext> others)
@@ -41,6 +44,7 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
 
         Update();
         _property.Edited += OnEdited;
+        _shownTransform = transform.Value.CombineLatest(transform.HasExpression, (_, _) => 0).Skip(1).Subscribe(_ => Update());
     }
 
     public TransformEditorViewModel Transform { get; }
@@ -88,6 +92,8 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
     public override void Dispose()
     {
         _property.Edited -= OnEdited;
+        _shownTransform.Dispose();
+        Follow(null);
         Fields.Clear();
         _translate.Dispose();
         _scale.Dispose();
@@ -108,9 +114,22 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
     // Raised for an edit anywhere in the transform, so also when one is added, moved, removed or turned off.
     private void OnEdited(object? sender, EventArgs e) => Update();
 
+    // Its edits, as they do not go on to the property.
+    private void Follow(Transform? transform)
+    {
+        if (ReferenceEquals(_followed, transform)) return;
+
+        if (_followed is not null) _followed.Edited -= OnEdited;
+        _followed = transform;
+        if (transform is not null) transform.Edited += OnEdited;
+    }
+
     private void Update()
     {
-        Transform? value = _property.Value;
+        // The object is placed by what an expression gives, so that is what the fields show and edit.
+        bool hasExpression = Transform.HasExpression.Value;
+        Transform? value = hasExpression ? Transform.Value.Value : _property.Value;
+        Follow(hasExpression ? value : null);
         (RotationTransform? rotation, ScaleTransform? scale, TranslateTransform? translate)
             = CanonicalTransformLayout.FindCanonicalTransforms(value);
         _translate.Follow(translate);
@@ -209,16 +228,12 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         // Edits target from now on, and says whether that is another transform than before.
         public bool Follow(T? target)
         {
-            if (target is null)
-            {
-                if (_isDetached) return false;
-                target = CreateDetached();
-            }
-            else
-            {
-                _isDetached = false;
-            }
+            // Of the copy that stands for several elements, and of a transform that belongs elsewhere, only what is there is shown.
+            bool canAdd = !section.Transform.EditsSeveralElements && !section.Transform.HasExpression.Value;
+            if (target is null && _isDetached && canAdd) return false;
 
+            _isDetached = target is null && canAdd;
+            if (_isDetached) target = CreateDetached();
             if (ReferenceEquals(Target, target)) return false;
 
             _replaced.AddRange(Editors);
@@ -249,13 +264,9 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         }
 
         // Objects of older projects can lack one of the transforms. Its fields then edit one that joins the object's with
-        // the first edit, so that showing an object does not change it. The copy that stands for several elements shows
-        // only what they have.
-        private T? CreateDetached()
+        // the first edit, so that showing an object does not change it.
+        private T CreateDetached()
         {
-            _isDetached = true;
-            if (section.Transform.EditsSeveralElements) return null;
-
             var item = new T();
             item.Edited += Join;
             return item;

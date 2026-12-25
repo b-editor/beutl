@@ -711,6 +711,26 @@ public sealed partial class ElementPanelTests
     }
 
     [AvaloniaTest]
+    public async Task The_movement_button_of_a_color_opens_its_own_window_alone_which_is_dim_while_the_element_is_locked()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape { FilterEffect = { Value = new DropShadow() } });
+        IExpressionProperty<Color> color = ((DropShadow)((RectShape)panel.Object).FilterEffect.Value!).Color;
+        Animate(color, (0, Colors.Red), (1, Colors.Blue));
+        ((FilterEffectEditorViewModel)panel.EffectRows[0].DataContext!).IsExpanded.Value = true;
+        HeadlessTestHelpers.Render(4);
+        HeadlessTestHelpers.Click(panel.Field(color).GetVisualDescendants().OfType<MovementButton>().Single());
+        HeadlessTestHelpers.Render(4);
+        MovementView window = panel.Window.GetVisualDescendants().OfType<MovementView>().Single();
+        Assert.That(panel.Window.GetVisualDescendants().OfType<DraggablePickerFlyoutPresenter>(), Is.Empty);
+
+        PropertyFieldsPanel values = window.GetVisualDescendants().OfType<PropertyFieldsPanel>().Single();
+        Assert.That(values.IsEffectivelyEnabled, Is.True);
+        panel.Element.IsLocked.Value = true;
+        HeadlessTestHelpers.Render(2);
+        Assert.That(values.IsEffectivelyEnabled, Is.False);
+    }
+
+    [AvaloniaTest]
     public async Task A_movement_is_played_alone_while_the_timeline_loops_another_range()
     {
         using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());

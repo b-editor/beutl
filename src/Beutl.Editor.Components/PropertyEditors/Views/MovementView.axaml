@@ -46,7 +46,7 @@
         </Grid>
 
         <!--  A presenter has its content for a data context, so its own bindings start from the view.  -->
-        <local:PropertyFieldsPanel SharesNarrowRows="True">
+        <local:PropertyFieldsPanel IsEnabled="{Binding CanEdit.Value}" SharesNarrowRows="True">
             <ContentPresenter Content="{Binding $parent[local:MovementView].((vm:MovementViewModel)DataContext).Start.Value}" ContentTemplate="{x:Static editorConverters:PropertyEditorContextToViewConverter.Field}" />
             <ContentPresenter Content="{Binding $parent[local:MovementView].((vm:MovementViewModel)DataContext).End.Value}" ContentTemplate="{x:Static editorConverters:PropertyEditorContextToViewConverter.Field}" />
         </local:PropertyFieldsPanel>

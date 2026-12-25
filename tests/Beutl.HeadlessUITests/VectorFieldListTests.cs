@@ -20,6 +20,7 @@ public sealed class VectorFieldListTests
     [TestCase("en-US", "640,360", 640, 360)]
     [TestCase("en-US", "1,080", 1080, 2)]
     [TestCase("en-US", "10,000", 10000, 2)]
+    [TestCase("en-US", "1,000,000", 1000000, 2)]
     [TestCase("en-US", "1,920, 1,080", 1920, 1080)]
     [TestCase("en-US", "1,000 + 2", 1002, 2)]
     [TestCase("en-US", "8,", 8, 2)]
@@ -82,6 +83,24 @@ public sealed class VectorFieldListTests
         window.KeyTextInput("%");
         Assert.That((editor.FirstValue, editor.SecondValue, editor.Unit, DataValidationErrors.GetHasErrors(editor)),
             Is.EqualTo((0.5f, 0.25f, RelativeUnit.Relative, false)));
+        window.Close();
+    }
+
+    // As the playhead moves on while a list is typed.
+    [AvaloniaTest]
+    public void A_list_leaves_alone_what_it_does_not_fill()
+    {
+        var editor = new Vector3Editor<float> { Header = "H", EditorStyle = PropertyEditorStyle.Field, FirstValue = 1, SecondValue = 2, ThirdValue = 3 };
+        var window = new Window { Content = editor, Width = 400, Height = 100 };
+        window.Show();
+        HeadlessTestHelpers.Render(3);
+        TextBox box = editor.GetVisualDescendants().OfType<TextBox>().First();
+        box.Focus();
+        box.SelectAll();
+        window.KeyTextInput("7 8");
+        editor.ThirdValue = 30;
+        window.KeyTextInput("9");
+        Assert.That((editor.FirstValue, editor.SecondValue, editor.ThirdValue), Is.EqualTo((7f, 89f, 30f)));
         window.Close();
     }
 
