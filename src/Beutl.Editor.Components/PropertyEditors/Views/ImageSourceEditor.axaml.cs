@@ -12,6 +12,7 @@ public partial class ImageSourceEditor : UserControl
         InitializeComponent();
         FileEditor.OpenOptions = SharedFilePickerOptions.OpenImage();
         FileEditor.ValueConfirmed += FileEditorOnValueConfirmed;
+        MediaFieldPreview.Attach(FileEditor);
     }
 
     private void FileEditorOnValueConfirmed(object? sender, PropertyEditorValueChangedEventArgs e)

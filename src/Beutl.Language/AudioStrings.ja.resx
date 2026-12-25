@@ -35,13 +35,13 @@
     <value>音声エフェクト</value>
   </data>
   <data name="Sound_Gain" xml:space="preserve">
-    <value>ゲイン</value>
+    <value>音量</value>
   </data>
   <data name="Sound_OffsetPosition" xml:space="preserve">
-    <value>オフセット位置</value>
+    <value>開始位置</value>
   </data>
   <data name="Sound_Speed" xml:space="preserve">
-    <value>スピード</value>
+    <value>速さ</value>
   </data>
   <data name="SoundGroup" xml:space="preserve">
     <value>サウンドグループ</value>
@@ -224,7 +224,7 @@
     <value>ノイズレベルを学習するために参照する過去の音声の長さ。これより長く続く音はノイズとみなされるため、音楽では長く、変化するノイズでは短くします。</value>
   </data>
   <data name="Sound_Pan" xml:space="preserve">
-    <value>パン</value>
+    <value>左右</value>
   </data>
   <data name="Sound_SurroundPan" xml:space="preserve">
     <value>前後</value>

@@ -705,6 +705,9 @@
   <data name="PropertyPanel_Seconds" xml:space="preserve">
     <value>{0} 秒</value>
   </data>
+  <data name="PropertyPanel_UsedLength" xml:space="preserve">
+    <value>{0}のうち {1}を使用中</value>
+  </data>
   <data name="PropertyPanel_SelectedCount" xml:space="preserve">
     <value>{0}個を選択中</value>
   </data>

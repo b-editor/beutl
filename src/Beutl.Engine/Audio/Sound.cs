@@ -25,6 +25,7 @@ public abstract partial class Sound : EngineObject
     public Sound()
     {
         ScanProperties<Sound>();
+        ReorderProperties(Gain, Speed, OffsetPosition);
         MovePropertyAfter(Pan, Effect);
         MovePropertyAfter(SurroundPan, Pan);
         MovePropertyAfter(CenterLevel, SurroundPan);
@@ -45,6 +46,7 @@ public abstract partial class Sound : EngineObject
     public IExpressionProperty<MediaTime> OffsetPosition { get; } = Property.CreateExpression<MediaTime>();
 
     [Range(0, float.MaxValue)]
+    [Unit(PropertyUnit.Percent)]
     [Display(Name = nameof(AudioStrings.Sound_Gain), ResourceType = typeof(AudioStrings))]
     [SuppressResourceClassGeneration]
     public IExpressionProperty<float> Gain { get; } = Property.CreateAnimatable(100f);
@@ -70,6 +72,7 @@ public abstract partial class Sound : EngineObject
     public IExpressionProperty<float> LfeLevel { get; } = Property.CreateAnimatable(0f);
 
     [Range(0, float.MaxValue)]
+    [Unit(PropertyUnit.Percent)]
     [Display(Name = nameof(AudioStrings.Sound_Speed), ResourceType = typeof(AudioStrings))]
     [SuppressResourceClassGeneration]
     public IExpressionProperty<float> Speed { get; } = Property.CreateAnimatable(100f);

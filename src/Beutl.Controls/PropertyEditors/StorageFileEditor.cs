@@ -36,6 +36,14 @@ public partial class StorageFileEditor : StringEditorBase, IValueEditorControl<F
     [GeneratedStyledProperty]
     public partial FilePickerOpenOptions OpenOptions { get; set; }
 
+    // A picture of the file. The field style then shows it with the name of the file and Details beside it, and a button
+    // that picks another file.
+    [GeneratedStyledProperty]
+    public partial object? Preview { get; set; }
+
+    [GeneratedStyledProperty]
+    public partial string? Details { get; set; }
+
     public FileInfo? Value
     {
         get => _value;
@@ -55,7 +63,9 @@ public partial class StorageFileEditor : StringEditorBase, IValueEditorControl<F
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == TextProperty && InnerTextBox is null)
+        if (change.Property == PreviewProperty)
+            PseudoClasses.Set(":preview", Preview is not null);
+        else if (change.Property == TextProperty && InnerTextBox is null)
             UpdateErrors();
     }
 

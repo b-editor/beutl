@@ -18,7 +18,7 @@ public sealed class FileThumbnailService : IDisposable
     private const int MaxMediaInfoCacheEntries = 500;
     private static readonly TimeSpan s_pruneInterval = TimeSpan.FromSeconds(60);
 
-    private readonly ConcurrentDictionary<string, CachedThumbnail> _cache = new();
+    private readonly ConcurrentDictionary<(string Path, int Size), CachedThumbnail> _cache = new();
     private readonly ConcurrentDictionary<
         string,
         (MediaFileInfo Info, long LastAccessTicks, (long Length, DateTime LastWriteUtc) File)> _mediaInfoCache = new();
@@ -42,12 +42,16 @@ public sealed class FileThumbnailService : IDisposable
 
     public int ThumbnailSize { get; } = 64;
 
-    public async Task<Bitmap?> GetThumbnailAsync(string filePath, CancellationToken cancellationToken = default)
+    public Task<Bitmap?> GetThumbnailAsync(string filePath, CancellationToken cancellationToken = default)
+        => GetThumbnailAsync(filePath, ThumbnailSize, cancellationToken);
+
+    // A thumbnail that fits in a square of size pixels.
+    internal async Task<Bitmap?> GetThumbnailAsync(string filePath, int size, CancellationToken cancellationToken = default)
     {
         DateTime lastWriteUtc = GetLastWriteTimeOrDefault(filePath);
 
         // キャッシュを確認
-        if (TryGetCached(filePath, lastWriteUtc, out Bitmap? cached))
+        if (TryGetCached(filePath, size, lastWriteUtc, out Bitmap? cached))
         {
             return cached;
         }
@@ -56,24 +60,24 @@ public sealed class FileThumbnailService : IDisposable
         try
         {
             // 再度キャッシュを確認（競合回避）
-            if (TryGetCached(filePath, lastWriteUtc, out cached))
+            if (TryGetCached(filePath, size, lastWriteUtc, out cached))
             {
                 return cached;
             }
 
             Bitmap? thumbnail = Decoders.FileExtensions.Classify(filePath) switch
             {
-                MediaFileKind.Image => await GenerateImageThumbnailAsync(filePath, cancellationToken),
-                MediaFileKind.Video => await GenerateVideoThumbnailAsync(filePath, cancellationToken),
+                MediaFileKind.Image => await GenerateImageThumbnailAsync(filePath, size, cancellationToken),
+                MediaFileKind.Video => await GenerateVideoThumbnailAsync(filePath, size, cancellationToken),
                 _ when IsObjectTemplateFile(filePath) =>
-                    await GenerateTemplateThumbnailAsync(filePath, cancellationToken),
+                    await GenerateTemplateThumbnailAsync(filePath, size, cancellationToken),
                 _ => null
             };
 
             if (thumbnail != null)
             {
                 PruneThumbnailCacheIfNeeded();
-                _cache[filePath] = new CachedThumbnail(new WeakReference<Bitmap>(thumbnail), lastWriteUtc);
+                _cache[(filePath, size)] = new CachedThumbnail(new WeakReference<Bitmap>(thumbnail), lastWriteUtc);
             }
 
             return thumbnail;
@@ -276,7 +280,7 @@ public sealed class FileThumbnailService : IDisposable
             canonicalDirectory);
     }
 
-    private async Task<Bitmap?> GenerateImageThumbnailAsync(string filePath, CancellationToken cancellationToken)
+    private async Task<Bitmap?> GenerateImageThumbnailAsync(string filePath, int size, CancellationToken cancellationToken)
     {
         return await Task.Run(() =>
         {
@@ -288,16 +292,16 @@ public sealed class FileThumbnailService : IDisposable
                 return null;
 
             cancellationToken.ThrowIfCancellationRequested();
-            return ToThumbnail(original, cancellationToken);
+            return ToThumbnail(original, size, cancellationToken);
         }, cancellationToken);
     }
 
     // Every path funnels through here so nothing keeps a full-resolution bitmap alive: a directory
     // enumeration starts a load per file and each item holds its result strongly, so the size the
     // browser draws at is the size it retains.
-    private Bitmap? ToThumbnail(SKBitmap source, CancellationToken cancellationToken)
+    private static Bitmap? ToThumbnail(SKBitmap source, int size, CancellationToken cancellationToken)
     {
-        float scale = Math.Min((float)ThumbnailSize / source.Width, (float)ThumbnailSize / source.Height);
+        float scale = Math.Min((float)size / source.Width, (float)size / source.Height);
         int newWidth = Math.Max(1, (int)(source.Width * scale));
         int newHeight = Math.Max(1, (int)(source.Height * scale));
 
@@ -318,7 +322,7 @@ public sealed class FileThumbnailService : IDisposable
         return new Bitmap(memStream);
     }
 
-    private async Task<Bitmap?> GenerateVideoThumbnailAsync(string filePath, CancellationToken cancellationToken)
+    private async Task<Bitmap?> GenerateVideoThumbnailAsync(string filePath, int size, CancellationToken cancellationToken)
     {
         return await Task.Run(() =>
         {
@@ -338,7 +342,7 @@ public sealed class FileThumbnailService : IDisposable
                 using (bmpRef)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    return ToThumbnail(bmpRef.Value.SKBitmap, cancellationToken);
+                    return ToThumbnail(bmpRef.Value.SKBitmap, size, cancellationToken);
                 }
             }
             catch (Exception ex)
@@ -349,7 +353,7 @@ public sealed class FileThumbnailService : IDisposable
         }, cancellationToken);
     }
 
-    private async Task<Bitmap?> GenerateTemplateThumbnailAsync(string filePath, CancellationToken cancellationToken)
+    private async Task<Bitmap?> GenerateTemplateThumbnailAsync(string filePath, int size, CancellationToken cancellationToken)
     {
         return await Task.Run(() =>
         {
@@ -365,7 +369,7 @@ public sealed class FileThumbnailService : IDisposable
                     return null;
 
                 cancellationToken.ThrowIfCancellationRequested();
-                return ToThumbnail(decoded, cancellationToken);
+                return ToThumbnail(decoded, size, cancellationToken);
             }
             catch (Exception ex)
             {
@@ -383,9 +387,9 @@ public sealed class FileThumbnailService : IDisposable
 
     // Rewriting a file keeps its path, so the timestamp is what separates a hit from a stale entry;
     // without it an overwritten template or image serves its old thumbnail for the whole session.
-    private bool TryGetCached(string filePath, DateTime lastWriteUtc, out Bitmap? thumbnail)
+    private bool TryGetCached(string filePath, int size, DateTime lastWriteUtc, out Bitmap? thumbnail)
     {
-        if (_cache.TryGetValue(filePath, out CachedThumbnail entry)
+        if (_cache.TryGetValue((filePath, size), out CachedThumbnail entry)
             && entry.LastWriteUtc == lastWriteUtc
             && entry.Bitmap.TryGetTarget(out Bitmap? cached))
         {

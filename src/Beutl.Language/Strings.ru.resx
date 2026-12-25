@@ -710,6 +710,9 @@
   <data name="PropertyPanel_Seconds" xml:space="preserve">
     <value>{0} с</value>
   </data>
+  <data name="PropertyPanel_UsedLength" xml:space="preserve">
+    <value>Используется {1} из {0}</value>
+  </data>
   <data name="PropertyPanel_SelectedCount" xml:space="preserve">
     <value>Выбрано: {0}</value>
   </data>

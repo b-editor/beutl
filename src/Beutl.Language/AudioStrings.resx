@@ -34,7 +34,7 @@
     <value>Offset Position</value>
   </data>
   <data name="Sound_Gain" xml:space="preserve">
-    <value>Gain</value>
+    <value>Volume</value>
   </data>
   <data name="Sound_Speed" xml:space="preserve">
     <value>Speed</value>
