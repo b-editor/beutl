@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.VisualTree;
 using Beutl.Audio;
+using Beutl.Audio.Effects;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.FileBrowserTab.Services;
 using Beutl.Engine;
@@ -166,6 +167,13 @@ public sealed partial class ElementPanelTests
             sound.OffsetPosition.Value = MediaTime.Zero;
 
             sound.Speed.Value = 50;
+            HeadlessTestHelpers.Render(2);
+            Assert.That(DetailsOf(field), Is.EqualTo(Used("1")));
+
+            sound.Effect.Value = new AudioEffectGroup { Children = { new TimeStretchEffect() } };
+            HeadlessTestHelpers.Render(2);
+            Assert.That(DetailsOf(field), Is.EqualTo(Seconds("4")), "The effect plays more or less of the file.");
+            sound.Effect.Value.IsEnabled.Value = false;
             HeadlessTestHelpers.Render(2);
             Assert.That(DetailsOf(field), Is.EqualTo(Used("1")));
 

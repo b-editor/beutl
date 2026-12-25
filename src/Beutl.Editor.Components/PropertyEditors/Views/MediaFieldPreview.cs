@@ -6,6 +6,7 @@ using Avalonia.Media.Immutable;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Animation;
+using Beutl.Audio;
 using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
@@ -288,12 +289,15 @@ internal sealed class MediaFieldPreview
             .DistinctUntilChanged();
     }
 
-    // Of a file whose speed changes with time, only its length.
+    // Of a file whose speed changes with time or by an effect, only its length.
     private static string Describe(MediaTime fileLength, MediaTime elementLength, ITimeMappedSource source)
     {
         string whole = ElementKind.FormatLength(fileLength, ShortSeconds);
-        if (source.HasDynamicMapping || source.Speed is { } speed && (speed.HasExpression || AnimationSampler.IsAnimated(speed)))
+        if (source.HasDynamicMapping || source.Speed is { } speed && (speed.HasExpression || AnimationSampler.IsAnimated(speed))
+            || source is Sound { Effect.Value: { IsEnabled.Value: true, ChangesSpeed: true } })
+        {
             return whole;
+        }
 
         // A video that begins again at its end uses all of it, wherever it starts. Before the beginning of a file there is nothing.
         double start = source is SourceVideo { IsLoop.Value: true } ? 0 : source.OffsetPosition.Value.ToSeconds();
