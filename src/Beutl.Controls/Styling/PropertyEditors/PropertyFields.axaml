@@ -131,6 +131,7 @@
                     <TextBlock Name="PART_HeaderTextBlock"
                                Text="{TemplateBinding Header}"
                                Theme="{StaticResource PropertyFieldDraggedName}" />
+                    <ContentPresenter Content="{TemplateBinding NameContent}" />
                     <TextBox Name="PART_InnerFirstTextBox"
                              IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
                              Text="{Binding FirstText, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
@@ -157,6 +158,7 @@
                     <TextBlock Name="PART_HeaderTextBlock"
                                Text="{TemplateBinding Header}"
                                Theme="{StaticResource PropertyFieldDraggedName}" />
+                    <ContentPresenter HorizontalContentAlignment="Left" Content="{TemplateBinding NameContent}" />
                 </local:PropertyFieldPanel>
                 <TextBox Name="PART_InnerFirstTextBox"
                          IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
@@ -220,6 +222,7 @@
                         <TextBlock Name="PART_HeaderTextBlock"
                                    Text="{TemplateBinding Header}"
                                    Theme="{StaticResource PropertyFieldDraggedName}" />
+                        <ContentPresenter HorizontalContentAlignment="Left" Content="{TemplateBinding NameContent}" />
                     </local:PropertyFieldPanel>
                     <TextBox Name="PART_InnerFirstTextBox"
                              IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
@@ -257,6 +260,7 @@
                         <TextBlock Name="PART_HeaderTextBlock"
                                    Text="{TemplateBinding Header}"
                                    Theme="{StaticResource PropertyFieldDraggedName}" />
+                        <ContentPresenter HorizontalContentAlignment="Left" Content="{TemplateBinding NameContent}" />
                     </local:PropertyFieldPanel>
                     <TextBox Name="PART_InnerFirstTextBox"
                              IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
@@ -573,6 +577,42 @@
         </Style>
         <Style Selector="^:checked /template/ icons|FluentIcon#Chevron">
             <Setter Property="RenderTransform" Value="rotate(90deg)" />
+        </Style>
+    </ControlTheme>
+
+    <!--  One of a few choices with a picture and a name.  -->
+    <ControlTheme x:Key="PropertyFieldCardRadioButton" TargetType="RadioButton">
+        <Setter Property="MinHeight" Value="60" />
+        <Setter Property="Padding" Value="4,8" />
+        <Setter Property="Background" Value="{DynamicResource PropertyHeadingBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PropertyFieldBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Padding="{TemplateBinding Padding}"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                    <ContentPresenter HorizontalContentAlignment="Center"
+                                      VerticalContentAlignment="Center"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      Foreground="{TemplateBinding Foreground}" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover">
+            <Setter Property="Background" Value="{DynamicResource PropertyHeadingBackgroundPointerOver}" />
+        </Style>
+        <Style Selector="^:checked">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
         </Style>
     </ControlTheme>
 

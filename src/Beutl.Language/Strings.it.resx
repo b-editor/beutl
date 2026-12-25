@@ -662,6 +662,48 @@
   <data name="PropertyPanel_StartMovement" xml:space="preserve">
     <value>Aggiungi movimento</value>
   </data>
+  <data name="Movement_TitleFormat" xml:space="preserve">
+    <value>Movimento di {0}</value>
+  </data>
+  <data name="Movement_Start" xml:space="preserve">
+    <value>Da</value>
+  </data>
+  <data name="Movement_End" xml:space="preserve">
+    <value>A</value>
+  </data>
+  <data name="Movement_Change" xml:space="preserve">
+    <value>Cambia il modo in cui si muove</value>
+  </data>
+  <data name="Movement_Previous" xml:space="preserve">
+    <value>Movimento precedente</value>
+  </data>
+  <data name="Movement_Next" xml:space="preserve">
+    <value>Movimento successivo</value>
+  </data>
+  <data name="Movement_Play" xml:space="preserve">
+    <value>Riproduci</value>
+  </data>
+  <data name="Movement_Remove" xml:space="preserve">
+    <value>Rimuovi movimento</value>
+  </data>
+  <data name="Movement_Steady" xml:space="preserve">
+    <value>Costante</value>
+  </data>
+  <data name="Movement_SlowDown" xml:space="preserve">
+    <value>Rallenta</value>
+  </data>
+  <data name="Movement_SpeedUp" xml:space="preserve">
+    <value>Accelera</value>
+  </data>
+  <data name="Movement_Smooth" xml:space="preserve">
+    <value>Fluido</value>
+  </data>
+  <data name="Movement_Overshoot" xml:space="preserve">
+    <value>Supera e torna</value>
+  </data>
+  <data name="Movement_Bounce" xml:space="preserve">
+    <value>Rimbalza</value>
+  </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>Misto</value>
   </data>

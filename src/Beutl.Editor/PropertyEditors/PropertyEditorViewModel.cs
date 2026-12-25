@@ -350,7 +350,10 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     internal string HeaderWithoutUnit => LinkedFrom?.HeaderWithoutUnit ?? RowName ?? _displayName;
 
     // The unit of the value this editor shows, or null for one without.
-    internal string? UnitSymbol => _unitSymbol;
+    internal string? UnitSymbol => RowUnit ?? _unitSymbol;
+
+    // The unit the host gives the row when the property itself does not know it, as a keyframe's value does not.
+    internal string? RowUnit { get; set; }
 
     // The symbol of the unit a property with these attributes is in, or null for one without.
     internal static string? FindUnitSymbol(IEnumerable<Attribute>? attributes)
@@ -801,6 +804,11 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
 
     // Starts the movement of a value that has none: its first keyframe is at keyTime and holds the value it has.
     internal virtual void StartAnimation(MediaTime keyTime)
+    {
+    }
+
+    // Ends the movement of the value, which stays what the last keyframe made it.
+    internal virtual void EndAnimation()
     {
     }
 

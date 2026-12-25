@@ -662,6 +662,48 @@
   <data name="PropertyPanel_StartMovement" xml:space="preserve">
     <value>Thêm chuyển động</value>
   </data>
+  <data name="Movement_TitleFormat" xml:space="preserve">
+    <value>Chuyển động của {0}</value>
+  </data>
+  <data name="Movement_Start" xml:space="preserve">
+    <value>Từ</value>
+  </data>
+  <data name="Movement_End" xml:space="preserve">
+    <value>Đến</value>
+  </data>
+  <data name="Movement_Change" xml:space="preserve">
+    <value>Đổi cách chuyển động</value>
+  </data>
+  <data name="Movement_Previous" xml:space="preserve">
+    <value>Chuyển động trước</value>
+  </data>
+  <data name="Movement_Next" xml:space="preserve">
+    <value>Chuyển động tiếp theo</value>
+  </data>
+  <data name="Movement_Play" xml:space="preserve">
+    <value>Xem chuyển động</value>
+  </data>
+  <data name="Movement_Remove" xml:space="preserve">
+    <value>Xóa chuyển động</value>
+  </data>
+  <data name="Movement_Steady" xml:space="preserve">
+    <value>Đều</value>
+  </data>
+  <data name="Movement_SlowDown" xml:space="preserve">
+    <value>Chậm dần</value>
+  </data>
+  <data name="Movement_SpeedUp" xml:space="preserve">
+    <value>Nhanh dần</value>
+  </data>
+  <data name="Movement_Smooth" xml:space="preserve">
+    <value>Mượt</value>
+  </data>
+  <data name="Movement_Overshoot" xml:space="preserve">
+    <value>Vượt rồi trở lại</value>
+  </data>
+  <data name="Movement_Bounce" xml:space="preserve">
+    <value>Nảy</value>
+  </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>Khác nhau</value>
   </data>

@@ -536,6 +536,20 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
         Commit();
     }
 
+    internal override void EndAnimation()
+    {
+        if (Mirrors((editor, _) => editor.EndAnimation())) return;
+        if (!IsElementEditable || !CanReplace(GetAnimation())) return;
+        if (PropertyAdapter is not IAnimatablePropertyAdapter<TValue> { Animation: KeyFrameAnimation<TValue> animation } property)
+            return;
+
+        if (animation.KeyFrames is [.., KeyFrame<TValue> last])
+            property.SetValue((TValue?)ObjectRegeneration.CopyOwnedValue(last.Value.Value));
+        property.Animation = null;
+        CompleteElementRepair();
+        Commit();
+    }
+
     public override void RemoveAnimation()
     {
         if (Mirrors((editor, _) => editor.RemoveAnimation())) return;

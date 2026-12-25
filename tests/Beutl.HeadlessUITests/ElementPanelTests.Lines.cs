@@ -174,11 +174,13 @@ public sealed partial class ElementPanelTests
         panel.Window.Width = 1200;
         panel.View.Width = 400;
         panel.View.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right;
+        var shape = (RectShape)panel.Object;
+        Animate(shape.Width, (0, 10), (1, 60), (2, 90));
         HeadlessTestHelpers.Render(3);
         var heavy = new List<string>();
         Assert.Multiple(() =>
         {
-            Assert.That(new[] { Room<PenField>(), Room<OriginButton>() }, Is.All.EqualTo(new Thickness(Edge)));
+            Assert.That(new[] { Room<PenField>(), Room<OriginButton>(), Room<MovementButton>() }, Is.All.EqualTo(new Thickness(Edge)));
             Assert.That(heavy, Is.Empty, "Every text has the same weight.");
         });
 

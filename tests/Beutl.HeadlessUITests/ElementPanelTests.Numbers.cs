@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
+using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics3D;
@@ -331,6 +332,46 @@ public sealed partial class ElementPanelTests
             Assert.That(shape.CornerRadius.Value, Is.EqualTo(new CornerRadius(5, 6, 0, 0)));
             Assert.That(panel.History.HasPendingOperations, Is.False);
         });
+    }
+
+    [AvaloniaTest]
+    public async Task The_first_and_the_last_value_of_a_movement_share_a_row_unless_they_are_a_table()
+    {
+        var shadow = new DropShadow();
+        var shape = new RoundedRectShape();
+        using Panel_ panel = await Panel_.OpenAsync(() => WithEffects(shape, shadow));
+        OpenHeadings(panel.View);
+        Animate(shadow.Position, (0, new Graphics.Point(0, 6)), (1, new Graphics.Point(40, 30)));
+        Animate(shape.CornerRadius, (0, new CornerRadius(5, 5, 0, 0)), (1, new CornerRadius(25, 25, 0, 0)));
+
+        var tops = new List<(PropertyEditor Field, double Top)>();
+        PropertyEditor[] position = Fields(shadow.Position);
+        PropertyEditor[] radius = Fields(shape.CornerRadius);
+        Assert.Multiple(() =>
+        {
+            Assert.That(position[1].Bounds.Width, Is.EqualTo(position[0].Bounds.Width));
+            Assert.That(position.Select(Top), Is.All.EqualTo(Top(position[0])));
+            Assert.That(position.SelectMany(field => field.GetVisualDescendants().OfType<PropertyEditorMenu>()).Select(menu => menu.Bounds.Width),
+                Is.All.Zero, "A value at a keyframe has no keyframes.");
+            Assert.That(radius[1].Bounds.Width, Is.EqualTo(radius[0].Bounds.Width).And.GreaterThan(position[0].Bounds.Width * 2));
+            Assert.That(Top(radius[1]), Is.GreaterThan(Top(radius[0])));
+            Assert.That(radius.Select(field => field.GetVisualDescendants().OfType<VectorLetters>().First().Bounds.Height),
+                Is.EqualTo(new[] { VectorLetters.LineHeight, 0 }));
+        });
+
+        PropertyEditor[] Fields(IProperty property)
+        {
+            using var movement = new MovementViewModel(panel.Editor(property));
+            var window = new Window { Content = new MovementView { DataContext = movement } };
+            window.Show();
+            HeadlessTestHelpers.Render(4);
+            PropertyEditor[] fields = [.. window.GetVisualDescendants().OfType<PropertyEditor>()];
+            tops.AddRange(fields.Select(field => (field, field.TranslatePoint(default, window)!.Value.Y)));
+            window.Close();
+            return fields;
+        }
+
+        double Top(PropertyEditor field) => tops.Single(top => top.Field == field).Top;
     }
 
     private static T WithEffects<T>(T shape, params FilterEffect[] effects)

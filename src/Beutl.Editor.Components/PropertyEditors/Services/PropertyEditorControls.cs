@@ -216,6 +216,7 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
             editor.GetObservable(InputElement.IsPointerOverProperty)
                 .Skip(1)
                 .Subscribe(isOver => animated.GetService<ElementTimeLineViewModel>()?.Point(animated, isOver));
+            editor.NameContent = new MovementButton(animated);
         }
 
         var menu = new PropertyEditorMenu { IsField = true, ShowsAtRest = editor.EditsNumbers };

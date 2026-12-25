@@ -6,6 +6,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Beutl.Animation;
+using Beutl.Animation.Easings;
 using Beutl.Collections;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor;
@@ -620,6 +621,54 @@ public sealed partial class ElementPanelTests
 
         Assert.That(panel.Tab.Reveal(panel.Transforms[0], nameof(TranslateTransform.Y)), Is.True);
         Assert.That(revealed, Is.SameAs(panel.Placement.Fields[1]));
+    }
+
+    [AvaloniaTest]
+    public async Task The_movement_window_changes_how_a_value_gets_from_key_to_key()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape(), start: 1);
+        var shape = (RectShape)panel.Object;
+        KeyFrameAnimation<float> animation = Animate(shape.Width, (0, 10), (0.5, 60), (1.5, 90));
+        panel.History.Commit("test setup");
+        panel.Clock.Seek(MediaTime.FromSeconds(1.2));
+        HeadlessTestHelpers.Render(3);
+        using var movement = new MovementViewModel(panel.Editor(shape.Width));
+        Assert.Multiple(() =>
+        {
+            Assert.That(movement.Position.Value, Is.EqualTo("1 / 2"));
+            Assert.That(movement.HasPrevious.Value, Is.False);
+            Assert.That(movement.Length.Value, Is.EqualTo(string.Format(Strings.PropertyPanel_Seconds, "0.50")));
+            Assert.That(((PropertyEditorViewModel<float>)movement.Start.Value!).GetEditingValue(), Is.EqualTo(10));
+            Assert.That(((PropertyEditorViewModel<float>)movement.End.Value!).GetEditingValue(), Is.EqualTo(60));
+        });
+
+        movement.GoToNext();
+        Assert.That(movement.Position.Value, Is.EqualTo("2 / 2"));
+        MovementKind smooth = MovementKind.All.Single(kind => kind.Easing is CubicEaseInOut);
+        movement.SetEasing(smooth);
+        Assert.Multiple(() =>
+        {
+            Assert.That(animation.KeyFrames[2].Easing.Value, Is.InstanceOf<CubicEaseInOut>().And.Not.SameAs(smooth.Easing));
+            Assert.That(animation.KeyFrames[1].Easing.Value, Is.Not.InstanceOf<CubicEaseInOut>());
+        });
+
+        ((PropertyEditorViewModel<float>)movement.End.Value!).SetValue(90, 120);
+        Assert.That(((KeyFrame<float>)animation.KeyFrames[2]).Value.Value, Is.EqualTo(120));
+        panel.History.Undo();
+        panel.History.Undo();
+        Assert.That(animation.KeyFrames[2].Easing.Value, Is.Not.InstanceOf<CubicEaseInOut>());
+
+        bool ended = false;
+        movement.Ended += (_, _) => ended = true;
+        movement.Remove();
+        Assert.Multiple(() =>
+        {
+            Assert.That(shape.Width.GetPropertyAnimation(), Is.Null);
+            Assert.That(shape.Width.Value, Is.EqualTo(90), "The value stays where the movement ended.");
+            Assert.That(ended, Is.True);
+        });
+        panel.History.Undo();
+        Assert.That(shape.Width.GetPropertyAnimation(), Is.SameAs(animation));
     }
 
     [AvaloniaTest]

@@ -662,6 +662,48 @@
   <data name="PropertyPanel_StartMovement" xml:space="preserve">
     <value>Добавить движение</value>
   </data>
+  <data name="Movement_TitleFormat" xml:space="preserve">
+    <value>Движение: {0}</value>
+  </data>
+  <data name="Movement_Start" xml:space="preserve">
+    <value>От</value>
+  </data>
+  <data name="Movement_End" xml:space="preserve">
+    <value>До</value>
+  </data>
+  <data name="Movement_Change" xml:space="preserve">
+    <value>Изменить характер движения</value>
+  </data>
+  <data name="Movement_Previous" xml:space="preserve">
+    <value>Предыдущее движение</value>
+  </data>
+  <data name="Movement_Next" xml:space="preserve">
+    <value>Следующее движение</value>
+  </data>
+  <data name="Movement_Play" xml:space="preserve">
+    <value>Показать</value>
+  </data>
+  <data name="Movement_Remove" xml:space="preserve">
+    <value>Убрать движение</value>
+  </data>
+  <data name="Movement_Steady" xml:space="preserve">
+    <value>Равномерно</value>
+  </data>
+  <data name="Movement_SlowDown" xml:space="preserve">
+    <value>Замедление</value>
+  </data>
+  <data name="Movement_SpeedUp" xml:space="preserve">
+    <value>Ускорение</value>
+  </data>
+  <data name="Movement_Smooth" xml:space="preserve">
+    <value>Плавно</value>
+  </data>
+  <data name="Movement_Overshoot" xml:space="preserve">
+    <value>С перелётом</value>
+  </data>
+  <data name="Movement_Bounce" xml:space="preserve">
+    <value>Отскок</value>
+  </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>Разные</value>
   </data>

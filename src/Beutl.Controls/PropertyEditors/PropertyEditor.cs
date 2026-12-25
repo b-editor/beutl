@@ -90,6 +90,10 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
     [GeneratedStyledProperty]
     public partial string? UnitSymbol { get; set; }
 
+    // What the field style shows right behind the name.
+    [GeneratedStyledProperty]
+    public partial object? NameContent { get; set; }
+
     [GeneratedStyledProperty(AddOwnerFrom = typeof(TextBox))]
     public partial bool IsReadOnly { get; set; }
 
