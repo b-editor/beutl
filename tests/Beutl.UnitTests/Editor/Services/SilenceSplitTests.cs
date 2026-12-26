@@ -9,6 +9,7 @@ using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics;
+using Beutl.Graphics.AudioVisualizers;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
@@ -719,6 +720,103 @@ public class SilenceSplitTests
             element.Objects.Add(new DrawableTimeController { Speed = { Value = 200f } });
         h.History.Commit("Setup");
         return element;
+    }
+
+    public enum VisualizerPlacement
+    {
+        Alone,
+        InADrawableGroup,
+        InADrawableDecorator,
+        WithItsSoundInASoundGroup,
+    }
+
+    // A visualizer's sound goes on across each cut of a silence split as it does across Razor cuts (#6295). The batch
+    // path reads the pieces before they are in the scene, so the sound in Source has to take the element's range itself.
+    [Test]
+    public async Task SilenceSplit_VisualizerSound_MatchesRazorAndUndoes(
+        [Values(SilenceSplitMode.SplitOnly, SilenceSplitMode.RippleDelete)] SilenceSplitMode mode,
+        [Values] VisualizerPlacement placement)
+    {
+        using var batch = new SceneHistoryHarness("visualizer-batch", duration: Seconds(60));
+        using var razor = new SceneHistoryHarness("visualizer-razor", duration: Seconds(60));
+        Element target = PopulateVisualizer(batch, placement);
+        Element comparison = PopulateVisualizer(razor, placement);
+        int adds = 0;
+        batch.Scene.Children.CollectionChanged += (_, e) =>
+        {
+            if (e.Action == NotifyCollectionChangedAction.Add) adds++;
+        };
+        var config = new Beutl.Configuration.EditorConfig();
+
+        await new SilenceSplitService(batch.History, config, decoders: _decoders)
+            .ApplyAsync(batch.Scene, target, [Range(7, 8), Range(10, 12)], mode, false);
+        var service = new ElementStructureService(razor.History, config, decoders: _decoders);
+        foreach (int cut in new[] { 12, 10, 8, 7 })
+            service.Split(razor.Scene, [comparison], Seconds(cut));
+
+        Assert.That(adds, Is.EqualTo(1), "The batch path adds its pieces at once.");
+        Element[] survivors = [.. razor.Scene.Children.OrderBy(e => e.Start.Value)
+            .Where(e => mode == SilenceSplitMode.SplitOnly || e.Start.Value != Seconds(7) && e.Start.Value != Seconds(10))];
+        AssertPieces();
+        batch.History.Undo();
+        Assert.That(batch.Scene.Children, Is.EqualTo(new[] { target }));
+        Assert.That(VisualizerSound(target).OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
+        Assert.That(VisualizerSound(target).TimeRange.Value, Is.EqualTo(Range(5, 15)));
+        batch.History.Redo();
+        AssertPieces();
+
+        void AssertPieces()
+        {
+            Element[] pieces = [.. batch.Scene.Children.OrderBy(e => e.Start.Value)];
+            Assert.That(pieces, Has.Length.EqualTo(survivors.Length));
+            MediaTime start = Seconds(5);
+            for (int i = 0; i < pieces.Length; i++)
+            {
+                SourceSound sound = VisualizerSound(pieces[i]);
+                SourceSound expected = VisualizerSound(survivors[i]);
+                // At 200%, each piece starts twice as far into the sound as its cut lies into the element.
+                double cut = survivors[i].Start.Value.ToSeconds() - 5;
+                Assert.That(sound.OffsetPosition.Value, Is.EqualTo(Seconds(2 * cut)));
+                Assert.That(sound.OffsetPosition.Value, Is.EqualTo(expected.OffsetPosition.Value));
+                Assert.That(sound.TimeRange.Value, Is.EqualTo(new TimeRange(start, expected.TimeRange.Value.Duration)));
+                start += survivors[i].Length.Value;
+            }
+        }
+    }
+
+    private static Element PopulateVisualizer(SceneHistoryHarness h, VisualizerPlacement placement)
+    {
+        var project = new Project();
+        new TestHierarchicalRoot().HierarchicalChildren.Add(project);
+        project.Items.Add(h.Scene);
+        Element element = h.AddElement(Seconds(5), Seconds(10));
+        var sound = new SourceSound { Speed = { Value = 200f } };
+        var visualizer = new AudioWaveformDrawable
+        {
+            Source = { Value = placement == VisualizerPlacement.WithItsSoundInASoundGroup
+                ? new SoundGroup { Children = { sound } }
+                : sound },
+        };
+        element.Objects.Add(placement switch
+        {
+            VisualizerPlacement.InADrawableGroup => new DrawableGroup { Children = { visualizer } },
+            VisualizerPlacement.InADrawableDecorator => new DrawableDecorator { Children = { visualizer } },
+            _ => visualizer,
+        });
+        h.History.Commit("Setup");
+        return element;
+    }
+
+    private static SourceSound VisualizerSound(Element element)
+    {
+        Drawable drawable = element.Objects.Single() switch
+        {
+            DrawableGroup group => group.Children.Single(),
+            DrawableDecorator decorator => decorator.Children.Single(),
+            var obj => (Drawable)obj,
+        };
+        Sound sound = ((AudioWaveformDrawable)drawable).Source.Value!;
+        return (SourceSound)(sound is SoundGroup soundGroup ? soundGroup.Children.Single() : sound);
     }
 
     [TestCase("plain", SilenceSplitMode.SplitOnly)]
