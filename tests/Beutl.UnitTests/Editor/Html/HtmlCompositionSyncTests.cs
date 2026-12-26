@@ -6685,10 +6685,22 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(TimeOf(Sound()), Is.EqualTo((pasted ? 6d : 5d, 4d)));
     }
 
-    [Test]
-    public void Reopened_video_writes_the_picture_time_when_its_sound_is_moved_before_the_first_read()
+    [TestCase(false, 6)]
+    [TestCase(true, 7)]
+    public void Reopened_video_keeps_the_file_time_when_its_sound_is_moved_before_the_first_read(bool pasted, double start)
     {
         HtmlCompositionSync sync = PlaceMedia();
+        Element sound = At("demo (audio)");
+        if (pasted)
+        {
+            _scene.Groups.Clear();
+            _scene.RemoveChild(sound);
+            sound = Paste(sound, 6);
+            sound.Uri = _host.GetElementUri(sound);
+            sync.Flush();
+        }
+
+        Guid id = sound.Id.Value;
         At("demo").IsLocked.Value = true;
         string moved = Edit(MediaComposition, DemoTimes, Timing(2, 4));
         File.WriteAllText(_media, moved);
@@ -6696,15 +6708,17 @@ public sealed class HtmlCompositionSyncTests
         SaveAndReload();
         File.Delete(_media);
         sync = Follow();
-        At("demo (audio)").Start.Value = MediaTime.FromSeconds(6);
+        sound = _scene.Children.Single(e => e.Id.Value == id);
+        Assert.That(TimeOf(sound), Is.EqualTo((pasted ? 6d : 2d, 4d)));
+        sound.Start.Value = MediaTime.FromSeconds(start);
         File.WriteAllText(_media, moved);
         sync.Flush();
-        Assert.That(File.ReadAllText(_media), Is.EqualTo(MediaComposition));
-        Assert.That(TimeOf(At("demo (audio)")), Is.EqualTo((6d, 4d)));
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(moved));
+        Assert.That(TimeOf(sound), Is.EqualTo((start, 4d)));
 
         File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(3, 4)));
         sync.Reconcile(_media);
-        Assert.That(TimeOf(At("demo (audio)")), Is.EqualTo((6d, 4d)));
+        Assert.That(TimeOf(sound), Is.EqualTo((start, 4d)));
     }
 
     [TestCase("trim", 0, 3)]

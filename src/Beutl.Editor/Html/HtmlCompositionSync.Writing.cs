@@ -264,7 +264,7 @@ internal sealed partial class HtmlCompositionSync
     {
         (text, IReadOnlyCollection<string> putBack) = PutTagsBack(placement, text);
         HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(placement.Path, text, GetMediaLength);
-        List<HtmlCompositionElements.TiedElement> tied = InOrderOfFollowing(placement, plan, HtmlCompositionElements.Find(_scene, placement.Path), touched: touched);
+        List<HtmlCompositionElements.TiedElement> tied = InOrderOfFollowing(placement, plan, HtmlCompositionElements.Find(_scene, placement.Path));
         HashSet<Element> following = FindFollowingElements(plan, tied);
         // What was done to a copy of an element is the copy's own, and is not the clip's: the clip is written for what was done to the
         // element that follows the file, and not for a trim of a copy, which would write the length of the element that follows.

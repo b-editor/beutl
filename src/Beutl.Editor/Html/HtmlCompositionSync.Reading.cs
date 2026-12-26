@@ -763,8 +763,7 @@ internal sealed partial class HtmlCompositionSync
     // memory is gone when the scene is opened again, and then it is the one whose time is the file's (a copy that was moved or trimmed
     // is not), and then the one that is named for the clip, and then the first one on the timeline, and then the same one each time.
     private List<HtmlCompositionElements.TiedElement> InOrderOfFollowing(
-        Placement placement, HtmlCompositionPlan plan, List<HtmlCompositionElements.TiedElement> tied,
-        HtmlCompositionPlan? beforeWrite = null, KeyValuePair<DirtyKey, DirtyKinds>[]? touched = null)
+        Placement placement, HtmlCompositionPlan plan, List<HtmlCompositionElements.TiedElement> tied, HtmlCompositionPlan? beforeWrite = null)
     {
         if (tied.Count < 2)
         {
@@ -839,8 +838,6 @@ internal sealed partial class HtmlCompositionSync
         HtmlCompositionElements.TiedElement MarkAnotherPiece(HtmlCompositionElements.TiedElement t)
             => IsOfVideo(t) && pictures.TryGetValue(t.ClipId, out Element? picture)
                 && IsOfAnotherPiece(t, picture, tied, deferred, placement, AtFileTime(t),
-                    placement.LastText is null && touched?.Any(pair => pair.Key.Owner == t.Element && (pair.Value & DirtyKinds.Timing) != 0) == true
-                    && !IsAt(picture, planned[t.ClipId].First()),
                     places?.GetValueOrDefault(t.ClipId)?.Element == t.Element.Id.Value)
                 ? t with { IsOfAnotherPiece = true }
                 : t;
@@ -867,7 +864,6 @@ internal sealed partial class HtmlCompositionSync
         Dictionary<Guid, DeferredEdit> deferred,
         Placement placement,
         bool atFileTime,
-        bool writingMovedSound,
         bool stoodForClip)
     {
         bool StartsWith(Element other) => SameTime(sound.Element.Start.Value, other.Start.Value);
@@ -885,9 +881,8 @@ internal sealed partial class HtmlCompositionSync
                && !tied.Any(t => t.ClipId == sound.ClipId && t.Content == HtmlElementContent.Sound && deferred.ContainsKey(t.Element.Id.Value))
                && placement.Raw.TryGetValue(sound.ClipId, out ClipRaw read) && PlaysAs(sound.Element, read)
                && read.Start is { } start
-               // Before the first read, an edit of the sound itself has already taken it away from the saved time.
-               && (writingMovedSound || (SameTime(sound.Element.Start.Value, new MediaTime(start))
-                   && (read.Length is not { } length || SameTime(sound.Element.Length.Value, new MediaTime(length)))));
+               && SameTime(sound.Element.Start.Value, new MediaTime(start))
+               && (read.Length is not { } length || SameTime(sound.Element.Length.Value, new MediaTime(length)));
         bool isWithIt = StartsWith(picture) && (SameTime(sound.Element.Length.Value, picture.Length.Value) || !StartsWithAnotherPicture());
         return !isWithIt
                && !(follower is null && atFileTime)
