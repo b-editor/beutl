@@ -1145,12 +1145,6 @@
   <data name="UnlinkSelectedElements" xml:space="preserve">
     <value>Délier les éléments sélectionnés</value>
   </data>
-  <data name="Group_Count" xml:space="preserve">
-    <value>{0} à l’intérieur</value>
-  </data>
-  <data name="Group_Empty" xml:space="preserve">
-    <value>Vide</value>
-  </data>
   <data name="Group_DropHere" xml:space="preserve">
     <value>Faites glisser des éléments ici</value>
   </data>

@@ -47,10 +47,10 @@ public sealed partial class ElementPanelTests
 
     private static GroupContentViewModel Content(Panel_ panel) => panel.Tab.GroupContent.Value!;
 
-    // The rows of the group's content on the screen: the name, with the count of a group.
+    // The names on the rows of the group's content on the screen.
     private static string[] Rows(Panel_ panel) =>
     [
-        .. MemberButtons(panel).Select(button => button.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Single().Inlines!.Text!.Trim())
+        .. MemberButtons(panel).Select(button => button.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Single().Text!)
     ];
 
     private static Button[] MemberButtons(Panel_ panel) =>
@@ -79,7 +79,6 @@ public sealed partial class ElementPanelTests
             {
                 Strings.Group_Content, GraphicsStrings.Placement, GraphicsStrings.Appearance, GraphicsStrings.Effects,
             }), "neither the portal nor what the object could hold itself has a part");
-            Assert.That(panel.Tab.Head.Value!.Description.Value, Does.Contain(string.Format(Strings.Group_Count, 2)));
         });
 
         panel.Elements[2].Name.Value = "";
@@ -89,7 +88,6 @@ public sealed partial class ElementPanelTests
         panel.Elements[1].ZIndex.Value = 5;
         await panel.RestAsync();
         Assert.That(Rows(panel), Has.Length.EqualTo(1));
-        Assert.That(panel.Tab.Head.Value!.Description.Value, Does.Contain(string.Format(Strings.Group_Count, 1)));
 
         panel.Element.Objects.Clear();
         await panel.RestAsync();
@@ -103,10 +101,7 @@ public sealed partial class ElementPanelTests
         panel.Elements[1].Objects.OfType<PortalObject>().Single().Count.Value = 1;
         await panel.RestAsync();
 
-        Assert.That(Rows(panel), Is.EqualTo(new[]
-        {
-            $"item 1{ElementHeadView.Gap}{string.Format(Strings.Group_Count, 1)}", "item 2",
-        }));
+        Assert.That(Rows(panel), Is.EqualTo(new[] { "item 1", "item 2" }));
         Assert.That(Content(panel).Items.Select(item => item.Depth.Value), Is.EqualTo(new[] { 0, 1 }));
 
         HeadlessTestHelpers.Click(MemberButtons(panel)[1]);

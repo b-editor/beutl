@@ -1145,12 +1145,6 @@
   <data name="UnlinkSelectedElements" xml:space="preserve">
     <value>Unlink Selected Elements</value>
   </data>
-  <data name="Group_Count" xml:space="preserve">
-    <value>{0} inside</value>
-  </data>
-  <data name="Group_Empty" xml:space="preserve">
-    <value>Empty</value>
-  </data>
   <data name="Group_DropHere" xml:space="preserve">
     <value>Drag elements here</value>
   </data>
