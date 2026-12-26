@@ -6639,6 +6639,134 @@ public sealed class HtmlCompositionSyncTests
         Assert.That((TimeOf(At("demo")), TimeOf(At("demo (audio)"))), Is.EqualTo(((0d, 4d), (3d, 4d))));
     }
 
+    [TestCase(false, 0)]
+    [TestCase(false, 3)]
+    [TestCase(true, 2)]
+    [TestCase(true, 3)]
+    [TestCase(true, 2, true)]
+    public void Reopened_video_identifies_the_sound_that_followed_the_file(bool pasted, int start, bool regroup = false)
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element sound = At("demo (audio)");
+        if (pasted)
+        {
+            _scene.Groups.Clear();
+            _scene.RemoveChild(sound);
+            sound = Paste(sound, 6);
+            sound.Uri = _host.GetElementUri(sound);
+            if (regroup)
+            {
+                _scene.Groups.Add([At("demo").Id.Value, sound.Id.Value]);
+            }
+
+            sync.Flush();
+        }
+
+        Guid id = sound.Id.Value;
+        Element Sound() => _scene.Children.Single(e => e.Id.Value == id);
+        At("demo").IsLocked.Value = true;
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(2, 4)));
+        sync.Reconcile(_media);
+        Assert.That(TimeOf(sound), Is.EqualTo((pasted ? 6d : 2d, 4d)));
+        SaveAndReload();
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(start, 4)));
+        sync = Follow();
+        Assert.That(TimeOf(Sound()), Is.EqualTo((pasted ? 6d : start, 4d)));
+
+        SaveAndReload();
+        sync = Follow();
+        Assert.That(TimeOf(Sound()), Is.EqualTo((pasted ? 6d : start, 4d)));
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(5, 4)));
+        sync.Reconcile(_media);
+        Assert.That(TimeOf(Sound()), Is.EqualTo((pasted ? 6d : 5d, 4d)));
+        At("demo").IsLocked.Value = false;
+        sync.Reconcile(_media);
+        Assert.That(TimeOf(At("demo")), Is.EqualTo((5d, 4d)));
+        Assert.That(TimeOf(Sound()), Is.EqualTo((pasted ? 6d : 5d, 4d)));
+    }
+
+    [Test]
+    public void Reopened_video_writes_the_picture_time_when_its_sound_is_moved_before_the_first_read()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        At("demo").IsLocked.Value = true;
+        string moved = Edit(MediaComposition, DemoTimes, Timing(2, 4));
+        File.WriteAllText(_media, moved);
+        sync.Reconcile(_media);
+        SaveAndReload();
+        File.Delete(_media);
+        sync = Follow();
+        At("demo (audio)").Start.Value = MediaTime.FromSeconds(6);
+        File.WriteAllText(_media, moved);
+        sync.Flush();
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(MediaComposition));
+        Assert.That(TimeOf(At("demo (audio)")), Is.EqualTo((6d, 4d)));
+
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(3, 4)));
+        sync.Reconcile(_media);
+        Assert.That(TimeOf(At("demo (audio)")), Is.EqualTo((6d, 4d)));
+    }
+
+    [TestCase("trim", 0, 3)]
+    [TestCase("guess", 2, null)]
+    [TestCase("relative", 6, 4)]
+    public void Reopened_video_uses_the_resolved_time_of_the_last_reading(string change, int start, int? length)
+    {
+        string original = change switch
+        {
+            "guess" => Edit(MediaComposition, DemoTimes, """data-start="0" """),
+            "relative" => Edit(MediaComposition, DemoTimes, """data-start="logo" data-duration="4" """),
+            _ => MediaComposition,
+        };
+        string changed = change switch
+        {
+            "guess" => Edit(original, """src="a.mp4" data-start="0" """, """src="a.mp4" data-start="2" """),
+            "relative" => Edit(original, LogoTimes, Timing(3, 3)),
+            _ => Edit(original, DemoTimes, Timing(0, 3)),
+        };
+        HtmlCompositionSync sync = PlaceMediaWith(original);
+        var before = TimeOf(At("demo (audio)"));
+        At("demo").IsLocked.Value = true;
+        File.WriteAllText(_media, changed);
+        sync.Reconcile(_media);
+        Assert.That(TimeOf(At("demo (audio)")), Is.EqualTo(((double)start, length ?? before.Length)));
+        SaveAndReload();
+        JsonObject raw = _scene.SourceParts.ReadingOf(_media)!["Raw"]!["demo"]!.AsObject();
+        Assert.That(raw["Start"]!.GetValue<long>(), Is.EqualTo(MediaTime.FromSeconds(start).Flicks));
+        if (length is { } seconds)
+        {
+            Assert.That(raw["Length"]!.GetValue<long>(), Is.EqualTo(MediaTime.FromSeconds(seconds).Flicks));
+        }
+        else
+        {
+            Assert.That(raw.ContainsKey("Length"), Is.False);
+        }
+
+        File.WriteAllText(_media, original);
+        Follow();
+        Assert.That(TimeOf(At("demo (audio)")), Is.EqualTo(before));
+    }
+
+    [Test]
+    public void Reopened_video_without_a_saved_time_does_not_claim_a_sound_away_from_the_picture()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        At("demo").IsLocked.Value = true;
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(2, 4)));
+        sync.Reconcile(_media);
+        SaveAndReload();
+        string path = Path.Combine(_folder, "film.scene");
+        JsonNode scene = JsonNode.Parse(File.ReadAllText(path))!;
+        JsonObject raw = scene["SourceReadings"]!["media.html"]!["Raw"]!["demo"]!.AsObject();
+        raw.Remove("Start");
+        raw.Remove("Length");
+        File.WriteAllText(path, scene.ToJsonString());
+        _scene = CoreSerializer.RestoreFromUri<Scene>(new Uri(path));
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(3, 4)));
+        Follow();
+        Assert.That(TimeOf(At("demo (audio)")), Is.EqualTo((2d, 4d)));
+    }
+
     // The front sound starts where the back picture has been moved to, but it was the front picture's.
     [Test]
     public void The_sound_of_a_deleted_picture_is_not_taken_for_the_sound_of_a_piece_that_comes_to_play_at_its_time()

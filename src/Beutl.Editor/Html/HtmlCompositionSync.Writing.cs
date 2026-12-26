@@ -163,8 +163,8 @@ internal sealed partial class HtmlCompositionSync
             }
 
             // Undo and redo can go on with it for the elements that they bring back.
-            HtmlComposition composition = HtmlCompositionReader.Read(before, src => GetMediaLength(placement, src));
-            UpdateRaw(placement, composition, putBack.ToDictionary(id => id, _ => DirtyKinds.Layer | DirtyKinds.Media, StringComparer.Ordinal));
+            HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(placement.Path, before, GetMediaLength);
+            UpdateRaw(placement, plan, putBack.ToDictionary(id => id, _ => DirtyKinds.Layer | DirtyKinds.Media, StringComparer.Ordinal));
             if (placement.LastText is { } known)
             {
                 placement.LastText = PutTagsBack(placement, known).Text;
@@ -230,9 +230,9 @@ internal sealed partial class HtmlCompositionSync
         }
 
         // What the clips that were written have in the file now, so that reading it back leaves their elements where the person put them.
-        HtmlComposition composition = HtmlCompositionReader.Read(written.Text, src => GetMediaLength(placement, src));
-        UpdateRaw(placement, composition, written.Dirty);
-        UpdateZIndexes(placement, written.Plan.Composition, composition, written.Dirty, written.Following);
+        HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(placement.Path, written.Text, GetMediaLength);
+        UpdateRaw(placement, plan, written.Dirty);
+        UpdateZIndexes(placement, written.Plan.Composition, plan.Composition, written.Dirty, written.Following);
         if (!string.Equals(written.Text, known, StringComparison.Ordinal))
         {
             // The clips that follow a clip that was trimmed or moved follow it in the file, so they move in the scene as well. Where the elements
@@ -264,7 +264,7 @@ internal sealed partial class HtmlCompositionSync
     {
         (text, IReadOnlyCollection<string> putBack) = PutTagsBack(placement, text);
         HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(placement.Path, text, GetMediaLength);
-        List<HtmlCompositionElements.TiedElement> tied = InOrderOfFollowing(placement, plan, HtmlCompositionElements.Find(_scene, placement.Path));
+        List<HtmlCompositionElements.TiedElement> tied = InOrderOfFollowing(placement, plan, HtmlCompositionElements.Find(_scene, placement.Path), touched: touched);
         HashSet<Element> following = FindFollowingElements(plan, tied);
         // What was done to a copy of an element is the copy's own, and is not the clip's: the clip is written for what was done to the
         // element that follows the file, and not for a trim of a copy, which would write the length of the element that follows.
