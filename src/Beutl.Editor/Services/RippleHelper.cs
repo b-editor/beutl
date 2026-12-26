@@ -23,7 +23,7 @@ internal static class RippleHelper
         MediaTime anchorEnd,
         MediaTime delta,
         IReadOnlyCollection<Element> except)
-        => ShiftUntilBlocked(scene, layers, delta, layer => scene.Children
+        => ShiftUntilBlocked(scene, layers, delta, closes: delta < MediaTime.Zero, layer => scene.Children
             .Where(e => e.ZIndex.Value == layer && !except.Contains(e) && !scene.IsElementLocked(e) && e.Start.Value >= anchorEnd)
             .OrderBy(e => e.Start.Value));
 
@@ -41,7 +41,7 @@ internal static class RippleHelper
         MediaTime anchorStart,
         MediaTime delta,
         IReadOnlyCollection<Element> except)
-        => ShiftUntilBlocked(scene, layers, delta, layer =>
+        => ShiftUntilBlocked(scene, layers, delta, closes: delta > MediaTime.Zero, layer =>
         {
             IEnumerable<Element> toShift = scene.Children
                 .Where(e => e.ZIndex.Value == layer && !except.Contains(e) && e.Range.End <= anchorStart
@@ -63,7 +63,7 @@ internal static class RippleHelper
             .ToArray();
 
     private static void ShiftUntilBlocked(
-        Scene scene, IEnumerable<int> layers, MediaTime delta, Func<int, IEnumerable<Element>> getCandidates)
+        Scene scene, IEnumerable<int> layers, MediaTime delta, bool closes, Func<int, IEnumerable<Element>> getCandidates)
     {
         if (delta == MediaTime.Zero) return;
 
@@ -76,11 +76,14 @@ internal static class RippleHelper
             Element[] lockedOnLayer = LockedOnLayer(scene, layer);
             toShift.AddRange(getCandidates(layer).TakeWhile(e =>
             {
-                // A locked element blocks an element that would pass over it, not only one that would land on it. A locked
-                // group takes in none.
+                // A locked element blocks an element that would pass over it, not only one that would land on it.
                 TimeRange destination = e.Range.WithStart(e.Start.Value + delta);
                 TimeRange swept = e.Range.Union(destination);
-                return !Array.Exists(lockedOnLayer, l => swept.Intersects(l.Range)) && !scene.IsPlaceLocked(layer, destination);
+                if (Array.Exists(lockedOnLayer, l => swept.Intersects(l.Range))) return false;
+
+                // A gap stays open rather than putting an element into a locked group. What makes room for a longer element
+                // has to go on, or the two would overlap.
+                return !closes || !scene.IsPlaceLocked(layer, destination);
             }));
         }
 
