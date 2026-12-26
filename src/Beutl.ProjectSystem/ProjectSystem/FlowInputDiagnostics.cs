@@ -152,6 +152,14 @@ internal static class FlowInputDiagnostics
             : type.IsAssignableTo(typeof(Sound)) ? FlowInputKind.Sound
             : FlowInputKind.None;
 
+    // Whether the property can hold in the object itself what the object takes in from other elements too. For a 3D scene
+    // that is its lights as well as its objects.
+    internal static bool IsOwnInput(IFlowInputOperator input, IProperty property)
+    {
+        Type type = property is IListProperty list ? list.ElementType : property.ValueType;
+        return (GetOutputKind(type) & (input.RequiredInput | input.ConsumedInputs)) != 0;
+    }
+
     private readonly record struct InputScope(PooledList<Element> Elements, MediaTime Time, bool IsMatteSource,
         MediaTime? FrameTime = null, MediaTime? SideTime = null);
 

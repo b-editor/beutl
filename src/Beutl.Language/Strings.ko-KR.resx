@@ -1091,9 +1091,6 @@
   <data name="Group_AddElement" xml:space="preserve">
     <value>요소 추가</value>
   </data>
-  <data name="Group_SelectElement" xml:space="preserve">
-    <value>요소 선택</value>
-  </data>
   <data name="Group_ShowMore" xml:space="preserve">
     <value>{0}개 더 보기</value>
   </data>

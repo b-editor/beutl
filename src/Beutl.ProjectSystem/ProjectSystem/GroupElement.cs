@@ -29,6 +29,12 @@ internal readonly record struct GroupElement(Element Element, PortalObject Porta
         }
     }
 
+    // Whether an object of the group holds something itself that it takes in from other elements too.
+    public bool HoldsOwnInput => Element.Objects.Any(obj =>
+        obj is IFlowInputOperator input
+        && (input.HasNestedInput
+            || obj.Properties.Any(property => property is IListProperty { Count: > 0 } && FlowInputDiagnostics.IsOwnInput(input, property))));
+
     // Null for an element that holds nothing of others, and for one with several portals that take rows, as each takes its
     // own. An object added to a group, such as a change of its speed, comes with a portal that takes none.
     public static GroupElement? Of(Element element)
