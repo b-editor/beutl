@@ -18,11 +18,11 @@ Beutl 同时以 `net11.0` 和 `net11.0-windows` 为目标框架。仅限 Windows
 ```bash
 dotnet build Beutl.slnx                                            # 构建
 dotnet test Beutl.slnx -f net11.0 --settings coverlet.runsettings  # 测试
-dotnet format Beutl.slnx                                           # 格式化
+dotnet run build/format.cs                                         # 格式化
 ./build.sh <Target>                                                # Nuke（与 CI 相同）
 ```
 
-CI 会强制检查 `dotnet format`（[Format check](../../../.github/workflows/format-check.yml)），因此请在推送前运行它。
+CI 会强制检查 `dotnet run build/format.cs`（[Format check](../../../.github/workflows/format-check.yml)），因此请在推送前运行它。
 
 ### 运行 / 调试
 

@@ -14,11 +14,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  # As in dotnet.yml: the formatter ends before collected profiles pay off.
-  DOTNET_TieredPGO: "0"
-
 jobs:
+  # The ruleset of main requires a check with this name.
   dotnet-format:
     runs-on: ubuntu-latest
     steps:
@@ -33,13 +30,13 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Run dotnet format
-        run: dotnet format Beutl.slnx --verbosity diagnostic
+      - name: Format
+        run: dotnet run build/format.cs
 
       - name: Check for formatting changes
         run: |
           if ! git diff --quiet; then
-            echo "::error::Formatting issues detected. Please run 'dotnet format' locally and commit the changes."
+            echo "::error::Formatting issues detected. Please run 'dotnet run build/format.cs' locally and commit the changes."
             git diff --stat
             echo "Showing first 200 lines of formatting diff (truncated):"
             git diff | head -n 200
