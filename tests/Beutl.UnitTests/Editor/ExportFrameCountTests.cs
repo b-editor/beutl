@@ -174,6 +174,39 @@ public sealed class ExportFrameCountTests
         Assert.That((frameProvider.FrameCount, frames), Is.EqualTo((3L, 3)));
     }
 
+    // At 59 fps a frame is not a whole number of flicks. From the rounded start, frame 15, to the end at frame 29.5, the
+    // length measures just under 14.5 frames, while the preview plays the 15 frames from 15 to 29 (#6258). At 118 fps the
+    // same length is 29 frames.
+    [TestCase(59, 15)]
+    [TestCase(118, 29)]
+    public async Task Frame_provider_keeps_the_last_preview_frame_where_a_frame_is_not_whole_flicks(
+        int exportRate, int frames)
+    {
+        VulkanTestEnvironment.EnsureAvailable();
+        var sceneRate = new Rational(59);
+        var start = new MediaTime(175_802_034);
+        var scene = new Scene(32, 32, "BrokenFlicks")
+        {
+            FrameRate = { Value = sceneRate },
+            Start = { Value = start },
+            Duration = { Value = new MediaTime(352_800_000) - start },
+        };
+        Assert.That(PlaybackRange.From(start, start, scene.Duration.Value, sceneRate), Is.EqualTo(new PlaybackRange(15, 30)));
+
+        using var renderer = new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview);
+        using var progress = new Subject<MediaTime>();
+        using var provider = new FrameProviderImpl(scene, new Rational(exportRate), renderer, progress);
+
+        int read = 0;
+        while (await provider.ReadNextFrame() is { } bitmap)
+        {
+            bitmap.Dispose();
+            read++;
+        }
+
+        Assert.That((provider.FrameCount, read), Is.EqualTo(((long)frames, frames)));
+    }
+
     // Encoders read fixed-size blocks; the last one is zero-filled, and the count stays the one read at the start.
     [Test]
     public async Task Sample_provider_reads_blocks_in_order_then_ends()

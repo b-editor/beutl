@@ -239,6 +239,65 @@ public sealed class ExportOrchestrationTests
                 TestFonts.Manager));
     }
 
+    // A scene that starts between two frames is exported from the frame the preview begins at (#6258), so the sound, its
+    // progress and the reported length begin there too.
+    [Test]
+    public async Task Audio_of_a_scene_that_starts_between_frames_begins_at_its_first_frame()
+    {
+        string output = Path.Combine(TestWorkspace.CreateDirectory(), "sound.audio-start");
+        var progress = new List<long>();
+        var encoder = new DelegateEncoder(".audio-start", async (controller, _, _, token) =>
+            await File.WriteAllTextAsync(controller.OutputFile, "encoded output", token), videoEnabled: false);
+        var exporter = new VideoExporter(new EncoderRegistration(encoder), new DecoderRegistry(new()));
+        var scene = CreateSceneFromBetweenFrames("audio-start", endFrame: 12);
+
+        ExportVideoResponse response = await exporter.ExportAsync(scene, output, new Rational(30, 1), 48000, 1,
+            CancellationToken.None, TestFonts.Manager, onProgress: (_, total) => progress.Add(total));
+
+        Assert.Multiple(() =>
+        {
+            // Frames 1 to 11, which are 11 frames of 1600 samples.
+            Assert.That(response.Samples, Is.EqualTo(17600));
+            Assert.That(response.Duration, Is.EqualTo("00:00:00.3666667"));
+            Assert.That(progress, Is.EqualTo(new long[] { 366 }));
+        });
+    }
+
+    [Test]
+    public async Task A_source_before_the_first_exported_frame_is_not_demanded()
+    {
+        string directory = TestWorkspace.CreateDirectory();
+        long framesSeen = -1;
+        var encoder = new DelegateEncoder(".before-start", async (controller, frames, _, token) =>
+        {
+            framesSeen = frames.FrameCount;
+            await File.WriteAllTextAsync(controller.OutputFile, "encoded output", token);
+        });
+        var scene = CreateSceneFromBetweenFrames("before-start", endFrame: 3);
+        _ = new Project { Items = { scene } };
+        Element element = CreateMissingVideoElement(directory);
+        element.Length.Value = MediaTime.FromFrames(1, new Rational(30));
+        scene.Children.Add(element);
+        var exporter = new VideoExporter(new EncoderRegistration(encoder), new DecoderRegistry(new()));
+
+        await exporter.ExportAsync(scene, Path.Combine(directory, "movie.before-start"), new Rational(30, 1), 44100, 1,
+            CancellationToken.None, TestFonts.Manager);
+
+        Assert.That(framesSeen, Is.EqualTo(2));
+    }
+
+    // Starts 0.7 frames after frame 0 at 30 fps, so that it is exported from frame 1.
+    private static Scene CreateSceneFromBetweenFrames(string name, int endFrame)
+    {
+        var rate = new Rational(30);
+        var start = new MediaTime(MediaTime.FromFrames(1, rate).Flicks * 7 / 10);
+        return new Scene(64, 64, name)
+        {
+            Start = { Value = start },
+            Duration = { Value = MediaTime.FromFrames(endFrame, rate) - start },
+        };
+    }
+
     private static Element CreateMissingVideoElement(string directory)
     {
         var source = new VideoSource();

@@ -86,6 +86,8 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
 
         float normalizedScale = float.IsFinite(renderScale) && renderScale > 0f ? renderScale : 1f;
         int normalizedSampleRate = sampleRate > 0 ? sampleRate : 44100;
+        // What the providers render, which every figure below follows.
+        TimeRange range = ExportRange.From(scene);
 
         async Task<ExportVideoResponse> EncodeWithAsync(ControllableEncodingExtension encoder)
         {
@@ -118,7 +120,7 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
                     }
 
                     await ThrowIfExportSourcesMissingAsync(
-                        scene, frameRate, controller.IsVideoEnabled, controller.IsAudioEnabled, token).ConfigureAwait(false);
+                        scene, range, frameRate, controller.IsVideoEnabled, controller.IsAudioEnabled, token).ConfigureAwait(false);
                 },
                 OnFrameRendered = renderedScene =>
                 {
@@ -130,7 +132,7 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
                 ObserveProgress = (providers, controller) =>
                 {
                     bool videoEnabled = controller.IsVideoEnabled;
-                    totalProgress = videoEnabled ? providers.FrameProvider.FrameCount : ToMilliseconds(scene.Duration.Value);
+                    totalProgress = videoEnabled ? providers.FrameProvider.FrameCount : ToMilliseconds(range.Duration);
                     if (onProgress is null)
                     {
                         return Disposable.Empty;
@@ -154,7 +156,7 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
                         && bitrate is int requestedBitrate
                         && CreateAvFoundationBitrateWarning(
                             stagedPath,
-                            scene.Duration.Value,
+                            range.Duration,
                             requestedBitrate,
                             controller.AudioSettings.Bitrate.Value > 0
                                 ? controller.AudioSettings.Bitrate.Value
@@ -186,7 +188,7 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
                 outputPath,
                 result.FrameCount,
                 result.SampleCount,
-                scene.Duration.Value.ToTimeSpan().ToString("c"),
+                range.Duration.ToTimeSpan().ToString("c"),
                 GetEncoderName(encoder),
                 warnings)
             {
@@ -384,11 +386,12 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
     // Final export forces original media, so fail fast on missing sources (as StillRenderer does).
     // CollectRenderableSources walks the mutable scene graph, so run it on the render thread.
     private static async ValueTask ThrowIfExportSourcesMissingAsync(
-        Scene scene, Rational frameRate, bool includeVideo, bool includeAudio, CancellationToken cancellationToken)
+        Scene scene, TimeRange range, Rational frameRate, bool includeVideo, bool includeAudio,
+        CancellationToken cancellationToken)
     {
         IReadOnlySet<string> renderableSources = await RenderThread.Dispatcher.InvokeAsync(
             () => Beutl.Editor.ExportSourceValidator.CollectRenderableSources(
-                scene, new TimeRange(scene.Start.Value, scene.Duration.Value), includeVideo, includeAudio, frameRate),
+                scene, range, includeVideo, includeAudio, frameRate),
             ct: cancellationToken).ConfigureAwait(false);
         IReadOnlyList<string> missingSources = Beutl.Editor.ExportSourceValidator.GetMissingPaths(renderableSources);
         if (missingSources.Count > 0)

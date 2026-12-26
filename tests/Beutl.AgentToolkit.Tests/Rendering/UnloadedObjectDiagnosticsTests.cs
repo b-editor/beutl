@@ -208,6 +208,26 @@ public sealed class UnloadedObjectDiagnosticsTests
         });
     }
 
+    // A scene that starts between two frames is exported from the nearest one (#6258), so what ends before it is not.
+    [Test]
+    public void Export_window_scope_begins_at_the_first_exported_frame()
+    {
+        var scene = new Scene(160, 90, "window-start")
+        {
+            Uri = new Uri(Path.Combine(TestWorkspace.CreateDirectory(), "Scene.scene")),
+            // 0.7 frames after frame 0 at 30 fps, so the export begins at frame 1.
+            Start = { Value = new MediaTime(MediaTime.FromFrames(1, new Rational(30)).Flicks * 7 / 10) },
+            Duration = { Value = MediaTime.FromSeconds(1) },
+        };
+        Element before = AddElement(scene, 0, 1.0 / 30);
+        before.AddObject(CreateFallback("[Missing.Before]Before:Thing"));
+
+        IReadOnlyList<string> warnings = UnloadedObjectDiagnostics.CollectForWindow(
+            scene, [Package("Test.Before", "Missing.Before")]);
+
+        Assert.That(warnings, Is.Empty);
+    }
+
     [Test]
     public void Empty_scene_has_no_unloaded_object_warning()
     {

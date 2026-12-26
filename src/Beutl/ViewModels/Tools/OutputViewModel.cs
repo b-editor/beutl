@@ -301,10 +301,9 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         // The export renders this copy, taken on the UI thread, so edits made while it runs do not reach it.
         Scene scene = SceneSnapshot.Create(Model);
 
-        // Collect sources on the UI thread and check File.Exists off-thread; scan [Start, Start + Duration),
-        // the range export renders.
+        // Collect sources on the UI thread and check File.Exists off-thread; scan the range export renders.
         IReadOnlySet<string> referencedSources =
-            ExportSourceValidator.CollectRenderableSources(scene, new TimeRange(scene.Start.Value, scene.Duration.Value),
+            ExportSourceValidator.CollectRenderableSources(scene, ExportRange.From(scene),
                 videoEnabled, audioEnabled, settingsController.VideoSettings.FrameRate.Value);
         IReadOnlyList<string> missingSources;
         try
@@ -453,11 +452,12 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         bool videoEnabled = controller.IsVideoEnabled;
         bool audioEnabled = controller.IsAudioEnabled;
         VideoEncoderSettings videoSettings = controller.VideoSettings;
-        ProgressMax.Value = scene.Duration.Value.ToSeconds() * ((videoEnabled ? 1 : 0) + (audioEnabled ? 1 : 0));
+        TimeRange range = ExportRange.From(scene);
+        ProgressMax.Value = range.Duration.ToSeconds() * ((videoEnabled ? 1 : 0) + (audioEnabled ? 1 : 0));
 
         double frameRate = videoSettings.FrameRate.Value.ToDouble();
         if (!double.IsFinite(frameRate) || frameRate <= 0) frameRate = 30;
-        long totalFrames = videoEnabled ? FrameProviderImpl.ToFrameCount(scene.Duration.Value, videoSettings.FrameRate.Value) : 0;
+        long totalFrames = videoEnabled ? ExportRange.FrameCount(scene, range, videoSettings.FrameRate.Value) : 0;
         _totalFrames = totalFrames;
         FrameProgressText.Value = $"0 / {totalFrames}";
 

@@ -15,6 +15,7 @@ using Beutl.Editor.VersionControl;
 using Beutl.Logging;
 using Beutl.Media;
 using Beutl.Media.Decoding;
+using Beutl.Models;
 using Beutl.PreviewStreaming;
 using Beutl.ProjectSystem;
 using Beutl.RemoteControl;
@@ -526,7 +527,7 @@ internal sealed class AppRemoteProjectSources
         string outputPath = Path.Combine(directory, fileName);
         var entry = new ExportEntry(exportId, projectId, ownerAccount, scene, outputPath, fileName)
         {
-            TotalFrames = Math.Max(0, (int)scene.Duration.Value.ToFrame(scene.GetFrameRate(), MidpointRounding.AwayFromZero))
+            TotalFrames = (int)ExportRange.FrameCount(scene, ExportRange.From(scene), scene.GetFrameRate())
         };
         lock (_exportsGate)
         {

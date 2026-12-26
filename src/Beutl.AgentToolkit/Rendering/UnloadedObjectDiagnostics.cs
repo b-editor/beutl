@@ -11,6 +11,7 @@ using Beutl.Graphics.Effects;
 using Beutl.Graphics.Transformation;
 using Beutl.Graphics.Transitions;
 using Beutl.Media;
+using Beutl.Models;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 
@@ -255,6 +256,7 @@ internal static class UnloadedObjectDiagnostics
         var capture = new UnloadedObjectSceneCapture(
             scene.Start.Value,
             scene.Duration.Value,
+            ExportRange.From(scene),
             elements,
             sceneIncidents);
         capturedByScene[scene] = capture;
@@ -280,7 +282,7 @@ internal static class UnloadedObjectDiagnostics
         return Capture(scene).ForTimes(relativeTimes, installedPackages);
     }
 
-    // The export_video scope: enabled elements overlapping the scene's visible window [Start, Start + Duration).
+    // The export_video scope: enabled elements overlapping the range an export of the scene renders.
     internal static IReadOnlyList<string> CollectForWindow(
         Scene scene,
         IReadOnlyList<InstalledExtensionPackage> installedPackages)
@@ -657,6 +659,7 @@ internal sealed class UnloadedObjectSceneCapture
 
     private readonly MediaTime _sceneStart;
     private readonly MediaTime _sceneDuration;
+    private readonly TimeRange _exportRange;
     private readonly IReadOnlyList<UnloadedElement> _elements;
     private readonly IReadOnlyList<UnloadedIncident> _sceneIncidents;
     private MediaTime _capturedWindowStart;
@@ -665,11 +668,13 @@ internal sealed class UnloadedObjectSceneCapture
     internal UnloadedObjectSceneCapture(
         MediaTime sceneStart,
         MediaTime sceneDuration,
+        TimeRange exportRange,
         IReadOnlyList<UnloadedElement> elements,
         IReadOnlyList<UnloadedIncident> sceneIncidents)
     {
         _sceneStart = sceneStart;
         _sceneDuration = sceneDuration;
+        _exportRange = exportRange;
         _elements = elements;
         _sceneIncidents = sceneIncidents;
     }
@@ -784,8 +789,8 @@ internal sealed class UnloadedObjectSceneCapture
         var visitedWindows = new Dictionary<(UnloadedObjectSceneCapture Scene, UnloadedIncidentTarget Target), List<VisitedWindowEntry>>();
         var visitedTimes = new Dictionary<(UnloadedObjectSceneCapture Scene, MediaTime RelativeTime, UnloadedIncidentTarget Target), List<VisitedTimeEntry>>();
         CollectForWindowInto(
-            _sceneStart,
-            _sceneStart + _sceneDuration,
+            _exportRange.Start,
+            _exportRange.End,
             UnloadedIncidentTarget.Both,
             path,
             visitedWindows,

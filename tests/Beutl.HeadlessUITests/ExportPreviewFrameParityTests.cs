@@ -44,46 +44,17 @@ public sealed class ExportPreviewFrameParityTests
                 Start = { Value = MediaTime.FromFrames(3 * i, rate) },
                 Length = { Value = MediaTime.FromFrames(3, rate) },
             });
-            Color color = s_colors[i];
-            await TestShell.AddElementAsync(editor, () => new RectShape
-            {
-                Width = { Value = 16 },
-                Height = { Value = 16 },
-                Fill = { Value = new SolidColorBrush(color) },
-            }, saved.Start.Value, saved.Length.Value);
+            await AddRectAsync(editor, s_colors[i], saved.Start.Value, saved.Length.Value);
             starts.Add(saved.Start.Value);
         }
 
-        var exported = new List<int>();
-        Scene snapshot = SceneSnapshot.Create(scene);
-        using (SceneRenderer renderer = ExportRendererFactory.Create(snapshot, TestShell.FontManager, new DecoderRegistry(new())))
-        using (var progress = new Subject<MediaTime>())
-        using (var provider = new FrameProviderImpl(snapshot, rate, renderer, progress))
-        {
-            while (await provider.ReadNextFrame() is { } bitmap)
-            {
-                using (bitmap)
-                    exported.Add(Center(bitmap));
-            }
-        }
+        List<int> exported = await ExportAsync(scene, rate);
 
         var previewed = new List<int>();
-        IEditorClock clock = editor.GetRequiredService<IEditorClock>();
         for (int frame = 0; frame < exported.Count; frame++)
         {
             // A frame where an element begins is reached on the element's start, as snapping to it does.
-            clock.Seek(frame % 3 == 0 ? starts[frame / 3] : MediaTime.FromFrames(frame, rate));
-            HeadlessTestHelpers.Settle();
-            editor.FrameCacheManager.Value.Clear();
-            var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            using (editor.Player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult()))
-            {
-                editor.Player.QueuePreviewRender();
-                await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            }
-
-            HeadlessTestHelpers.Settle();
-            previewed.Add(Center(editor.Player.PreviewImage.Value!.Value));
+            previewed.Add(await PreviewAsync(editor, frame % 3 == 0 ? starts[frame / 3] : MediaTime.FromFrames(frame, rate)));
         }
 
         Assert.Multiple(() =>
@@ -91,6 +62,91 @@ public sealed class ExportPreviewFrameParityTests
             Assert.That(exported, Is.EqualTo(Enumerable.Range(0, 9).Select(frame => frame / 3)));
             Assert.That(previewed, Is.EqualTo(exported));
         });
+    }
+
+    // A scene that starts between two frames is exported from the frame the preview begins at, so each cut lands on the
+    // same frame in both (#6258). A 30 fps scene exported at 60 draws each of its frames twice.
+    [AvaloniaTest]
+    [TestCase("30", 1.7, 1)]
+    [TestCase("30", 1.5, 1)]
+    [TestCase("30000/1001", 1.7, 1)]
+    [TestCase("30000/1001", 1.5, 1)]
+    [TestCase("30", 1.7, 2)]
+    public async Task Export_and_preview_draw_the_same_frames_of_a_scene_that_starts_between_frames(
+        string rateText, double startInFrames, int exportedPerFrame)
+    {
+        TestGpu.RequireAnyDevice();
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("frame-parity-start", 16, 16);
+        Scene scene = editor.Scene;
+        scene.FrameRate.Value = Rational.Parse(rateText, CultureInfo.InvariantCulture);
+        Rational rate = scene.GetFrameRate();
+        for (int i = 0; i < s_colors.Length; i++)
+            await AddRectAsync(editor, s_colors[i], MediaTime.FromFrames(3 * i, rate), MediaTime.FromFrames(3, rate));
+
+        var start = new MediaTime((long)Math.Round(MediaTime.FromFrames(1, rate).Flicks * startInFrames));
+        scene.Start.Value = start;
+        scene.Duration.Value = MediaTime.FromFrames(9, rate) - start;
+
+        List<int> exported = await ExportAsync(scene, new Rational(rate.Numerator * exportedPerFrame, rate.Denominator));
+
+        // The preview plays from the frame nearest the start to the frame at the end.
+        PlaybackRange range = PlaybackRange.From(start, start, scene.Duration.Value, rate);
+        var previewed = new List<int>();
+        for (int frame = range.StartFrame; frame < range.EndFrame; frame++)
+        {
+            // The first one is reached on the scene's own start, as going to the start of the scene does.
+            previewed.Add(await PreviewAsync(
+                editor, frame == range.StartFrame ? start : MediaTime.FromFrames(frame, rate)));
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(previewed, Is.EqualTo(new[] { 0, 1, 1, 1, 2, 2, 2 }));
+            Assert.That(exported, Is.EqualTo(previewed.SelectMany(element => Enumerable.Repeat(element, exportedPerFrame))));
+        });
+    }
+
+    private static Task<ElementAddResult> AddRectAsync(EditViewModel editor, Color color, MediaTime start, MediaTime length)
+        => TestShell.AddElementAsync(editor, () => new RectShape
+        {
+            Width = { Value = 16 },
+            Height = { Value = 16 },
+            Fill = { Value = new SolidColorBrush(color) },
+        }, start, length);
+
+    // The elements drawn by the frames an export of the scene renders.
+    private static async Task<List<int>> ExportAsync(Scene scene, Rational rate)
+    {
+        var exported = new List<int>();
+        Scene snapshot = SceneSnapshot.Create(scene);
+        using SceneRenderer renderer = ExportRendererFactory.Create(snapshot, TestShell.FontManager, new DecoderRegistry(new()));
+        using var progress = new Subject<MediaTime>();
+        using var provider = new FrameProviderImpl(snapshot, rate, renderer, progress);
+        while (await provider.ReadNextFrame() is { } bitmap)
+        {
+            using (bitmap)
+                exported.Add(Center(bitmap));
+        }
+
+        return exported;
+    }
+
+    // The element the paused preview draws with the playhead at time.
+    private static async Task<int> PreviewAsync(EditViewModel editor, MediaTime time)
+    {
+        editor.GetRequiredService<IEditorClock>().Seek(time);
+        HeadlessTestHelpers.Settle();
+        editor.FrameCacheManager.Value.Clear();
+        var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using (editor.Player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult()))
+        {
+            editor.Player.QueuePreviewRender();
+            await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+
+        HeadlessTestHelpers.Settle();
+        return Center(editor.Player.PreviewImage.Value!.Value);
     }
 
     private static Element ThroughFile(Element element)

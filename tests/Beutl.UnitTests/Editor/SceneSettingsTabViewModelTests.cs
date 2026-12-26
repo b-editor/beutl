@@ -274,6 +274,90 @@ public class SceneSettingsTabViewModelTests
         });
     }
 
+    // A scene between two frames would export another frame than the preview shows, so a typed start goes to a frame
+    // of the rate that applies (#6258).
+    [TestCase("30000/1001", "30000/1001", "00:00:05", 150)]
+    [TestCase("30", "29.97", "00:00:05", 150)]
+    [TestCase("30", "60", "00:00:01.0100000", 61)]
+    public async Task Apply_takes_a_typed_start_to_the_nearest_frame(
+        string sceneRate, string typedRate, string typed, long frame)
+    {
+        var scene = new Scene(640, 480, string.Empty)
+        {
+            FrameRate = { Value = Rational.Parse(sceneRate, CultureInfo.InvariantCulture) },
+            Duration = { Value = MediaTime.FromSeconds(10) },
+        };
+        using SceneSettingsTabViewModel viewModel = CreateViewModel(
+            scene, out CaptureSceneSettingsService service, out BlockingPreviewPlayer player);
+        player.CompletePause();
+
+        viewModel.FrameRateInput.Value = typedRate;
+        viewModel.StartInput.Value = typed;
+        await viewModel.Apply.ExecuteAsync();
+
+        Assert.That(service.Start, Is.EqualTo(MediaTime.FromFrames(frame, service.FrameRate)));
+    }
+
+    // A start that was saved between two frames stays until a new one is typed.
+    [Test]
+    public async Task Apply_keeps_a_stored_start_between_frames_and_a_typed_duration_as_typed()
+    {
+        var rate = new Rational(30000, 1001);
+        MediaTime between = new(MediaTime.FromFrames(1, rate).Flicks * 997 / 10);
+        var scene = new Scene(640, 480, string.Empty)
+        {
+            FrameRate = { Value = new Rational(30) },
+            Start = { Value = between },
+            Duration = { Value = MediaTime.FromSeconds(10) },
+        };
+        using SceneSettingsTabViewModel viewModel = CreateViewModel(
+            scene, out CaptureSceneSettingsService service, out BlockingPreviewPlayer player);
+        player.CompletePause();
+
+        viewModel.Width.Value = 800;
+        await viewModel.Apply.ExecuteAsync();
+        MediaTime keptWithTheSize = service.Start;
+        viewModel.FrameRateInput.Value = "29.97";
+        viewModel.DurationInput.Value = "00:00:05";
+        await viewModel.Apply.ExecuteAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(keptWithTheSize, Is.EqualTo(between));
+            Assert.That(service.Start, Is.EqualTo(between));
+            Assert.That(service.Duration, Is.EqualTo(MediaTime.FromSeconds(5)));
+        });
+    }
+
+    [Test]
+    public async Task The_start_box_shows_the_stored_start_after_Apply()
+    {
+        var rate = new Rational(30000, 1001);
+        var scene = new Scene(640, 480, string.Empty)
+        {
+            FrameRate = { Value = rate },
+            Duration = { Value = MediaTime.FromSeconds(10) },
+        };
+        using var history = new HistoryHarness(scene);
+        using SceneSettingsTabViewModel viewModel = CreateViewModel(
+            scene, out _, out BlockingPreviewPlayer player, service: new SceneSettingsService(history.History));
+        player.CompletePause();
+
+        viewModel.StartInput.Value = "00:00:05";
+        await viewModel.Apply.ExecuteAsync();
+        string changed = viewModel.StartInput.Value;
+        // Rounds to the start the scene already has, so Scene.Start does not change.
+        viewModel.StartInput.Value = "00:00:05";
+        await viewModel.Apply.ExecuteAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(scene.Start.Value, Is.EqualTo(MediaTime.FromFrames(150, rate)));
+            Assert.That(changed, Is.EqualTo("00:00:05.0050000"));
+            Assert.That(viewModel.StartInput.Value, Is.EqualTo("00:00:05.0050000"));
+        });
+    }
+
     private static SceneSettingsTabViewModel CreateViewModel(
         out CaptureSceneSettingsService sceneSettingsService,
         out BlockingPreviewPlayer previewPlayer,
@@ -296,13 +380,14 @@ public class SceneSettingsTabViewModelTests
         Scene scene,
         out CaptureSceneSettingsService sceneSettingsService,
         out BlockingPreviewPlayer previewPlayer,
-        bool isPlaying = true, Beutl.Services.INotificationService? notifications = null)
+        bool isPlaying = true, Beutl.Services.INotificationService? notifications = null,
+        ISceneSettingsService? service = null)
     {
         sceneSettingsService = new CaptureSceneSettingsService();
         previewPlayer = new BlockingPreviewPlayer(isPlaying);
         var editorContext = new TestEditorContext(scene, notifications: notifications);
         editorContext.AddService(scene);
-        editorContext.AddService<ISceneSettingsService>(sceneSettingsService);
+        editorContext.AddService<ISceneSettingsService>(service ?? sceneSettingsService);
         editorContext.AddService<ITimelineOptionsProvider>(new TestTimelineOptionsProvider(scene));
         editorContext.AddService<IPreviewPlayer>(previewPlayer);
         return new SceneSettingsTabViewModel(editorContext);

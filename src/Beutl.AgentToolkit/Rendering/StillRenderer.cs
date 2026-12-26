@@ -151,19 +151,19 @@ public sealed partial class StillRenderer(DecoderRegistry decoders)
         }, ct: cancellationToken).ConfigureAwait(false);
     }
 
-    // relativeTime scopes the check to elements active at that scene-relative sample; null checks the
-    // whole visible window [Scene.Start, Scene.Start + Duration) (exports render the full window).
+    // relativeTime scopes the check to elements active at that scene-relative sample; null checks window, or else the
+    // whole visible window [Scene.Start, Scene.Start + Duration).
     // A Scene3D on a disabled or never-rendered element must not force the GPU requirement.
-    internal static bool ContainsGpuOnlyContent(Scene scene, MediaTime? relativeTime = null)
+    internal static bool ContainsGpuOnlyContent(Scene scene, MediaTime? relativeTime = null, TimeRange? window = null)
     {
-        MediaTime windowStart = scene.Start.Value;
-        MediaTime windowEnd = scene.Start.Value + scene.Duration.Value;
+        TimeRange checkedWindow = window ?? new TimeRange(scene.Start.Value, scene.Duration.Value);
         return scene.Children
             .Where(element => element.IsEnabled.Value)
             .Where(element => relativeTime is { } time
                 ? element.Range.Contains(time + scene.Start.Value)
-                : scene.Duration.Value <= MediaTime.Zero
-                  || (element.Start.Value < windowEnd && element.Start.Value + element.Length.Value > windowStart))
+                : checkedWindow.Duration <= MediaTime.Zero
+                  || (element.Start.Value < checkedWindow.End
+                      && element.Start.Value + element.Length.Value > checkedWindow.Start))
             .SelectMany(element => element.Objects)
             .Any(ContainsEnabledGpuContent);
     }
@@ -236,13 +236,14 @@ public sealed partial class StillRenderer(DecoderRegistry decoders)
     }
 
     // relativeTime has the same meaning as in ContainsGpuOnlyContent: a still checks its sample, an
-    // export passes null to check the whole visible window.
+    // export passes null to check the range it renders.
     internal static async ValueTask ThrowIfGpuContextUnavailableAsync(
         Scene scene,
         MediaTime? relativeTime,
         CancellationToken cancellationToken)
     {
-        if (ContainsGpuOnlyContent(scene, relativeTime)
+        TimeRange? window = relativeTime is null ? ExportRange.From(scene) : null;
+        if (ContainsGpuOnlyContent(scene, relativeTime, window)
             && !await Has3DGraphicsContextAsync(cancellationToken).ConfigureAwait(false))
         {
             throw new RenderingUnavailableException(

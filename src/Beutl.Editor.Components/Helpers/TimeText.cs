@@ -26,6 +26,30 @@ internal static class TimeText
         return true;
     }
 
+    // A scene start: typed text goes to the nearest frame of `rate`, where the preview and an export begin. Text left as
+    // Format showed `shown` keeps it, on a frame or not.
+    public static bool TryParseStart(string? text, MediaTime shown, Rational rate, out MediaTime start)
+    {
+        if (!TryParse(text, shown, rate, out start))
+            return false;
+
+        // A negative time stays negative, to be refused.
+        if (text == Format(shown) || start < MediaTime.Zero)
+            return true;
+
+        // A time near the end of the range of MediaTime has no frame within it.
+        try
+        {
+            start = start.RoundToFrame(rate, MidpointRounding.AwayFromZero);
+            return true;
+        }
+        catch (OverflowException)
+        {
+            start = default;
+            return false;
+        }
+    }
+
     private static bool TryParse(string? text, out MediaTime time, out long ticks)
     {
         time = default;

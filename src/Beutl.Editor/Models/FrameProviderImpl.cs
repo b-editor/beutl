@@ -24,6 +24,7 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
     private readonly Subject<MediaTime> _progress;
     private readonly Action<Scene>? _onFrameRendered;
     private readonly BitmapColorSpace? _sdrOutputColorSpace;
+    private readonly TimeRange _range;
     private readonly long _frameCount;
     private readonly Channel<Bitmap> _channel;
     private readonly CancellationTokenSource _cts = new();
@@ -52,8 +53,9 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
         _progress = progress;
         _onFrameRendered = onFrameRendered;
         _sdrOutputColorSpace = sdrOutputColorSpace;
-        // Fixed at the start, so a duration edited during the export cannot end the frames early.
-        _frameCount = ToFrameCount(scene.Duration.Value, rate);
+        // Fixed at the start, so a range edited during the export cannot move or end the frames early.
+        _range = ExportRange.From(scene);
+        _frameCount = ExportRange.FrameCount(scene, _range, rate);
         _retentionCheckpoint = new RetainedRenderTargetCheckpoint(retainedRenderTargetReleaseInterval);
 
         // A buffered frame is an RgbaF16 snapshot (or 4-byte Bgra8888 for SDR GPU conversion) at the frame size.
@@ -81,7 +83,7 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
     private (Task<Bitmap> ReadbackTask, bool ShouldReleaseRetained) RenderCore(
         MediaTime time, int htmlPrefetchAhead, CancellationToken cancellationToken)
     {
-        var frame = _renderer.Compositor.EvaluateGraphics(_scene.FromWindowTime(time), _rate, cancellationToken, htmlPrefetchAhead);
+        var frame = _renderer.Compositor.EvaluateGraphics(_range.Start + time, _rate, cancellationToken, htmlPrefetchAhead);
         _renderer.Render(frame);
         Task<Bitmap> snapshotTask = _renderer.SnapshotExportFrameAsync(_sdrOutputColorSpace);
         try

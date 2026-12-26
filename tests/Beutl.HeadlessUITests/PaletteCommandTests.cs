@@ -650,6 +650,29 @@ public class PaletteCommandTests
         });
     }
 
+    // A typed start goes to the nearest frame, while one confirmed as shown stays, also between frames (#6258).
+    [AvaloniaTest]
+    public async Task The_scene_start_command_takes_a_typed_start_to_the_nearest_frame()
+    {
+        EditViewModel editor = await OpenEditorForNewScene("palette-scene-start");
+        Scene scene = editor.Scene;
+        var rate = new Rational(30000, 1001);
+        scene.FrameRate.Value = rate;
+        var between = new MediaTime(MediaTime.FromFrames(1, rate).Flicks * 997 / 10);
+        scene.Start.Value = between;
+        SceneSettingsTabExtension settings = SceneSettingsTabExtension.Instance;
+
+        await RunAsync(settings, Execution("sceneSettings.changeSceneStart", editor, new ScriptedInteraction().Input(options => options.Value)));
+        MediaTime kept = scene.Start.Value;
+        await RunAsync(settings, Execution("sceneSettings.changeSceneStart", editor, new ScriptedInteraction().Input("00:00:05")));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(kept, Is.EqualTo(between));
+            Assert.That(scene.Start.Value, Is.EqualTo(MediaTime.FromFrames(150, rate)));
+        });
+    }
+
     [TestCase("1920x1080", 1920, 1080)]
     [TestCase(" 1920 X 1080 ", 1920, 1080)]
     [TestCase("1920×1080", 1920, 1080)]
