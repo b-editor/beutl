@@ -27,6 +27,77 @@ public sealed class PreviewFrameRendererTests
         UIToneMappingOperator.FitToDisplay,
     ];
 
+    [TestCase(16, 8, 0, 0, 48, 32)]
+    [TestCase(0, 0, 13, 7, 192, 128)]
+    [TestCase(12, 6, 9, 15, 192, 32)]
+    [TestCase(8.5f, 3.5f, 11, 5, 192, 128)]
+    public void Tone_mapping_keeps_the_mark_in_place(
+        float left,
+        float top,
+        int x,
+        int y,
+        int width,
+        int height
+    )
+    {
+        using var frame = CreateFrame(128, 80, (i, j) =>
+            i is >= 44 and < 60 && j is >= 22 and < 34 ? (4f, 4f, 4f, 1f) : (0f, 0f, 0f, 1f)
+        );
+        var source = SKRect.Create(left, top, 96, 64);
+        var dest = SKRect.Create(x, y, width, height);
+        int w = x + width + 5;
+        int h = y + height + 5;
+        using var surface = SKSurface.Create(
+            new SKImageInfo(w, h, SKColorType.Rgba8888, SKAlphaType.Premul)
+        );
+
+        var reference = Measure(UIToneMappingOperator.None);
+        foreach (var tone in s_operators)
+        {
+            var center = Measure(tone);
+            Assert.That(center.X, Is.EqualTo(reference.X).Within(0.5), tone.ToString());
+            Assert.That(center.Y, Is.EqualTo(reference.Y).Within(0.5), tone.ToString());
+        }
+
+        (double X, double Y) Measure(UIToneMappingOperator tone)
+        {
+            surface.Canvas.Clear(SKColors.Transparent);
+            Draw(surface.Canvas, frame, source, dest, tone);
+            byte[] pixels = ReadPixels(surface, w, h);
+            int count = 0;
+            double sumX = 0,
+                sumY = 0;
+            for (int j = 0; j < h; j++)
+            {
+                for (int i = 0; i < w; i++)
+                {
+                    var pixel = PixelAt(pixels, w, i, j);
+                    if (pixel.Alpha != 0 && !dest.Contains(i + 0.5f, j + 0.5f))
+                        Assert.Fail($"{tone} drew outside the destination at ({i}, {j})");
+                    if (pixel.Red > 100)
+                    {
+                        sumX += i + 0.5;
+                        sumY += j + 0.5;
+                        count++;
+                    }
+                }
+            }
+
+            Assert.That(count, Is.Positive, tone.ToString());
+            Assert.That(
+                sumX / count,
+                Is.EqualTo(x + (52 - left) * width / source.Width).Within(0.5),
+                tone.ToString()
+            );
+            Assert.That(
+                sumY / count,
+                Is.EqualTo(y + (28 - top) * height / source.Height).Within(0.5),
+                tone.ToString()
+            );
+            return (sumX / count, sumY / count);
+        }
+    }
+
     [Test]
     public void A_tone_mapped_preview_leaves_no_uniform_data_to_the_finalizer()
     {

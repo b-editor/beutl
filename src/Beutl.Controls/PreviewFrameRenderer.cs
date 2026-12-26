@@ -145,11 +145,12 @@ internal static class PreviewFrameRenderer
 
         if (needsToneMapping)
         {
-            float scaleX = sourceRect.Width / destRect.Width;
-            float scaleY = sourceRect.Height / destRect.Height;
-            float transX = sourceRect.Left - destRect.Left * scaleX;
-            float transY = sourceRect.Top - destRect.Top * scaleY;
-            var localMatrix = SKMatrix.CreateScaleTranslation(1 / scaleX, 1 / scaleY, transX, transY);
+            // Keep the reciprocal to preserve sampling at the origin down to the last bit.
+            float scaleX = 1 / (sourceRect.Width / destRect.Width);
+            float scaleY = 1 / (sourceRect.Height / destRect.Height);
+            float transX = destRect.Left - sourceRect.Left * scaleX;
+            float transY = destRect.Top - sourceRect.Top * scaleY;
+            var localMatrix = SKMatrix.CreateScaleTranslation(scaleX, scaleY, transX, transY);
 
             using var imageShader = drawn.ToShader(
                 SKShaderTileMode.Clamp, SKShaderTileMode.Clamp,
