@@ -138,6 +138,25 @@ public sealed class IpcMessageSerializationTests
         }
     }
 
+    // The writer and its buffer are shared by the messages of a thread, so nothing of a failed one may reach the next.
+    [Test]
+    public async Task WriteMessageAsync_AfterAMessageThatCannotBeSerialized_WritesTheNextOneWhole()
+    {
+        await using var stream = new MemoryStream();
+        IpcMessage unknown = IpcMessage.Create(1, MessageType.ReadAudio, new Version(1, 2));
+        Assert.That(() => MessageSerializer.WriteMessageAsync(stream, unknown).AsTask(), Throws.TypeOf<NotSupportedException>());
+        Assert.That(stream.Length, Is.Zero);
+
+        await MessageSerializer.WriteMessageAsync(
+            stream, IpcMessage.Create(2, MessageType.ReadAudio, new ReadAudioRequest { ReaderId = 7 }));
+
+        stream.Position = 0;
+        IpcMessage? received = await MessageSerializer.ReadMessageAsync(stream);
+        Assert.That(received?.Id, Is.EqualTo(2));
+        Assert.That(received!.GetPayload<ReadAudioRequest>()?.ReaderId, Is.EqualTo(7));
+        Assert.That(stream.Position, Is.EqualTo(stream.Length));
+    }
+
     [TestCase(8)]
     [TestCase(4096)]
     public async Task ReadMessageAsync_StreamEndsInsideTheBody_ReturnsNull(int declaredLength)
