@@ -143,6 +143,41 @@ public sealed partial class TimelineGroupTests
     }
 
     [AvaloniaTest]
+    public async Task An_element_dropped_on_another_in_the_box_gets_a_row_of_its_own()
+    {
+        using TimelineTestHost host = await CreateAsync();
+        HistoryManager history = host.Model.EditorContext.GetRequiredService<HistoryManager>();
+        int undoCount = history.UndoCount;
+
+        // "second" is there from 2 to 3 seconds.
+        AvaPoint at = Drag(host, "other", 0.5, -2);
+        Assert.Multiple(() =>
+        {
+            Assert.That(Hint(host), Is.EqualTo(string.Format(Strings.Group_PutInto, "group")));
+            Assert.That(Part<TimeOutsideHatching>(View(host, "other"), "timeOutsideHatching").Parts, Is.EqualTo(new[] { (0.75, 1.0) }));
+            Assert.That(Find(host, "second").ZIndex.Value, Is.EqualTo(3), "nothing moves before the release");
+        });
+
+        Release(host, at);
+        Assert.Multiple(() =>
+        {
+            Assert.That((Find(host, "other").ZIndex.Value, Find(host, "other").Start.Value.ToSeconds()), Is.EqualTo((3, 2.5)), "where it was dropped");
+            Assert.That(Find(host, "second").ZIndex.Value, Is.EqualTo(4));
+            Assert.That(RowsOf(host), Is.EqualTo(3));
+            Assert.That(history.UndoCount, Is.EqualTo(undoCount + 1));
+        });
+
+        // Along its row it stops beside what is there, and is hatched where the pointer has it.
+        Find(host, "second").ZIndex.Value = 3;
+        Find(host, "second").Start.Value = MediaTime.FromSeconds(1);
+        HeadlessTestHelpers.Render(4);
+        at = Drag(host, "other", -1, 0);
+        Assert.That(Part<TimeOutsideHatching>(View(host, "other"), "timeOutsideHatching").Parts, Is.Empty);
+        Release(host, at);
+        Assert.That((Find(host, "other").ZIndex.Value, Find(host, "other").Start.Value.ToSeconds()), Is.EqualTo((3, 2)));
+    }
+
+    [AvaloniaTest]
     public async Task An_element_dragged_off_the_last_row_leaves_the_group()
     {
         using TimelineTestHost host = await CreateAsync();

@@ -1,6 +1,7 @@
 ﻿using Avalonia.Threading;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Services;
+using Beutl.Media;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
@@ -110,14 +111,26 @@ public sealed partial class TimelineTabViewModel
         if (_groupUpdateQueued) UpdateGroups();
     }
 
+    // The group that makes room for what is dropped there: a folded one whose bar is there, which takes it in below its
+    // content, or one with something else on the row at that time, which puts in a row.
+    internal (Element Group, int? Row)? FindGroupWithRoom(IReadOnlyCollection<Element> elements, Element anchor, MediaTime start, int layer)
+    {
+        if (FindFoldedTarget(layer, new TimeRange(start, anchor.Length.Value), elements) is { } folded) return (folded, null);
+
+        return GroupService.FindTakenRows(Scene, elements, anchor, start - anchor.Start.Value, layer - anchor.ZIndex.Value) is { } taken
+            ? (taken.Group, taken.Row)
+            : null;
+    }
+
     // While elements are dragged, the boxes show what the drag would leave.
     internal void DragGroups(
-        IReadOnlyCollection<Element> dragged, Element anchor, MediaTime deltaStart, int deltaLayer, Element? foldedTarget = null)
+        IReadOnlyCollection<Element> dragged, Element anchor, MediaTime deltaStart, int deltaLayer, Element? target = null,
+        MediaTime? shownDelta = null)
     {
         if (Scene.GroupElements.Count == 0) return;
 
         _groupDrag ??= new GroupDrag(Scene, dragged);
-        _groupDrag.MoveTo(deltaStart, deltaLayer, foldedTarget);
+        _groupDrag.MoveTo(deltaStart, deltaLayer, target, shownDelta);
         UpdateGroups();
         ShowGroupChange(_groupDrag.GetChange(anchor));
     }

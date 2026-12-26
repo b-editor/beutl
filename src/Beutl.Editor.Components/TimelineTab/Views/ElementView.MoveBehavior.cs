@@ -241,10 +241,10 @@ public sealed partial class ElementView
             MediaTime resultStart = anchor.Start.Value;
             int resultLayer = anchor.ZIndex.Value;
             Element[] elements = [.. _relatedElements.Select(item => item.Model)];
-            Element? foldedTarget = anchor == viewModel.Model
-                ? viewModel.Timeline.FindFoldedTarget(request.ZIndex, new TimeRange(request.NewStart, request.NewLength), elements)
+            Element? target = anchor == viewModel.Model
+                ? viewModel.Timeline.FindGroupWithRoom(elements, anchor, request.NewStart, request.ZIndex)?.Group
                 : null;
-            if (foldedTarget is not null)
+            if (target is not null)
             {
                 resultStart = request.NewStart;
                 resultLayer = request.ZIndex;
@@ -263,8 +263,8 @@ public sealed partial class ElementView
                     request.NewStart - viewModel.Model.Start.Value, deltaLayer);
             }
 
-            viewModel.Timeline.DragGroups(elements, anchor,
-                resultStart - anchor.Start.Value, resultLayer - anchor.ZIndex.Value, foldedTarget);
+            viewModel.Timeline.DragGroups(elements, anchor, resultStart - anchor.Start.Value, resultLayer - anchor.ZIndex.Value,
+                target, request.NewStart - viewModel.Model.Start.Value);
 
             string? layerName = viewModel.Timeline.LayerHeaders.ElementAtOrDefault(resultLayer)?.Name.Value;
             view.ShowDragReadout(e, resultStart - anchor.Start.Value, string.Format(Strings.TimelineDrag_StartLayer,
@@ -495,9 +495,9 @@ public sealed partial class ElementView
             }
 
             if (!duplicate && pressedMoves
-                && viewModel.Timeline.FindFoldedTarget(newIndex, new TimeRange(newStart, viewModel.Model.Length.Value), elems) is { } group)
+                && viewModel.Timeline.FindGroupWithRoom(elems, viewModel.Model, newStart, newIndex) is { } place)
             {
-                await PutIntoFoldedGroupAsync(viewModel, relatedElements, elems, group, deltaStart);
+                await PutIntoGroupAsync(viewModel, relatedElements, elems, place.Group, place.Row, deltaStart);
                 return;
             }
 
@@ -519,14 +519,16 @@ public sealed partial class ElementView
             await CommitGroupMoveAsync(viewModel, relatedElements, elems, duplicate, deltaStart, deltaIndex);
         }
 
-        // What is dropped on the bar of a folded group goes in it.
-        private static async Task PutIntoFoldedGroupAsync(
-            ElementViewModel viewModel, IReadOnlyList<ElementViewModel> relatedElements, Element[] elements, Element group, MediaTime deltaStart)
+        // What is dropped on the bar of a folded group, or on a row of a group that is taken at that time.
+        private static async Task PutIntoGroupAsync(
+            ElementViewModel viewModel, IReadOnlyList<ElementViewModel> relatedElements, Element[] elements, Element group, int? row,
+            MediaTime deltaStart)
         {
             var animations = relatedElements
                 .Select(x => (ViewModel: x, Context: x.PrepareAnimation()))
                 .ToArray();
-            if (!viewModel.Timeline.EditorContext.GetRequiredService<IElementGroupService>().PutInto(viewModel.Scene, group, elements, deltaStart))
+            if (!viewModel.Timeline.EditorContext.GetRequiredService<IElementGroupService>()
+                    .PutInto(viewModel.Scene, group, elements, deltaStart, row))
             {
                 ForceRestoreVisualToModel(relatedElements);
                 return;

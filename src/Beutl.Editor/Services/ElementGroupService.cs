@@ -95,7 +95,7 @@ internal sealed class ElementGroupService : IElementGroupService
         ];
     }
 
-    public bool PutInto(Scene scene, Element group, IReadOnlyCollection<Element> elements, MediaTime deltaStart)
+    public bool PutInto(Scene scene, Element group, IReadOnlyCollection<Element> elements, MediaTime deltaStart, int? row = null)
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(group);
@@ -108,27 +108,74 @@ internal sealed class ElementGroupService : IElementGroupService
         if (start + deltaStart < MediaTime.Zero) deltaStart = -start;
         (int Row, TimeRange Range)[] times =
             [.. moving.Select(element => (Array.BinarySearch(rows, element.ZIndex.Value), element.Range.AddStart(deltaStart)))];
-        if (!GroupRoom.CanMake(scene, target, rows.Length, moving, times)) return false;
+        if (row is { } taken
+                ? !GroupRoom.CanInsert(scene, target, taken, rows.Length, moving)
+                : !GroupRoom.CanMake(scene, target, rows.Length, moving, times))
+        {
+            return false;
+        }
 
         _historyManager.ExecuteInTransaction(() =>
         {
             // The groups that they leave close up.
             GroupBoxKeeper? boxes = GroupBoxKeeper.Capture(scene, moving);
             List<(Element Matte, Element Source)> mattes = Scene.FindMatteSourcesAmong(moving);
-            int row = GroupRoom.Make(scene, target, rows.Length, moving, times)
+            if (row is not null)
+                new SceneRowInsertion(scene, row.Value, rows.Length, moving).Apply();
+            int first = row ?? GroupRoom.Make(scene, target, rows.Length, moving, times)
                 ?? throw new InvalidOperationException("The group cannot hold the elements.");
             foreach (Element element in moving)
             {
-                element.ZIndex.Value = row + Array.BinarySearch(rows, element.ZIndex.Value);
+                element.ZIndex.Value = first + Array.BinarySearch(rows, element.ZIndex.Value);
                 element.Start.Value += deltaStart;
             }
 
             foreach ((Element matte, Element source) in mattes) matte.MatteSourceZIndex.Value = source.ZIndex.Value;
-            GroupRoom.CutSpareRows(moving, row + rows.Length - 1);
+            GroupRoom.CutSpareRows(moving, first + rows.Length - 1);
             scene.ExtendDurationToCover(moving.Max(element => element.Range.End), _configuration.AutoAdjustSceneDuration.Value);
             boxes?.Apply();
         }, CommandNames.MoveElement);
         return true;
+    }
+
+    public (Element Group, int Row)? FindTakenRows(
+        Scene scene, IReadOnlyCollection<Element> elements, Element anchor, MediaTime deltaStart, int deltaLayer)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        ArgumentNullException.ThrowIfNull(elements);
+        ArgumentNullException.ThrowIfNull(anchor);
+        // Along its own row an element stops beside what is in the way, as anywhere on the timeline.
+        if (deltaLayer == 0 || scene.GroupElements.Count == 0) return null;
+
+        HashSet<Element> moving = [.. elements];
+        int layer = anchor.ZIndex.Value + deltaLayer;
+        TimeRange range = anchor.Range.AddStart(deltaStart);
+        if (scene.IsPlaceLocked(anchor, layer, range)
+            || !moving.Any(element => element.ZIndex.Value + deltaLayer is >= 0 and var row
+                                      && scene.ElementIndex.Intersects(row, element.Range.AddStart(deltaStart), moving)))
+        {
+            return null;
+        }
+
+        GroupElement? target = null;
+        foreach (GroupElement group in scene.GroupElements)
+        {
+            if (!moving.Contains(group.Element) && !scene.IsElementLocked(group.Element)
+                && layer > group.Layer && group.Layer > (target?.Layer ?? -1)
+                && group.Span.TakesIn(anchor, range)
+                && (layer <= group.LastLayer
+                    || (group.CanResize && layer == group.GetContentEnd(group.GetMembers(scene).Where(member => !moving.Contains(member))) + 1)))
+            {
+                target = group;
+            }
+        }
+
+        if (target is not { } found) return null;
+
+        // The rows close up, and the anchor goes on the one where it is dropped.
+        int[] rows = GroupRoom.GetRows(scene, moving);
+        int first = Math.Max(found.Layer + 1, layer - Array.BinarySearch(rows, anchor.ZIndex.Value));
+        return GroupRoom.CanInsert(scene, found, first, rows.Length, moving) ? (found.Element, first) : null;
     }
 
     public bool FitToContent(Scene scene, Element element)

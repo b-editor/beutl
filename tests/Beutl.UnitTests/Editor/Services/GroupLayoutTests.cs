@@ -50,6 +50,22 @@ public class GroupLayoutTests
         Assert.That(Boxes(timeline), Is.EqualTo("ahead: 1 empty | nested: 0"));
     }
 
+    // A drag that is stopped by something leaves the elements where the pointer has them, and a group goes with its content.
+    [Test]
+    public void ADraggedGroupCoversItsContentWhereverThePointerHasThem()
+    {
+        using var timeline = new GroupTestTimeline("g@0+1 2-6, a@1 2-6, wall@0 6-10");
+        var drag = new GroupDrag(timeline.Scene, timeline["g", "a"]);
+        drag.MoveTo(MediaTime.Zero, 0, shownDelta: MediaTime.FromSeconds(3));
+        Assert.That(Outside(timeline, drag), Is.Empty);
+
+        // One that comes from before the group is all outside until the pointer has it there.
+        using var arriving = new GroupTestTimeline("g@0+2 6-9, a@1 6-9, x@2 0-2");
+        drag = new GroupDrag(arriving.Scene, [arriving["x"]]);
+        drag.MoveTo(MediaTime.FromSeconds(6), 0, shownDelta: MediaTime.FromSeconds(1));
+        Assert.That(Outside(arriving, drag), Is.EqualTo("x: 0-1"));
+    }
+
     [TestCase("g@0+3 2-6, in@1 2-6, after@2 4-8, both@3 0-8", "after: 0.5-1 | both: 0-0.25, 0.75-1")]
     [TestCase("g@0+1 0-4, h@0+1 6-9, a@1 2-10", "a: 0.25-0.5, 0.88-1")]
     [TestCase("outer@0+2 0-4, g@1+1 2-8, a@2 4-10, out@3 0-9", "g: 0.33-1 | a: 0.67-1")]

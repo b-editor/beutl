@@ -3,7 +3,7 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Services;
 
-/// <summary>Makes room in a group for something new, right below what is in it.</summary>
+/// <summary>Makes room in a group for something new, or for what comes into it.</summary>
 internal static class GroupRoom
 {
     public static bool CanMake(
@@ -30,6 +30,25 @@ internal static class GroupRoom
         foreach (GroupElement holder in plan.Growing)
             holder.Portal.Count.Value = plan.Row + rows - 1 - holder.Layer;
         return plan.Row;
+    }
+
+    /// <summary>
+    /// Whether rows can be put into the group there for the elements, so that what is on the row and below it moves down.
+    /// </summary>
+    public static bool CanInsert(Scene scene, GroupElement group, int row, int rows, IReadOnlySet<Element> arriving)
+    {
+        if (scene.IsElementLocked(group.Element) || (long)row + rows >= int.MaxValue
+            || !new SceneRowInsertion(scene, row, rows, arriving).CanApply) return false;
+
+        // The groups that end right above the rows have to grow.
+        List<GroupElement> holders = [group];
+        for (int i = 0; i < holders.Count; i++)
+        {
+            if (!holders[i].CanResize && holders[i].LastLayer < row) return false;
+            holders.AddRange(scene.GroupElements.Where(outer => outer.Holds(holders[i].Element) && !holders.Contains(outer)));
+        }
+
+        return true;
     }
 
     /// <summary>
