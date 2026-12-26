@@ -205,11 +205,7 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
         _disposable1?.Dispose();
         _disposable1 = null;
         ElementHeadViewModel? previousHead = Head.Value;
-        Head.Value = _stateOwner is null
-            ? null
-            : new ElementHeadViewModel(
-                _stateOwner, this,
-                GroupContent.Select(content => content?.CountText ?? Observable.ReturnThenNever<string?>(null)).Switch());
+        Head.Value = _stateOwner is null ? null : new ElementHeadViewModel(_stateOwner, this);
         previousHead?.Dispose();
         ClearItems();
         if (element != null)
