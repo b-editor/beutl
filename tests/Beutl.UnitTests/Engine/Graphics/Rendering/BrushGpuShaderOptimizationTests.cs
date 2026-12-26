@@ -265,6 +265,44 @@ public sealed class BrushGpuShaderOptimizationTests
         });
     }
 
+    // An extension can build a paint itself. The constructor then does not know the canvas, which may be a CPU one.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void PublicBrushConstructor_WithAGpuImage_PaintsACpuCanvas(bool cropped)
+    {
+        VulkanTestEnvironment.EnsureAvailable();
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            GpuResourceReclaimQueue.FlushAndDrain();
+            var bounds = new Rect(0, 0, 64, 64);
+            using RenderTarget content = RenderTarget.Create(64, 64)
+                ?? throw new InvalidOperationException("Could not create GPU content target.");
+            using (var canvas = new ImmediateCanvas(content, RenderIntent.Preview))
+                canvas.Clear(Colors.Coral);
+
+            var brush = new DrawableBrush(new RectShape());
+            brush.Stretch.Value = Stretch.Fill;
+            if (cropped)
+                brush.SourceRect.Value = new RelativeRect(0.25f, 0.25f, 0.5f, 0.5f, RelativeUnit.Relative);
+            using DrawableBrush.Resource resource = brush.ToResource(CompositionContext.Default);
+            bool textureBacked = false;
+            using var destination = new CpuRenderTarget(64, 64);
+            using var paint = new SKPaint();
+
+            new BrushConstructor(bounds, resource, BlendMode.SrcOver, RenderIntent.Preview, (_, _, _) =>
+            {
+                SKImage image = content.Value.Snapshot();
+                textureBacked = image.IsTextureBacked;
+                return new MaterializedDrawableBrush(image, bounds);
+            }).ConfigurePaint(paint);
+            destination.Value.Canvas.DrawRect(bounds.ToSKRect(), paint);
+
+            using Bitmap snapshot = destination.Snapshot();
+            Assert.That(textureBacked, Is.True, "Otherwise this does not test the copy.");
+            AssertPixelColor(snapshot, 32, 32, Colors.Coral);
+        });
+    }
+
     [Test]
     public void TwoSameSizedDrawableBrushesInOneFrame_DoNotOverwriteEachOther()
     {
