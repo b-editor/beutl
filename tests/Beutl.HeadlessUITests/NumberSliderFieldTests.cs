@@ -545,17 +545,18 @@ public class NumberSliderFieldTests
         });
     }
 
-    // A brush fading from Transparent, which is a white, went through colors brighter than it ended on, and the border
+    // A brush fading from Transparent, which is a white, went through colors brighter than it ended on, and the box
     // flashed as the pointer came.
     [AvaloniaTest]
-    public async Task The_border_fades_in_without_going_past_the_color_it_ends_on()
+    public async Task The_box_lights_up_without_going_past_the_color_it_ends_on()
     {
         using var host = new FieldHost(effect => effect.Temperature, start: 20, ThemeVariant.Dark);
-        AvaPoint border = host.Box.TranslatePoint(new AvaPoint(host.Box.Bounds.Width * 0.75, 0.25), host.Window)!.Value;
+        // Beside the number and the fill of its slider.
+        AvaPoint empty = host.Box.TranslatePoint(new AvaPoint(host.Box.Bounds.Width * 0.75, 4), host.Window)!.Value;
         int Brightness()
         {
             (byte[] pixels, int rowBytes, _) = HeadlessTestHelpers.CaptureFramePixels(host.Window);
-            return pixels[(rowBytes * (int)border.Y) + ((int)border.X * 4) + 1];
+            return pixels[(rowBytes * (int)empty.Y) + ((int)empty.X * 4) + 1];
         }
 
         int atRest = Brightness();
@@ -570,7 +571,7 @@ public class NumberSliderFieldTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(seen[^1], Is.GreaterThan(atRest), "The border lights up under the pointer.");
+            Assert.That(seen[^1], Is.GreaterThan(atRest), "The box lights up under the pointer.");
             Assert.That(seen, Has.All.LessThanOrEqualTo(seen[^1] + 2), string.Join(", ", seen));
         });
     }

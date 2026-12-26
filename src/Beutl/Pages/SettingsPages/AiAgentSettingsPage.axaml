@@ -58,8 +58,8 @@
             <Setter Property="HorizontalAlignment" Value="Left" />
             <Setter Property="Padding" Value="0,1,1,1" />
             <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="Background" Value="{DynamicResource ControlFillColorTertiaryBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="Background" Value="{DynamicResource PropertyFieldBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource PropertyFieldBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Style Selector="^ SelectableTextBlock">
                 <Setter Property="Margin" Value="8,0,2,0" />

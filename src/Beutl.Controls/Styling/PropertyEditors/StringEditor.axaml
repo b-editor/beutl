@@ -296,7 +296,7 @@
                 <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
             </Style>
             <Style Selector="^:text-focused /template/ Border#FieldBorder">
-                <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrushFocused}" />
             </Style>
 
             <!--  The text is what the field is about, so its name shows only while there is none.  -->

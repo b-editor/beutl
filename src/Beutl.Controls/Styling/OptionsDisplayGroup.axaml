@@ -4,7 +4,7 @@
     <!-- Inherit grouping through item containers and property editor templates. -->
     <Style Selector="Border.options-group">
         <Setter Property="local:OptionsGroupPanel.IsGrouped" Value="True" />
-        <Setter Property="Background" Value="{DynamicResource ButtonBackground}" />
+        <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
         <Setter Property="BorderThickness" Value="{DynamicResource ButtonBorderThemeThickness}" />
         <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />

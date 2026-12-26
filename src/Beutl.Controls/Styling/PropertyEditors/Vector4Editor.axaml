@@ -468,7 +468,7 @@
             </Style>
             <!--  Of several numbers the one that is edited has the outline.  -->
             <Style Selector="^:uniform:focus-any-textbox /template/ Border#FieldBorder">
-                <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrushFocused}" />
             </Style>
             <Style Selector="^:error /template/ Border#FieldBorder">
                 <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCriticalBrush}" />

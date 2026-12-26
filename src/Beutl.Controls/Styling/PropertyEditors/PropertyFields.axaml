@@ -4,7 +4,6 @@
                     xmlns:intv="using:Avalonia.Xaml.Interactivity"
                     xmlns:lang="using:Beutl.Language"
                     xmlns:local="using:Beutl.Controls.PropertyEditors"
-                    xmlns:sty="using:FluentAvalonia.Styling"
                     xmlns:styling="using:Beutl.Controls.Styling.PropertyEditors">
     <Design.PreviewWith>
         <Border Width="376" Padding="8">
@@ -20,42 +19,7 @@
     </Design.PreviewWith>
 
     <!--  The parts that the field style of the property editors is made of: a box with the name inside it, at its start,
-          and the value at its end. It has a fill and no border, so that rows of fields do not look like a table; only the
-          box whose text is being edited has an outline. High contrast draws no fills, so there every box has one.  -->
-    <ResourceDictionary.ThemeDictionaries>
-        <ResourceDictionary x:Key="Default">
-            <StaticResource x:Key="PropertyFieldNameForeground" ResourceKey="TextFillColorSecondaryBrush" />
-            <SolidColorBrush x:Key="PropertyFieldBackground" Color="#07000000" />
-            <SolidColorBrush x:Key="PropertyFieldBackgroundPointerOver" Color="#0D000000" />
-            <SolidColorBrush x:Key="PropertyFieldBorderBrush" Color="Transparent" />
-            <!--  The heading of a row that opens, one step stronger than the fields below it.  -->
-            <SolidColorBrush x:Key="PropertyHeadingBackground" Color="#0D000000" />
-            <SolidColorBrush x:Key="PropertyHeadingBackgroundPointerOver" Color="#14000000" />
-            <!--  Behind one of several numbers in a field, under the pointer and while its text is edited.  -->
-            <SolidColorBrush x:Key="PropertyFieldNumberPointerOver" Color="#16000000" />
-            <SolidColorBrush x:Key="PropertyFieldNumberFocused" Color="#FFFFFFFF" />
-        </ResourceDictionary>
-        <ResourceDictionary x:Key="Dark">
-            <StaticResource x:Key="PropertyFieldNameForeground" ResourceKey="TextFillColorSecondaryBrush" />
-            <SolidColorBrush x:Key="PropertyFieldBackground" Color="#07FFFFFF" />
-            <SolidColorBrush x:Key="PropertyFieldBackgroundPointerOver" Color="#0CFFFFFF" />
-            <SolidColorBrush x:Key="PropertyFieldBorderBrush" Color="Transparent" />
-            <SolidColorBrush x:Key="PropertyHeadingBackground" Color="#0DFFFFFF" />
-            <SolidColorBrush x:Key="PropertyHeadingBackgroundPointerOver" Color="#14FFFFFF" />
-            <SolidColorBrush x:Key="PropertyFieldNumberPointerOver" Color="#18FFFFFF" />
-            <SolidColorBrush x:Key="PropertyFieldNumberFocused" Color="#66000000" />
-        </ResourceDictionary>
-        <ResourceDictionary x:Key="{x:Static sty:FluentAvaloniaTheme.HighContrastTheme}">
-            <StaticResource x:Key="PropertyFieldNameForeground" ResourceKey="TextFillColorSecondaryBrush" />
-            <SolidColorBrush x:Key="PropertyFieldBackground" Color="Transparent" />
-            <SolidColorBrush x:Key="PropertyFieldBackgroundPointerOver" Color="Transparent" />
-            <SolidColorBrush x:Key="PropertyFieldBorderBrush" Color="{DynamicResource ControlStrokeColorDefault}" />
-            <SolidColorBrush x:Key="PropertyHeadingBackground" Color="Transparent" />
-            <SolidColorBrush x:Key="PropertyHeadingBackgroundPointerOver" Color="Transparent" />
-            <SolidColorBrush x:Key="PropertyFieldNumberPointerOver" Color="Transparent" />
-            <SolidColorBrush x:Key="PropertyFieldNumberFocused" Color="Transparent" />
-        </ResourceDictionary>
-    </ResourceDictionary.ThemeDictionaries>
+          and the value at its end. Its brushes are in ControlFills.axaml.  -->
 
     <x:Double x:Key="PropertyFieldHeight">32</x:Double>
     <!--  Where the name of a field starts, and the text of one without a name.  -->
@@ -100,7 +64,7 @@
     <ControlTheme x:Key="PropertyFieldNumbers" TargetType="local:VectorFieldPanel">
         <Setter Property="Highlight" Value="{DynamicResource PropertyFieldNumberPointerOver}" />
         <Setter Property="EditedBackground" Value="{DynamicResource PropertyFieldNumberFocused}" />
-        <Setter Property="EditedBorder" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+        <Setter Property="EditedBorder" Value="{DynamicResource TextControlBorderBrushFocused}" />
     </ControlTheme>
 
     <ControlTheme x:Key="PropertyFieldTextBox"
@@ -110,8 +74,17 @@
         <Setter Property="MinHeight" Value="0" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="HorizontalContentAlignment" Value="Right" />
+        <!--  The box has no fill, so its text goes with the panel's; that of a text box is dark in high contrast.  -->
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
         <!--  The menu of the field opens over a value that is not being edited.  -->
         <Setter Property="ContextFlyout" Value="{x:Null}" />
+        <Style Selector="^:pointerover">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+        </Style>
         <Style Selector="^:focus">
             <Setter Property="ContextFlyout" Value="{StaticResource DefaultTextBoxContextFlyout}" />
         </Style>
