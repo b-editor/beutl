@@ -43,6 +43,61 @@ public class CefProfileLocationTests
     }
 
     [Test]
+    public void A_profile_that_could_not_be_emptied_is_reaped_once_its_files_are_closed()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Ignore("Only Windows refuses to remove a file that is open.");
+        }
+
+        string root = MakeFolder();
+        try
+        {
+            string profile = CefHost.CreateProfileDirectory([root]);
+            CefHost.ClaimProfile(profile).Dispose();
+            string cache = Path.Combine(profile, "Default", "Cache");
+            Directory.CreateDirectory(cache);
+            string log = Path.Combine(profile, "chrome_debug.log");
+            using (new FileStream(log, FileMode.CreateNew, FileAccess.Write, FileShare.ReadWrite))
+            {
+                Assert.Throws<IOException>(() => CefHost.RemoveProfile(profile));
+                Assert.That(Directory.Exists(cache), Is.False, "What is not in use is removed at once.");
+                Assert.That(File.Exists(log), Is.True);
+            }
+
+            CefHost.CreateProfileDirectory([root]);
+
+            Assert.That(Directory.Exists(profile), Is.False);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Test]
+    public void A_profile_without_a_marker_is_reaped_only_when_it_is_old()
+    {
+        string root = MakeFolder();
+        try
+        {
+            string old = CefHost.CreateProfileDirectory([root]);
+            string recent = CefHost.CreateProfileDirectory([root]);
+            Directory.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-8));
+            Directory.SetLastWriteTimeUtc(recent, DateTime.UtcNow.AddDays(-6));
+
+            CefHost.CreateProfileDirectory([root]);
+
+            Assert.That(Directory.Exists(old), Is.False);
+            Assert.That(Directory.Exists(recent), Is.True);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Test]
     public async Task Disposing_the_host_lets_the_worker_exit_cleanly_and_remove_its_profile()
     {
         CefTestEnvironment.RequireRenderer();
