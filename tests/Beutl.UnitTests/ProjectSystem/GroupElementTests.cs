@@ -1,4 +1,5 @@
 ﻿using Beutl.Audio;
+using Beutl.Engine.Expressions;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
 using Beutl.ProjectSystem;
@@ -110,6 +111,10 @@ public class GroupElementTests
         second.Count.Value = 2;
         Assert.That(scene.GroupElements.Select(group => group.Element.Name.Value), Is.EqualTo(new[] { "g" }), "two portals take rows");
         second.Count.Value = 0;
+        Assert.That(scene.GroupElements.Select(group => group.Element.Name.Value), Is.EqualTo(new[] { "g", "a" }));
+        second.Count.Expression = new StringExpression<int>("2");
+        Assert.That(scene.GroupElements.Select(group => group.Element.Name.Value), Is.EqualTo(new[] { "g" }), "an expression can take rows");
+        second.Count.Expression = null;
         Assert.That(scene.GroupElements.Select(group => group.Element.Name.Value), Is.EqualTo(new[] { "g", "a" }));
 
         Element removed = timeline["g"];

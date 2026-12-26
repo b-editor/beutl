@@ -302,6 +302,9 @@ public sealed partial class ElementPanelTests
         await panel.RestAsync();
         Assert.That(fields.Sections[0], Is.InstanceOf<PlacementSectionViewModel>());
         Assert.That(panel.View.FindControl<Button>("ungroupButton")!.IsVisible, Is.True);
+
+        panel.Element.RemoveObject(Portal(panel));
+        Assert.That(fields.Sections[0], Is.InstanceOf<FieldsSectionViewModel>(), "without a portal it holds only what is put into it");
     }
 
     [AvaloniaTest]
