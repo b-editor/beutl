@@ -317,8 +317,7 @@ public sealed partial class SceneCompositor
 
             default:
                 // External or test AudioEffect: conservatively assume it can introduce or transform fixed latency.
-                if (state != EffectLatencyClass.NonFixed)
-                    state = EffectLatencyClass.PositiveOrUnknownFixed;
+                state = EffectLatencyClass.PositiveOrUnknownFixed;
                 return;
         }
     }
@@ -650,8 +649,9 @@ public sealed partial class SceneCompositor
                         case SoundGroup soundGroup:
                             if (!CanHavePotentialFixedLatency(soundGroup))
                             {
+                                // Its effect or a child can still have a latency that is not fixed.
                                 if (forEmbeddedScene)
-                                    (deferredZeroEmbedded ??= []).Add((element, soundGroup));
+                                    (deferredNonFixedEmbedded ??= []).Add((element, soundGroup));
                                 continue;
                             }
 

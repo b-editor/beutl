@@ -291,6 +291,89 @@ public class SceneAudioEvaluationPerformanceTests
     }
 
     [Test]
+    public void ComputePlaybackLatency_EmbeddedGroupWithoutAFixedLatency_IsNotSkipped()
+    {
+        string[] paths = CreateDistinctWaves(3);
+        var scene = new Scene(32, 32, "embedded-vibrato-group")
+        {
+            Duration = { Value = MediaTime.FromSeconds(2) },
+        };
+        // Two different fixed latencies, so that no further output is needed to tell that they have to be aligned.
+        AddSourceClip(
+            scene, paths[0], startSeconds: 0, lengthSeconds: 2, zIndex: 0,
+            new LimiterEffect { Lookahead = { Value = 5f }, Threshold = { Value = 0f } });
+        AddSourceClip(
+            scene, paths[1], startSeconds: 0, lengthSeconds: 2, zIndex: 1,
+            new LimiterEffect { Lookahead = { Value = 10f }, Threshold = { Value = 0f } });
+        var source = new SoundSource();
+        source.ReadFrom(new Uri(paths[2]));
+        var group = new SoundGroup { Effect = { Value = new VibratoEffect { Depth = { Value = 5f } } } };
+        group.Children.Add(new SourceSound
+        {
+            Source = { Value = source },
+            TimeRange = { Value = new TimeRange(MediaTime.Zero, scene.Duration.Value) },
+        });
+        var groupElement = new Element { Length = { Value = scene.Duration.Value }, ZIndex = { Value = 2 } };
+        // Added without the portal that AddObject puts in front of it.
+        groupElement.Objects.Add(group);
+        scene.Children.Add(groupElement);
+
+        using var composer = new SceneComposer(
+            scene,
+            new SceneRenderServices(TestFonts.Manager, new CountingDecoderRegistry().Registry),
+            disableResourceShare: true,
+            forceOriginalSource: true)
+        {
+            SampleRate = SampleRate,
+        };
+        var fullRange = new TimeRange(MediaTime.Zero, scene.Duration.Value);
+
+        int latency = composer.Compositor.ComputePlaybackLatency(
+            composer, fullRange, new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)), forEmbeddedScene: true);
+        int evaluated = composer.GetPlaybackLatency(composer.Compositor.EvaluateAudio(fullRange), forEmbeddedScene: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(evaluated, Is.Zero);
+            Assert.That(latency, Is.EqualTo(evaluated));
+        });
+    }
+
+    [Test]
+    public void NestedScene_FrameSizeEdit_WhenItsAudioUsesAnExpression_BumpsPlaybackVersion()
+    {
+        var inner = new Scene(64, 48, "inner") { Duration = { Value = MediaTime.FromSeconds(5) } };
+        var shape = new RectShape { Width = { Value = 80 } };
+        var shapeElement = new Element { Length = { Value = MediaTime.FromSeconds(5) }, ZIndex = { Value = 1 } };
+        shapeElement.AddObject(shape);
+        inner.Children.Add(shapeElement);
+        AddSourceClip(inner, CreateDistinctWaves(1)[0], startSeconds: 0, lengthSeconds: 5, zIndex: 0);
+        inner.Children[1].Objects.OfType<SourceSound>().Single().Gain.Expression =
+            new ReferenceExpression<float>(shape.Id.Value, nameof(RectShape.Width));
+
+        var outer = new Scene(64, 48, "outer") { Duration = { Value = MediaTime.FromSeconds(5) } };
+        var sceneElement = new Element { Length = { Value = MediaTime.FromSeconds(5) } };
+        sceneElement.AddObject(new SceneSound { ReferencedScene = { Value = inner } });
+        outer.Children.Add(sceneElement);
+
+        using var composer = new SceneComposer(
+            outer,
+            new SceneRenderServices(TestFonts.Manager, new CountingDecoderRegistry().Registry),
+            disableResourceShare: true,
+            forceOriginalSource: true)
+        {
+            SampleRate = SampleRate,
+        };
+        using AudioBuffer? played = composer.ComposePlayback(
+            new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)), outer.Duration.Value);
+        int before = composer.Compositor.PlaybackVersion;
+
+        inner.FrameSize.Value = new PixelSize(128, 96);
+
+        Assert.That(composer.Compositor.PlaybackVersion, Is.GreaterThan(before));
+    }
+
+    [Test]
     public void NestedScene_PureGraphicsEditNotifiesOuterGraphicsWithoutBumpingAudioPlaybackVersion()
     {
         var inner = new Scene(64, 48, "inner") { Duration = { Value = MediaTime.FromSeconds(5) } };

@@ -1144,7 +1144,11 @@ public sealed partial class SceneCompositor : ICompositor
     private void OnOuterSceneFrameSizeEdited(object? sender, EventArgs e)
     {
         Interlocked.Increment(ref _participantsVersion);
-        NotifyOuter(affectsAudio: false);
+        // Only an expression can carry the frame size into the audio.
+        bool affectsAudio = _audioEligibility?.HasAudioExpressions == true;
+        if (affectsAudio)
+            InvalidateAudio();
+        NotifyOuter(affectsAudio);
     }
 
     private void OnMasterVolumeEdited(object? sender, EventArgs e)
