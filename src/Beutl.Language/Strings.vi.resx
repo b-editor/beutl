@@ -368,8 +368,8 @@
   <data name="SelectElementsAtPosition" xml:space="preserve">
     <value>Các phần tử tại vị trí này (mọi lớp)</value>
   </data>
-  <data name="SelectGroupElements" xml:space="preserve">
-    <value>Các phần tử trong cùng nhóm</value>
+  <data name="SelectLinkedElements" xml:space="preserve">
+    <value>Các phần tử đã liên kết</value>
   </data>
   <data name="InvertSelection" xml:space="preserve">
     <value>Đảo ngược vùng chọn</value>
@@ -1138,6 +1138,12 @@
   </data>
   <data name="UngroupSelectedElements" xml:space="preserve">
     <value>Bỏ nhóm các phần tử đã chọn</value>
+  </data>
+  <data name="LinkSelectedElements" xml:space="preserve">
+    <value>Liên kết các phần tử đã chọn</value>
+  </data>
+  <data name="UnlinkSelectedElements" xml:space="preserve">
+    <value>Bỏ liên kết các phần tử đã chọn</value>
   </data>
   <data name="Agree" xml:space="preserve">
     <value>Đồng ý</value>
@@ -2943,13 +2949,13 @@ Hãy giải quyết xung đột bằng một công cụ Git bên ngoài trước
     <value>Tắt tiếng âm thanh</value>
   </data>
   <data name="VersionChange_GroupAdded" xml:space="preserve">
-    <value>Đã thêm nhóm</value>
+    <value>Đã liên kết các phần tử</value>
   </data>
   <data name="VersionChange_GroupRemoved" xml:space="preserve">
-    <value>Đã xóa nhóm</value>
+    <value>Đã bỏ liên kết các phần tử</value>
   </data>
   <data name="VersionChange_GroupChanged" xml:space="preserve">
-    <value>Đã đổi nhóm</value>
+    <value>Đã đổi các phần tử liên kết</value>
   </data>
   <data name="VersionChange_ElementExcludedFormat" xml:space="preserve">
     <value>Đã loại {0} khỏi cảnh</value>
@@ -4093,7 +4099,7 @@ khi bật ghi lịch sử.</value>
     <value>Xóa khoảng lặng và ripple</value>
   </data>
   <data name="SilenceSplit_Linked" xml:space="preserve">
-    <value>Bao gồm các phần tử trong nhóm</value>
+    <value>Bao gồm các phần tử đã liên kết</value>
   </data>
   <data name="SilenceSplit_Apply" xml:space="preserve">
     <value>Áp dụng cho toàn bộ phần tử</value>
@@ -4111,7 +4117,7 @@ khi bật ghi lịch sử.</value>
     <value>Cảnh đã thay đổi. Hãy làm mới phân tích trước khi áp dụng.</value>
   </data>
   <data name="SilenceSplit_LockedLinked" xml:space="preserve">
-    <value>Một phần tử trong nhóm đang bị khóa. Hãy mở khóa hoặc tắt chỉnh sửa theo nhóm.</value>
+    <value>Một phần tử đã liên kết đang bị khóa. Hãy mở khóa hoặc không bao gồm các phần tử đã liên kết.</value>
   </data>
   <data name="SilenceSplit_InvalidParameters" xml:space="preserve">
     <value>Hãy nhập ngưỡng từ −120 đến 0 dB, thời lượng tối thiểu dương và đệm không âm.</value>
@@ -4120,7 +4126,7 @@ khi bật ghi lịch sử.</value>
     <value>Nhấp chuột phải vào một phần tử âm thanh và chọn Tự động tách theo khoảng lặng.</value>
   </data>
   <data name="SilenceSplit_ShortSegment" xml:space="preserve">
-    <value>Một điểm cắt được phát hiện sẽ tạo ra đoạn ngắn hơn một khung hình trong phần tử thuộc nhóm. Hãy điều chỉnh cài đặt khoảng lặng hoặc tắt chỉnh sửa theo nhóm.</value>
+    <value>Một điểm cắt được phát hiện sẽ tạo ra đoạn ngắn hơn một khung hình trong phần tử đã liên kết. Hãy điều chỉnh cài đặt khoảng lặng hoặc không bao gồm các phần tử đã liên kết.</value>
   </data>
   <data name="SilenceSplit_Preparing" xml:space="preserve">
     <value>Đang chuẩn bị các phần tử…</value>
@@ -4147,7 +4153,7 @@ khi bật ghi lịch sử.</value>
     <value>Khoảng cách tối thiểu (ms)</value>
   </data>
   <data name="CutDetection_Linked" xml:space="preserve">
-    <value>Bao gồm các phần tử trong nhóm</value>
+    <value>Bao gồm các phần tử đã liên kết</value>
   </data>
   <data name="CutDetection_Split" xml:space="preserve">
     <value>Tách</value>
@@ -4171,7 +4177,7 @@ khi bật ghi lịch sử.</value>
     <value>Cảnh đã thay đổi. Hãy làm mới phân tích trước khi áp dụng.</value>
   </data>
   <data name="CutDetection_LockedLinked" xml:space="preserve">
-    <value>Một phần tử trong nhóm đang bị khóa. Hãy mở khóa hoặc tắt chỉnh sửa theo nhóm.</value>
+    <value>Một phần tử đã liên kết đang bị khóa. Hãy mở khóa hoặc không bao gồm các phần tử đã liên kết.</value>
   </data>
   <data name="CutDetection_InvalidParameters" xml:space="preserve">
     <value>Hãy nhập ngưỡng từ 0,01 đến 1 và khoảng cách tối thiểu dương.</value>
@@ -4180,7 +4186,7 @@ khi bật ghi lịch sử.</value>
     <value>Nhấp chuột phải vào một phần tử video và chọn Phát hiện điểm cắt.</value>
   </data>
   <data name="CutDetection_ShortSegment" xml:space="preserve">
-    <value>Một điểm cắt được phát hiện sẽ tạo ra đoạn ngắn hơn một khung hình trong phần tử thuộc nhóm. Hãy điều chỉnh cài đặt hoặc tắt chỉnh sửa theo nhóm.</value>
+    <value>Một điểm cắt được phát hiện sẽ tạo ra đoạn ngắn hơn một khung hình trong phần tử đã liên kết. Hãy điều chỉnh cài đặt hoặc không bao gồm các phần tử đã liên kết.</value>
   </data>
   <data name="CutDetection_Applying" xml:space="preserve">
     <value>Đang tách…</value>

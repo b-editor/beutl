@@ -100,6 +100,7 @@ internal sealed partial class ElementResizeService : IElementResizeService
         var (prepared, rippleRanges) = PrepareResize(scene, requests, ripple);
         if (prepared.Length == 0) return false;
 
+        GroupBoxKeeper? boxes = GroupBoxKeeper.Capture(scene, prepared.Select(request => request.Element));
         if (rippleRanges != null)
         {
             ResizeWithRipple(scene, prepared, rippleRanges);
@@ -112,6 +113,7 @@ internal sealed partial class ElementResizeService : IElementResizeService
             }
         }
 
+        boxes?.Apply();
         return true;
     }
 
@@ -256,10 +258,18 @@ internal sealed partial class ElementResizeService : IElementResizeService
             if (req.Element.ZIndex.Value != oldZ) continue;
 
             TimeRange range = req.Element.Range;
-            if (!rippleEnds.TryGetValue((oldZ, oldEnd), out MediaTime end) || range.End > end)
-                rippleEnds[(oldZ, oldEnd)] = range.End;
-            if (!rippleStarts.TryGetValue((oldZ, oldStart), out MediaTime start) || range.Start < start)
-                rippleStarts[(oldZ, oldStart)] = range.Start;
+            foreach (int layer in RippleHelper.GetLayers(scene, req.Element))
+            {
+                // What is in the part cut off a group stays, so nothing closes up over it on its layer.
+                bool endIsFree = layer == oldZ || range.End >= oldEnd
+                                 || !scene.ElementIndex.Intersects(layer, TimeRange.FromRange(range.End, oldEnd));
+                bool startIsFree = layer == oldZ || range.Start <= oldStart
+                                   || !scene.ElementIndex.Intersects(layer, TimeRange.FromRange(oldStart, range.Start));
+                if (endIsFree && (!rippleEnds.TryGetValue((layer, oldEnd), out MediaTime end) || range.End > end))
+                    rippleEnds[(layer, oldEnd)] = range.End;
+                if (startIsFree && (!rippleStarts.TryGetValue((layer, oldStart), out MediaTime start) || range.Start < start))
+                    rippleStarts[(layer, oldStart)] = range.Start;
+            }
         }
 
         Element[] resized = requests.Select(r => r.Element).ToArray();
@@ -269,10 +279,12 @@ internal sealed partial class ElementResizeService : IElementResizeService
             if (req.Element.ZIndex.Value != oldZ) continue;
 
             // Consume each shared edge once while keeping the request order for distinct edges.
-            if (rippleEnds.Remove((oldZ, oldEnd), out MediaTime end))
-                RippleHelper.ShiftAfter(scene, oldZ, oldEnd, end - oldEnd, resized);
-            if (rippleStarts.Remove((oldZ, oldStart), out MediaTime start))
-                RippleHelper.ShiftBefore(scene, oldZ, oldStart, start - oldStart, resized);
+            int[] layers = [.. RippleHelper.GetLayers(scene, req.Element)];
+            // A group's edge is on all of its layers, which shift together.
+            foreach (var step in layers.GroupBy(layer => rippleEnds.Remove((layer, oldEnd), out MediaTime end) ? end : oldEnd))
+                RippleHelper.ShiftAfter(scene, step, oldEnd, step.Key - oldEnd, resized);
+            foreach (var step in layers.GroupBy(layer => rippleStarts.Remove((layer, oldStart), out MediaTime start) ? start : oldStart))
+                RippleHelper.ShiftBefore(scene, step, oldStart, step.Key - oldStart, resized);
         }
 
         if (autoAdjustSceneDuration)
@@ -392,30 +404,33 @@ internal sealed partial class ElementResizeService : IElementResizeService
         MediaTime startDelta = req.NewStart - req.Element.Start.Value;
         if (startDelta >= MediaTime.Zero) return (req.NewStart, req.NewLength);
 
-        // Collect the layer's locked-clip ends once and sort them; a locked clip is an immovable
-        // barrier the upstream shift cannot cross, so each clip's floor is one binary search.
-        var lockedEnds = new List<MediaTime>();
+        // Collect the locked-element ends of each layer that shifts once and sort them; a locked element is an
+        // immovable barrier the upstream shift cannot cross, so each element's floor is one binary search.
+        Dictionary<int, List<MediaTime>> lockedEnds =
+            RippleHelper.GetLayers(scene, req.Element).ToDictionary(layer => layer, _ => new List<MediaTime>());
         foreach (Element e in scene.Children)
         {
-            if (e.ZIndex.Value == req.Element.ZIndex.Value && scene.IsElementLocked(e)) lockedEnds.Add(e.Range.End);
+            if (lockedEnds.TryGetValue(e.ZIndex.Value, out List<MediaTime>? ends) && scene.IsElementLocked(e)) ends.Add(e.Range.End);
         }
 
-        lockedEnds.Sort();
+        foreach (List<MediaTime> ends in lockedEnds.Values)
+            ends.Sort();
 
         // Every upstream clip shifts left by the same delta, so the grow is bounded by the tightest
         // room: each clip can move left only to the timeline start or the end of the nearest locked
         // clip in front of it (locked clips are immovable and must not be overlapped). Seed the bound
         // with the resized clip's own room so its left edge is clamped even with no free upstream clip.
-        MediaTime maxGrow = req.Element.Start.Value - NearestLockedEndAtOrBefore(lockedEnds, req.Element.Start.Value);
+        MediaTime maxGrow = req.Element.Start.Value
+                            - NearestLockedEndAtOrBefore(lockedEnds[req.Element.ZIndex.Value], req.Element.Start.Value);
         foreach (Element e in scene.Children)
         {
-            if (e.ZIndex.Value != req.Element.ZIndex.Value || resized.Contains(e) || scene.IsElementLocked(e)
-                || e.Range.End > req.Element.Start.Value)
+            if (!lockedEnds.TryGetValue(e.ZIndex.Value, out List<MediaTime>? ends) || resized.Contains(e)
+                || scene.IsElementLocked(e) || e.Range.End > req.Element.Start.Value)
             {
                 continue;
             }
 
-            MediaTime room = e.Start.Value - NearestLockedEndAtOrBefore(lockedEnds, e.Start.Value);
+            MediaTime room = e.Start.Value - NearestLockedEndAtOrBefore(ends, e.Start.Value);
             if (room < maxGrow) maxGrow = room;
         }
 
@@ -457,7 +472,8 @@ internal sealed partial class ElementResizeService : IElementResizeService
 
     // Limits a same-layer right-edge grow so the ripple shift cannot push any follower onto a
     // locked follower, which stays anchored. The rightmost non-locked follower before the lock
-    // hits it first, so the growing run may only advance until that clip touches the lock.
+    // hits it first, so the growing run may only advance until that element touches the lock. On its
+    // own layer the element itself can touch it too; on the layers a group holds, only followers can.
     private static MediaTime ClampRippleEnd(
         Scene scene, ElementResizeRequest req, MediaTime start, MediaTime length, IReadOnlyCollection<Element> resized)
     {
@@ -467,28 +483,35 @@ internal sealed partial class ElementResizeService : IElementResizeService
         MediaTime newEnd = start + length;
         if (newEnd <= oldEnd) return length;
 
-        MediaTime? nearestLockedStart = null;
+        HashSet<int> layers = [.. RippleHelper.GetLayers(scene, req.Element)];
+        var lockStarts = new Dictionary<int, MediaTime>();
         foreach (Element e in scene.Children)
         {
-            if (e.ZIndex.Value == req.Element.ZIndex.Value && scene.IsElementLocked(e) && e.Start.Value >= oldEnd)
+            if (!layers.Contains(e.ZIndex.Value) || e.Start.Value < oldEnd || !scene.IsElementLocked(e)) continue;
+            if (!lockStarts.TryGetValue(e.ZIndex.Value, out MediaTime cur) || e.Start.Value < cur)
+                lockStarts[e.ZIndex.Value] = e.Start.Value;
+        }
+
+        if (lockStarts.Count == 0) return length;
+
+        var blockingEnds = new Dictionary<int, MediaTime> { [req.Element.ZIndex.Value] = oldEnd };
+        foreach (Element e in scene.Children)
+        {
+            if (lockStarts.TryGetValue(e.ZIndex.Value, out MediaTime lockStart) && !scene.IsElementLocked(e) && !resized.Contains(e)
+                && e.Start.Value >= oldEnd && e.Start.Value < lockStart
+                && (!blockingEnds.TryGetValue(e.ZIndex.Value, out MediaTime blockingEnd) || e.Range.End > blockingEnd))
             {
-                if (nearestLockedStart is not { } cur || e.Start.Value < cur) nearestLockedStart = e.Start.Value;
+                blockingEnds[e.ZIndex.Value] = e.Range.End;
             }
         }
 
-        if (nearestLockedStart is not { } lockStart) return length;
-
-        MediaTime blockingEnd = oldEnd;
-        foreach (Element e in scene.Children)
+        MediaTime maxEnd = newEnd;
+        foreach ((int layer, MediaTime lockStart) in lockStarts)
         {
-            if (e.ZIndex.Value == req.Element.ZIndex.Value && !scene.IsElementLocked(e) && !resized.Contains(e)
-                && e.Start.Value >= oldEnd && e.Start.Value < lockStart && e.Range.End > blockingEnd)
-            {
-                blockingEnd = e.Range.End;
-            }
+            if (blockingEnds.TryGetValue(layer, out MediaTime blockingEnd) && oldEnd + (lockStart - blockingEnd) is var end && end < maxEnd)
+                maxEnd = end;
         }
 
-        MediaTime maxEnd = oldEnd + (lockStart - blockingEnd);
         if (newEnd <= maxEnd) return length;
 
         MediaTime clampedEnd = maxEnd > oldEnd ? maxEnd : oldEnd;

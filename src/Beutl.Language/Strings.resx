@@ -368,8 +368,8 @@
   <data name="SelectElementsAtPosition" xml:space="preserve">
     <value>Elements at This Position (All Layers)</value>
   </data>
-  <data name="SelectGroupElements" xml:space="preserve">
-    <value>Elements in the Same Group</value>
+  <data name="SelectLinkedElements" xml:space="preserve">
+    <value>Linked Elements</value>
   </data>
   <data name="InvertSelection" xml:space="preserve">
     <value>Invert Selection</value>
@@ -1138,6 +1138,12 @@
   </data>
   <data name="UngroupSelectedElements" xml:space="preserve">
     <value>Ungroup Selected Elements</value>
+  </data>
+  <data name="LinkSelectedElements" xml:space="preserve">
+    <value>Link Selected Elements</value>
+  </data>
+  <data name="UnlinkSelectedElements" xml:space="preserve">
+    <value>Unlink Selected Elements</value>
   </data>
   <data name="Agree" xml:space="preserve">
     <value>Agree</value>
@@ -2944,13 +2950,13 @@ Resolve the conflicts with an external Git tool before editing. The project may 
     <value>Audio mute</value>
   </data>
   <data name="VersionChange_GroupAdded" xml:space="preserve">
-    <value>Added a group</value>
+    <value>Linked elements</value>
   </data>
   <data name="VersionChange_GroupRemoved" xml:space="preserve">
-    <value>Removed a group</value>
+    <value>Unlinked elements</value>
   </data>
   <data name="VersionChange_GroupChanged" xml:space="preserve">
-    <value>Changed a group</value>
+    <value>Changed which elements are linked</value>
   </data>
   <data name="VersionChange_ElementExcludedFormat" xml:space="preserve">
     <value>Removed {0} from the scene</value>
@@ -4094,7 +4100,7 @@ when history recording is enabled.</value>
     <value>Delete silence and ripple</value>
   </data>
   <data name="SilenceSplit_Linked" xml:space="preserve">
-    <value>Include grouped elements</value>
+    <value>Include linked elements</value>
   </data>
   <data name="SilenceSplit_Apply" xml:space="preserve">
     <value>Apply to entire element</value>
@@ -4112,7 +4118,7 @@ when history recording is enabled.</value>
     <value>The scene changed. Refresh the analysis before applying.</value>
   </data>
   <data name="SilenceSplit_LockedLinked" xml:space="preserve">
-    <value>A grouped element is locked. Unlock it or turn off grouped editing.</value>
+    <value>A linked element is locked. Unlock it, or do not include linked elements.</value>
   </data>
   <data name="SilenceSplit_InvalidParameters" xml:space="preserve">
     <value>Enter a threshold from −120 to 0 dB, a positive minimum duration and non-negative padding.</value>
@@ -4121,7 +4127,7 @@ when history recording is enabled.</value>
     <value>Right-click an audio element and choose Auto Split by Silence.</value>
   </data>
   <data name="SilenceSplit_ShortSegment" xml:space="preserve">
-    <value>A detected cut would create a segment shorter than one frame in a grouped element. Adjust the silence settings or turn off grouped editing.</value>
+    <value>A detected cut would create a segment shorter than one frame in a linked element. Adjust the silence settings, or do not include linked elements.</value>
   </data>
   <data name="SilenceSplit_Preparing" xml:space="preserve">
     <value>Preparing elements…</value>
@@ -4148,7 +4154,7 @@ when history recording is enabled.</value>
     <value>Minimum interval (ms)</value>
   </data>
   <data name="CutDetection_Linked" xml:space="preserve">
-    <value>Include grouped elements</value>
+    <value>Include linked elements</value>
   </data>
   <data name="CutDetection_Split" xml:space="preserve">
     <value>Split</value>
@@ -4172,7 +4178,7 @@ when history recording is enabled.</value>
     <value>The scene changed. Refresh the analysis before applying.</value>
   </data>
   <data name="CutDetection_LockedLinked" xml:space="preserve">
-    <value>A grouped element is locked. Unlock it or turn off grouped editing.</value>
+    <value>A linked element is locked. Unlock it, or do not include linked elements.</value>
   </data>
   <data name="CutDetection_InvalidParameters" xml:space="preserve">
     <value>Enter a threshold from 0.01 to 1 and a positive minimum interval.</value>
@@ -4181,7 +4187,7 @@ when history recording is enabled.</value>
     <value>Right-click a video element and choose Detect Cuts.</value>
   </data>
   <data name="CutDetection_ShortSegment" xml:space="preserve">
-    <value>A detected cut would create a segment shorter than one frame in a grouped element. Adjust the settings or turn off grouped editing.</value>
+    <value>A detected cut would create a segment shorter than one frame in a linked element. Adjust the settings, or do not include linked elements.</value>
   </data>
   <data name="CutDetection_Applying" xml:space="preserve">
     <value>Splitting…</value>

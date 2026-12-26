@@ -368,8 +368,8 @@
   <data name="SelectElementsAtPosition" xml:space="preserve">
     <value>Elemente an dieser Position (alle Ebenen)</value>
   </data>
-  <data name="SelectGroupElements" xml:space="preserve">
-    <value>Elemente in derselben Gruppe</value>
+  <data name="SelectLinkedElements" xml:space="preserve">
+    <value>Verknüpfte Elemente</value>
   </data>
   <data name="InvertSelection" xml:space="preserve">
     <value>Auswahl umkehren</value>
@@ -1138,6 +1138,12 @@
   </data>
   <data name="UngroupSelectedElements" xml:space="preserve">
     <value>Gruppierung der ausgewählten Elemente aufheben</value>
+  </data>
+  <data name="LinkSelectedElements" xml:space="preserve">
+    <value>Ausgewählte Elemente verknüpfen</value>
+  </data>
+  <data name="UnlinkSelectedElements" xml:space="preserve">
+    <value>Verknüpfung der ausgewählten Elemente aufheben</value>
   </data>
   <data name="Agree" xml:space="preserve">
     <value>Zustimmen</value>
@@ -2943,13 +2949,13 @@ Lösen Sie die Konflikte mit einem externen Git-Werkzeug, bevor Sie bearbeiten. 
     <value>Audio stummschalten</value>
   </data>
   <data name="VersionChange_GroupAdded" xml:space="preserve">
-    <value>Gruppe hinzugefügt</value>
+    <value>Elemente verknüpft</value>
   </data>
   <data name="VersionChange_GroupRemoved" xml:space="preserve">
-    <value>Gruppe entfernt</value>
+    <value>Verknüpfung von Elementen aufgehoben</value>
   </data>
   <data name="VersionChange_GroupChanged" xml:space="preserve">
-    <value>Gruppe geändert</value>
+    <value>Verknüpfte Elemente geändert</value>
   </data>
   <data name="VersionChange_ElementExcludedFormat" xml:space="preserve">
     <value>{0} aus der Szene entfernt</value>
@@ -4093,7 +4099,7 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
     <value>Stille löschen und nachrücken</value>
   </data>
   <data name="SilenceSplit_Linked" xml:space="preserve">
-    <value>Gruppierte Elemente einbeziehen</value>
+    <value>Verknüpfte Elemente einbeziehen</value>
   </data>
   <data name="SilenceSplit_Apply" xml:space="preserve">
     <value>Auf gesamtes Element anwenden</value>
@@ -4111,7 +4117,7 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
     <value>Die Szene hat sich geändert. Aktualisieren Sie die Analyse, bevor Sie sie anwenden.</value>
   </data>
   <data name="SilenceSplit_LockedLinked" xml:space="preserve">
-    <value>Ein gruppiertes Element ist gesperrt. Entsperren Sie es oder deaktivieren Sie die Gruppenbearbeitung.</value>
+    <value>Ein verknüpftes Element ist gesperrt. Entsperren Sie es oder beziehen Sie verknüpfte Elemente nicht ein.</value>
   </data>
   <data name="SilenceSplit_InvalidParameters" xml:space="preserve">
     <value>Geben Sie einen Schwellenwert von −120 bis 0 dB, eine positive Mindestdauer und eine nicht negative Zugabe ein.</value>
@@ -4120,7 +4126,7 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
     <value>Klicken Sie mit der rechten Maustaste auf ein Audioelement und wählen Sie „Automatisch bei Stille teilen“.</value>
   </data>
   <data name="SilenceSplit_ShortSegment" xml:space="preserve">
-    <value>Ein erkannter Schnitt würde in einem gruppierten Element ein Segment erzeugen, das kürzer als ein Frame ist. Passen Sie die Stille-Einstellungen an oder deaktivieren Sie die Gruppenbearbeitung.</value>
+    <value>Ein erkannter Schnitt würde in einem verknüpften Element ein Segment erzeugen, das kürzer als ein Frame ist. Passen Sie die Stille-Einstellungen an oder beziehen Sie verknüpfte Elemente nicht ein.</value>
   </data>
   <data name="SilenceSplit_Preparing" xml:space="preserve">
     <value>Elemente werden vorbereitet…</value>
@@ -4147,7 +4153,7 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
     <value>Minimaler Abstand (ms)</value>
   </data>
   <data name="CutDetection_Linked" xml:space="preserve">
-    <value>Gruppierte Elemente einbeziehen</value>
+    <value>Verknüpfte Elemente einbeziehen</value>
   </data>
   <data name="CutDetection_Split" xml:space="preserve">
     <value>Teilen</value>
@@ -4171,7 +4177,7 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
     <value>Die Szene hat sich geändert. Aktualisieren Sie die Analyse, bevor Sie sie anwenden.</value>
   </data>
   <data name="CutDetection_LockedLinked" xml:space="preserve">
-    <value>Ein gruppiertes Element ist gesperrt. Entsperren Sie es oder deaktivieren Sie die Gruppenbearbeitung.</value>
+    <value>Ein verknüpftes Element ist gesperrt. Entsperren Sie es oder beziehen Sie verknüpfte Elemente nicht ein.</value>
   </data>
   <data name="CutDetection_InvalidParameters" xml:space="preserve">
     <value>Geben Sie einen Schwellenwert von 0,01 bis 1 und einen positiven Mindestabstand ein.</value>
@@ -4180,7 +4186,7 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
     <value>Klicken Sie mit der rechten Maustaste auf ein Videoelement und wählen Sie „Schnitte erkennen“.</value>
   </data>
   <data name="CutDetection_ShortSegment" xml:space="preserve">
-    <value>Ein erkannter Schnitt würde in einem gruppierten Element ein Segment erzeugen, das kürzer als ein Frame ist. Passen Sie die Einstellungen an oder deaktivieren Sie die Gruppenbearbeitung.</value>
+    <value>Ein erkannter Schnitt würde in einem verknüpften Element ein Segment erzeugen, das kürzer als ein Frame ist. Passen Sie die Einstellungen an oder beziehen Sie verknüpfte Elemente nicht ein.</value>
   </data>
   <data name="CutDetection_Applying" xml:space="preserve">
     <value>Wird geteilt…</value>

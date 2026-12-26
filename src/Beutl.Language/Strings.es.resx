@@ -317,8 +317,8 @@
   <data name="SelectElementsAtPosition" xml:space="preserve">
     <value>Elementos en esta posición (todas las capas)</value>
   </data>
-  <data name="SelectGroupElements" xml:space="preserve">
-    <value>Elementos del mismo grupo</value>
+  <data name="SelectLinkedElements" xml:space="preserve">
+    <value>Elementos vinculados</value>
   </data>
   <data name="InvertSelection" xml:space="preserve">
     <value>Invertir selección</value>
@@ -1063,6 +1063,12 @@
   </data>
   <data name="UngroupSelectedElements" xml:space="preserve">
     <value>Desagrupar elementos seleccionados</value>
+  </data>
+  <data name="LinkSelectedElements" xml:space="preserve">
+    <value>Vincular elementos seleccionados</value>
+  </data>
+  <data name="UnlinkSelectedElements" xml:space="preserve">
+    <value>Desvincular elementos seleccionados</value>
   </data>
   <data name="Agree" xml:space="preserve">
     <value>Aceptar</value>
@@ -3605,13 +3611,13 @@ cuando el registro del historial está activado.</value>
     <value>Silencio de audio</value>
   </data>
   <data name="VersionChange_GroupAdded" xml:space="preserve">
-    <value>Se añadió un grupo</value>
+    <value>Se vincularon elementos</value>
   </data>
   <data name="VersionChange_GroupRemoved" xml:space="preserve">
-    <value>Se eliminó un grupo</value>
+    <value>Se desvincularon elementos</value>
   </data>
   <data name="VersionChange_GroupChanged" xml:space="preserve">
-    <value>Se cambió un grupo</value>
+    <value>Se cambiaron los elementos vinculados</value>
   </data>
   <data name="VersionChange_ElementExcludedFormat" xml:space="preserve">
     <value>Se quitó {0} de la escena</value>
@@ -4091,7 +4097,7 @@ cuando el registro del historial está activado.</value>
     <value>Eliminar y cerrar huecos</value>
   </data>
   <data name="SilenceSplit_Linked" xml:space="preserve">
-    <value>Incluir elementos agrupados</value>
+    <value>Incluir elementos vinculados</value>
   </data>
   <data name="SilenceSplit_Apply" xml:space="preserve">
     <value>Aplicar a todo el clip</value>
@@ -4109,7 +4115,7 @@ cuando el registro del historial está activado.</value>
     <value>La escena ha cambiado. Actualiza el análisis antes de aplicar.</value>
   </data>
   <data name="SilenceSplit_LockedLinked" xml:space="preserve">
-    <value>Un elemento agrupado está bloqueado. Desbloquéalo o desactiva la edición agrupada.</value>
+    <value>Un elemento vinculado está bloqueado. Desbloquéalo o no incluyas los elementos vinculados.</value>
   </data>
   <data name="SilenceSplit_InvalidParameters" xml:space="preserve">
     <value>Introduce un umbral entre −120 y 0 dB, una duración mínima positiva y un margen no negativo.</value>
@@ -4118,7 +4124,7 @@ cuando el registro del historial está activado.</value>
     <value>Haz clic derecho en un elemento de audio y elige «Dividir automáticamente por silencio».</value>
   </data>
   <data name="SilenceSplit_ShortSegment" xml:space="preserve">
-    <value>Un corte detectado crearía un segmento de menos de un fotograma en un clip agrupado. Ajusta los parámetros de silencio o desactiva la edición agrupada.</value>
+    <value>Un corte detectado crearía un segmento de menos de un fotograma en un elemento vinculado. Ajusta los parámetros de silencio o no incluyas los elementos vinculados.</value>
   </data>
   <data name="SilenceSplit_Preparing" xml:space="preserve">
     <value>Preparando clips…</value>
@@ -4145,7 +4151,7 @@ cuando el registro del historial está activado.</value>
     <value>Intervalo mínimo (ms)</value>
   </data>
   <data name="CutDetection_Linked" xml:space="preserve">
-    <value>Incluir elementos agrupados</value>
+    <value>Incluir elementos vinculados</value>
   </data>
   <data name="CutDetection_Split" xml:space="preserve">
     <value>Dividir</value>
@@ -4169,7 +4175,7 @@ cuando el registro del historial está activado.</value>
     <value>La escena ha cambiado. Actualiza el análisis antes de aplicar.</value>
   </data>
   <data name="CutDetection_LockedLinked" xml:space="preserve">
-    <value>Un elemento agrupado está bloqueado. Desbloquéalo o desactiva la edición agrupada.</value>
+    <value>Un elemento vinculado está bloqueado. Desbloquéalo o no incluyas los elementos vinculados.</value>
   </data>
   <data name="CutDetection_InvalidParameters" xml:space="preserve">
     <value>Introduce un umbral entre 0,01 y 1 y un intervalo mínimo positivo.</value>
@@ -4178,7 +4184,7 @@ cuando el registro del historial está activado.</value>
     <value>Haz clic derecho en un elemento de vídeo y elige «Detectar cortes».</value>
   </data>
   <data name="CutDetection_ShortSegment" xml:space="preserve">
-    <value>Un corte detectado crearía un segmento de menos de un fotograma en un clip agrupado. Ajusta la configuración o desactiva la edición agrupada.</value>
+    <value>Un corte detectado crearía un segmento de menos de un fotograma en un elemento vinculado. Ajusta la configuración o no incluyas los elementos vinculados.</value>
   </data>
   <data name="CutDetection_Applying" xml:space="preserve">
     <value>Dividiendo…</value>

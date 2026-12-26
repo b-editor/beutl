@@ -20,102 +20,111 @@ internal sealed class LayerMoveService : ILayerMoveService
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(directElements);
-        if (oldLayer == newLayer) return LayerMovePlan.Noop;
+
+        // A layer with groups on it takes the layers that they hold along, so a drop on one of those moves nothing.
+        var move = new Move(oldLayer, GetLastCarriedLayer(scene, oldLayer), newLayer);
+        if (newLayer >= move.First && newLayer <= move.Last) return LayerMovePlan.Noop;
 
         // A layer move rewrites the ZIndex of the source layer and everything it
         // shifts past; refuse the whole move if any locked layer or clip sits there,
         // otherwise locked content moves indirectly.
-        if (AnyLockedInMoveRange(scene, oldLayer, newLayer)) return LayerMovePlan.Noop;
+        if (AnyLockedInMoveRange(scene, move)) return LayerMovePlan.Noop;
 
         // Snapshot the shift-range before mutating, against the pre-write state.
-        var shifted = new List<Element>();
-        foreach (Element child in scene.Children)
+        Element[] shifted =
+        [
+            .. scene.Children.Where(child => child.ZIndex.Value != oldLayer && move.GetNewLayer(child.ZIndex.Value) != child.ZIndex.Value)
+        ];
+        (GroupElement Group, int Layers, bool Fits)[] groups =
+        [
+            .. scene.GroupElements.Where(group => group.CanResize)
+                .Select(group => (group, move.GetHeldLayers(group), group.Fits(group.GetMembers(scene))))
+        ];
+
+        int landing = move.GetNewLayer(oldLayer);
+        foreach (Element e in directElements)
         {
-            if (InShiftRange(child.ZIndex.Value, oldLayer, newLayer))
-            {
-                shifted.Add(child);
-            }
+            e.ZIndex.Value = landing;
+        }
+        foreach (Element e in shifted)
+        {
+            e.ZIndex.Value = move.GetNewLayer(e.ZIndex.Value);
         }
 
         // TimelineLayer's ZIndex writes must land in the SAME transaction as the
         // Element writes, or Undo desyncs the header model and the stray writes
-        // leak into the next history entry. Snapshot first, like the pass above.
-        var directLayers = new List<TimelineLayer>();
-        var shiftedLayers = new List<TimelineLayer>();
-        foreach (TimelineLayer layer in scene.Layers)
+        // leak into the next history entry.
+        foreach (TimelineLayer layer in scene.Layers.ToArray())
         {
-            if (layer.ZIndex.Value == oldLayer)
-            {
-                directLayers.Add(layer);
-            }
-            else if (InShiftRange(layer.ZIndex.Value, oldLayer, newLayer))
-            {
-                shiftedLayers.Add(layer);
-            }
-        }
-
-        int shiftDelta = oldLayer < newLayer ? -1 : 1;
-        foreach (Element e in directElements)
-        {
-            e.ZIndex.Value = newLayer;
-        }
-        foreach (Element e in shifted)
-        {
-            e.ZIndex.Value += shiftDelta;
-        }
-
-        foreach (TimelineLayer layer in directLayers)
-        {
-            layer.ZIndex.Value = newLayer;
-        }
-        foreach (TimelineLayer layer in shiftedLayers)
-        {
-            layer.ZIndex.Value += shiftDelta;
+            layer.ZIndex.Value = move.GetNewLayer(layer.ZIndex.Value);
         }
 
         // A layer reference follows the same permutation as the layer it names, including references
         // on clips outside the moved range. Keep these writes in the layer move's undo transaction.
         foreach (Element element in scene.Children)
         {
-            if (element.MatteSourceKind.Value != MatteSourceKind.Layer
-                || element.MatteSourceZIndex.Value is not { } source) continue;
-            if (source == oldLayer)
-                element.MatteSourceZIndex.Value = newLayer;
-            else if (InShiftRange(source, oldLayer, newLayer))
-                element.MatteSourceZIndex.Value = source + shiftDelta;
+            if (element.MatteSourceKind.Value == MatteSourceKind.Layer && element.MatteSourceZIndex.Value is { } source)
+                element.MatteSourceZIndex.Value = move.GetNewLayer(source);
+        }
+
+        // From the last layer up, so that a group comes after the groups in it.
+        foreach ((GroupElement group, int layers, bool fits) in groups.OrderByDescending(item => item.Group.Layer))
+        {
+            if (layers != Math.Max(group.Portal.Count.Value, 0)) group.Portal.Count.Value = layers;
+            if (fits && group.GetMembers(scene) is var members && !group.Fits(members))
+                group.Portal.Count.Value = (int)(group.GetContentEnd(members) - group.Layer);
         }
 
         _historyManager.Commit(CommandNames.MoveLayer);
-        return new LayerMovePlan(oldLayer, newLayer, directElements, shifted);
+        return new LayerMovePlan(oldLayer, landing, directElements, shifted);
     }
 
-    private static bool AnyLockedInMoveRange(Scene scene, int oldLayer, int newLayer)
+    private static int GetLastCarriedLayer(Scene scene, int layer)
     {
-        foreach (Element child in scene.Children)
+        int lastUsed = scene.GetFirstFreeLayer() - 1;
+        int last = layer;
+        for (int current = layer; current <= last; current++)
         {
-            if ((child.ZIndex.Value == oldLayer || InShiftRange(child.ZIndex.Value, oldLayer, newLayer))
-                && scene.IsElementLocked(child))
+            foreach (GroupElement group in scene.GroupElements)
             {
-                return true;
+                if (group.Layer == current) last = (int)Math.Max(last, Math.Min(group.LastLayer, lastUsed));
             }
         }
 
-        foreach (TimelineLayer layer in scene.Layers)
-        {
-            if (layer.IsLocked.Value
-                && (layer.ZIndex.Value == oldLayer || InShiftRange(layer.ZIndex.Value, oldLayer, newLayer)))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return last;
     }
 
-    // A ZIndex shifts when it lies between old and new layer, inclusive of the
-    // new layer (the slot the moved layer vacates).
-    private static bool InShiftRange(int zIndex, int oldLayer, int newLayer)
-        => oldLayer < newLayer
-            ? zIndex > oldLayer && zIndex <= newLayer
-            : zIndex < oldLayer && zIndex >= newLayer;
+    private static bool AnyLockedInMoveRange(Scene scene, Move move)
+        => scene.Children.Any(child => move.GetNewLayer(child.ZIndex.Value) != child.ZIndex.Value && scene.IsElementLocked(child))
+           || scene.Layers.Any(layer => move.GetNewLayer(layer.ZIndex.Value) != layer.ZIndex.Value && layer.IsLocked.Value)
+           // A locked group keeps its layers: one more would come in between them.
+           || scene.GroupElements.Any(group =>
+               scene.IsElementLocked(group.Element) && move.GetHeldLayers(group) != Math.Max(group.Portal.Count.Value, 0));
+
+    // The layers First to Last go to where Target is, and the layers they pass take their place.
+    private readonly record struct Move(int First, int Last, int Target)
+    {
+        private int Count => Last - First + 1;
+
+        public int GetNewLayer(int layer)
+        {
+            if (layer >= First && layer <= Last) return layer + (Target < First ? Target - First : Target - Last);
+            if (layer >= Target && layer < First) return layer + Count;
+            return layer > Last && layer <= Target ? layer - Count : layer;
+        }
+
+        // How many layers the group holds afterwards: the moved ones when they stay among its layers or are dropped between
+        // them, not when they are dropped above the first or below the last.
+        public int GetHeldLayers(GroupElement group)
+        {
+            if (group.Layer >= First && group.Layer <= Last) return Math.Max(group.Portal.Count.Value, 0);
+
+            bool held = First > group.Layer && Last <= group.LastLayer;
+            long last = group.LastLayer;
+            if (last >= First && last <= Last) last = First - 1;
+            long newLast = last <= int.MaxValue ? GetNewLayer((int)last) : last;
+            if (held && Target > group.Layer && Target <= group.LastLayer) newLast = Math.Max(newLast, GetNewLayer(Last));
+            return (int)Math.Clamp(newLast - GetNewLayer(group.Layer), 0, int.MaxValue);
+        }
+    }
 }

@@ -129,16 +129,18 @@ public sealed partial class ElementView : UserControl
         bool editable = viewModel.IsEditable.Value;
         change2OriginalDuration.IsEnabled = editable && viewModel.HasOriginalDuration();
         splitByCurrent.IsEnabled = editable && viewModel.Model.Range.Contains(viewModel.Timeline.EditorContext.GetRequiredService<IEditorClock>().CurrentTime.Value);
-        // Not gated by `editable`: Group/Ungroup act on the selection's editable
-        // members, so they stay valid from a locked clip's menu when other
-        // selected clips are editable. CanGroup/CanUngroup already filter.
-        groupSelectedElements.IsEnabled = viewModel.CanGroupSelectedElements();
-        ungroupSelectedElements.IsEnabled = viewModel.CanUngroupSelectedElements();
-        var toggleGroupAction = TimelineTabExtension.GetGroupToggleAction(viewModel.Timeline);
-        KeyGesture? toggleGroupGesture = GetCommandGestureExtension.GetKeyGesture(
+        // Not gated by `editable`: these act on the selection's editable members, so they
+        // stay valid from a locked element's menu when other selected elements are editable.
+        // The checks already filter.
+        groupSelectedElements.IsEnabled = viewModel.Timeline.CanGroupSelection();
+        ungroupSelectedElements.IsEnabled = viewModel.Timeline.CanUngroupSelection();
+        linkSelectedElements.IsEnabled = viewModel.CanGroupSelectedElements();
+        unlinkSelectedElements.IsEnabled = viewModel.CanUngroupSelectedElements();
+        var toggleLinkAction = TimelineTabExtension.GetGroupToggleAction(viewModel.Timeline);
+        KeyGesture? toggleLinkGesture = GetCommandGestureExtension.GetKeyGesture(
             typeof(TimelineTabExtension), TimelineTabExtension.ToggleGroupCommandId);
-        groupSelectedElements.InputGesture = toggleGroupAction is { IsUngroup: false } ? toggleGroupGesture : null;
-        ungroupSelectedElements.InputGesture = toggleGroupAction is { IsUngroup: true } ? toggleGroupGesture : null;
+        linkSelectedElements.InputGesture = toggleLinkAction is { IsUngroup: false } ? toggleLinkGesture : null;
+        unlinkSelectedElements.InputGesture = toggleLinkAction is { IsUngroup: true } ? toggleLinkGesture : null;
         split.IsEnabled = editable;
         // A clip with nothing for an analysis to read hides it rather than showing it disabled. A clip
         // that only cannot be edited keeps the item visible and disabled, like the other actions.
@@ -550,6 +552,12 @@ public sealed partial class ElementView : UserControl
         textBox.Focus();
     }
 
+    private void GroupSelection_Click(object? sender, RoutedEventArgs e)
+        => (DataContext as ElementViewModel)?.Timeline.GroupSelection();
+
+    private void UngroupSelection_Click(object? sender, RoutedEventArgs e)
+        => (DataContext as ElementViewModel)?.Timeline.UngroupSelection();
+
     private void SaveAsTemplate_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not ElementViewModel viewModel) return;
@@ -642,7 +650,7 @@ public sealed partial class ElementView : UserControl
     // them, and the slip service drops them itself.
     private static Element[] CollectTrimMembers(ElementViewModel viewModel)
     {
-        var members = viewModel.GetGroupOrSelectedModels().ToList();
+        var members = viewModel.GetLinkedOrSelectedModels().ToList();
         if (!members.Contains(viewModel.Model))
         {
             members.Add(viewModel.Model);

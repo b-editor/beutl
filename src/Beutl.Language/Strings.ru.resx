@@ -368,8 +368,8 @@
   <data name="SelectElementsAtPosition" xml:space="preserve">
     <value>Элементы в этой позиции (все слои)</value>
   </data>
-  <data name="SelectGroupElements" xml:space="preserve">
-    <value>Элементы в той же группе</value>
+  <data name="SelectLinkedElements" xml:space="preserve">
+    <value>Связанные элементы</value>
   </data>
   <data name="InvertSelection" xml:space="preserve">
     <value>Инвертировать выделение</value>
@@ -1138,6 +1138,12 @@
   </data>
   <data name="UngroupSelectedElements" xml:space="preserve">
     <value>Разгруппировать выбранные элементы</value>
+  </data>
+  <data name="LinkSelectedElements" xml:space="preserve">
+    <value>Связать выбранные элементы</value>
+  </data>
+  <data name="UnlinkSelectedElements" xml:space="preserve">
+    <value>Разорвать связь выбранных элементов</value>
   </data>
   <data name="Agree" xml:space="preserve">
     <value>Согласен</value>
@@ -2943,13 +2949,13 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Отключение звука</value>
   </data>
   <data name="VersionChange_GroupAdded" xml:space="preserve">
-    <value>Добавлена группа</value>
+    <value>Элементы связаны</value>
   </data>
   <data name="VersionChange_GroupRemoved" xml:space="preserve">
-    <value>Удалена группа</value>
+    <value>Связь элементов разорвана</value>
   </data>
   <data name="VersionChange_GroupChanged" xml:space="preserve">
-    <value>Изменена группа</value>
+    <value>Изменены связанные элементы</value>
   </data>
   <data name="VersionChange_ElementExcludedFormat" xml:space="preserve">
     <value>Убрано из сцены: {0}</value>
@@ -4093,7 +4099,7 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Удалить тишину и сомкнуть</value>
   </data>
   <data name="SilenceSplit_Linked" xml:space="preserve">
-    <value>Включая сгруппированные элементы</value>
+    <value>Включая связанные элементы</value>
   </data>
   <data name="SilenceSplit_Apply" xml:space="preserve">
     <value>Применить ко всему элементу</value>
@@ -4111,7 +4117,7 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Сцена изменилась. Обновите анализ перед применением.</value>
   </data>
   <data name="SilenceSplit_LockedLinked" xml:space="preserve">
-    <value>Сгруппированный элемент заблокирован. Разблокируйте его или отключите групповое редактирование.</value>
+    <value>Связанный элемент заблокирован. Разблокируйте его или не включайте связанные элементы.</value>
   </data>
   <data name="SilenceSplit_InvalidParameters" xml:space="preserve">
     <value>Введите порог от −120 до 0 дБ, положительную минимальную длительность и неотрицательный запас.</value>
@@ -4120,7 +4126,7 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Щёлкните аудиоэлемент правой кнопкой мыши и выберите «Автоматическое разделение по тишине».</value>
   </data>
   <data name="SilenceSplit_ShortSegment" xml:space="preserve">
-    <value>Найденный разрез создал бы в сгруппированном элементе фрагмент короче одного кадра. Измените настройки тишины или отключите групповое редактирование.</value>
+    <value>Найденный разрез создал бы в связанном элементе фрагмент короче одного кадра. Измените настройки тишины или не включайте связанные элементы.</value>
   </data>
   <data name="SilenceSplit_Preparing" xml:space="preserve">
     <value>Подготовка элементов…</value>
@@ -4147,7 +4153,7 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Минимальный интервал (мс)</value>
   </data>
   <data name="CutDetection_Linked" xml:space="preserve">
-    <value>Включая сгруппированные элементы</value>
+    <value>Включая связанные элементы</value>
   </data>
   <data name="CutDetection_Split" xml:space="preserve">
     <value>Разделить</value>
@@ -4171,7 +4177,7 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Сцена изменилась. Обновите анализ перед применением.</value>
   </data>
   <data name="CutDetection_LockedLinked" xml:space="preserve">
-    <value>Сгруппированный элемент заблокирован. Разблокируйте его или отключите групповое редактирование.</value>
+    <value>Связанный элемент заблокирован. Разблокируйте его или не включайте связанные элементы.</value>
   </data>
   <data name="CutDetection_InvalidParameters" xml:space="preserve">
     <value>Введите порог от 0,01 до 1 и положительный минимальный интервал.</value>
@@ -4180,7 +4186,7 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Щёлкните видеоэлемент правой кнопкой мыши и выберите «Найти склейки».</value>
   </data>
   <data name="CutDetection_ShortSegment" xml:space="preserve">
-    <value>Найденный разрез создал бы в сгруппированном элементе фрагмент короче одного кадра. Измените настройки или отключите групповое редактирование.</value>
+    <value>Найденный разрез создал бы в связанном элементе фрагмент короче одного кадра. Измените настройки или не включайте связанные элементы.</value>
   </data>
   <data name="CutDetection_Applying" xml:space="preserve">
     <value>Разделение…</value>

@@ -163,13 +163,14 @@ public sealed partial class ElementViewModel : IDisposable
             })
             .AddTo(_disposables);
 
-        // The user's locks: the element's own or its TimelineLayer's.
+        // The user's locks: the element's own, its TimelineLayer's, or that of a group that holds it.
         IsLockedByUser = IsLocked
             .CombineLatest(
                 LayerHeader.Select(h => h is null
                     ? Observable.Return(false)
                     : h.IsLocked).Switch(),
-                (el, layer) => el || layer)
+                ElementEditability.ObserveLockedGroups(element, Scene),
+                (el, layer, group) => el || layer || group)
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
 
@@ -430,6 +431,11 @@ public sealed partial class ElementViewModel : IDisposable
 
     // The same clips, for what only reads them: a clip that is not on screen has no view model until it needs one.
     internal Element[] GetGroupOrSelectedModels()
+        => DuplicateHelper.FindTargets(
+            Scene, Timeline.SelectedElements.Select(item => item.Model.Id.Value), Model.Id.Value);
+
+    // The elements a trim acts on. The bar of a group changes its own time alone, not that of what is in it.
+    internal Element[] GetLinkedOrSelectedModels()
         => DuplicateHelper.FindWithGroupSiblings(
             Scene, Timeline.SelectedElements.Select(item => item.Model.Id.Value), Model.Id.Value);
 
@@ -707,7 +713,7 @@ public sealed partial class ElementViewModel : IDisposable
 
     public void SplitAt(MediaTime timeSpan)
     {
-        SplitCore([Model], timeSpan);
+        SplitCore([.. Scene.IncludeGroupContents([Model])], timeSpan);
     }
 
     private void OnSplit(MediaTime timeSpan)

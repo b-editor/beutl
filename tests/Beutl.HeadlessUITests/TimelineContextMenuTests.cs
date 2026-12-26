@@ -43,7 +43,8 @@ public sealed class TimelineContextMenuTests
             Strings.Split, Strings.SplitByCurrentFrame, null,
             Strings.Cut, Strings.Copy, Strings.Duplicate, Strings.Delete, Strings.RenameMenu, Strings.ChangeToOriginalLength,
             Strings.AddMarker, Strings.Follow, null,
-            Strings.BulkSelection, Strings.GroupSelectedElements, Strings.UngroupSelectedElements, null,
+            Strings.BulkSelection, Strings.GroupSelectedElements, Strings.UngroupSelectedElements,
+            Strings.LinkSelectedElements, Strings.UnlinkSelectedElements, null,
             Strings.ChangeColor, Strings.DisableThumbnails, null,
             Strings.TrackMatte, GraphicsStrings.ClipTransition, null,
             Strings.SaveAsTemplateMenu, AgentStrings.SendToAgent, null,
@@ -53,8 +54,11 @@ public sealed class TimelineContextMenuTests
         Assert.That(duplicate.InputGesture, Is.EqualTo(new KeyGesture(Key.D, KeyGestureHelper.GetCommandModifier())));
         Assert.That(FindItem(menu, Strings.EstimateBpmMenu).IsVisible, Is.False,
             "A clip with no audio has no tempo to estimate.");
-        Assert.That(FindItem(menu, Strings.GroupSelectedElements).InputGesture, Is.Null);
-        Assert.That(FindItem(menu, Strings.UngroupSelectedElements).InputGesture, Is.Null);
+        Assert.That(FindItem(menu, Strings.GroupSelectedElements).InputGesture,
+            Is.EqualTo(new KeyGesture(Key.G, KeyGestureHelper.GetCommandModifier())));
+        Assert.That(FindItem(menu, Strings.UngroupSelectedElements).IsEffectivelyEnabled, Is.False);
+        Assert.That(FindItem(menu, Strings.LinkSelectedElements).InputGesture, Is.Null);
+        Assert.That(FindItem(menu, Strings.UnlinkSelectedElements).InputGesture, Is.Null);
         var original = host.Scene.Children.Single();
         Assert.That(host.Model.SelectedElements.Single().Model, Is.SameAs(original));
         Assert.That(duplicate.IsEffectivelyEnabled, Is.True);
@@ -214,7 +218,7 @@ public sealed class TimelineContextMenuTests
     }
 
     [AvaloniaTest]
-    public async Task The_group_shortcut_labels_the_action_it_runs_for_a_mixed_selection()
+    public async Task The_link_shortcut_labels_the_action_it_runs_for_a_mixed_selection()
     {
         using TimelineTestHost host = await CreateHostAsync(clipCount: 3);
         var clips = host.Model.AllElements();
@@ -225,31 +229,31 @@ public sealed class TimelineContextMenuTests
 
         var border = host.View.GetVisualDescendants().OfType<ElementView>()
             .Single(view => ReferenceEquals(view.DataContext, clips[2])).FindControl<Border>("border")!;
-        FAMenuFlyout menu = OpenMenu(border, "toggle-group-mixed");
-        FAMenuFlyoutItem group = FindItem(menu, Strings.GroupSelectedElements);
-        FAMenuFlyoutItem ungroup = FindItem(menu, Strings.UngroupSelectedElements);
-        var gesture = new KeyGesture(Key.G, KeyGestureHelper.GetCommandModifier());
+        FAMenuFlyout menu = OpenMenu(border, "toggle-link-mixed");
+        FAMenuFlyoutItem link = FindItem(menu, Strings.LinkSelectedElements);
+        FAMenuFlyoutItem unlink = FindItem(menu, Strings.UnlinkSelectedElements);
+        var gesture = new KeyGesture(Key.L, KeyGestureHelper.GetCommandModifier());
         Assert.Multiple(() =>
         {
-            Assert.That(group.IsEffectivelyEnabled, Is.True);
-            Assert.That(ungroup.IsEffectivelyEnabled, Is.True);
-            Assert.That(group.InputGesture, Is.Null);
-            Assert.That(ungroup.InputGesture, Is.EqualTo(gesture));
+            Assert.That(link.IsEffectivelyEnabled, Is.True);
+            Assert.That(unlink.IsEffectivelyEnabled, Is.True);
+            Assert.That(link.InputGesture, Is.Null);
+            Assert.That(unlink.InputGesture, Is.EqualTo(gesture));
         });
 
         menu.Hide();
         TestShell.MainViewModel.ContextCommandManager!.Attach(host.View, TimelineTabExtension.Instance);
         Assert.That(host.View.Focus(), Is.True);
-        host.Window.KeyPress(Key.G, TimelineTestHost.CommandModifier, PhysicalKey.G, null);
-        host.Window.KeyRelease(Key.G, TimelineTestHost.CommandModifier, PhysicalKey.G, null);
+        host.Window.KeyPress(Key.L, TimelineTestHost.CommandModifier, PhysicalKey.L, null);
+        host.Window.KeyRelease(Key.L, TimelineTestHost.CommandModifier, PhysicalKey.L, null);
         HeadlessTestHelpers.Render(3);
         Assert.That(host.Scene.Groups, Is.Empty);
 
-        OpenMenu(border, "toggle-group-ungrouped");
+        OpenMenu(border, "toggle-link-unlinked");
         Assert.Multiple(() =>
         {
-            Assert.That(group.InputGesture, Is.EqualTo(gesture));
-            Assert.That(ungroup.InputGesture, Is.Null);
+            Assert.That(link.InputGesture, Is.EqualTo(gesture));
+            Assert.That(unlink.InputGesture, Is.Null);
         });
     }
 

@@ -19,7 +19,7 @@ internal static class TimelineSelectionMenu
             GetCommandGestureExtension.GetKeyGesture(typeof(TimelineTabExtension), "timeline.selectAll");
         menu.Items.Add(new FAMenuFlyoutSeparator());
 
-        AddSelection(Strings.SelectGroupElements, SelectionKind.Group).IsEnabled = timeline.CanSelectGroup(reference);
+        AddSelection(Strings.SelectLinkedElements, SelectionKind.Group).IsEnabled = timeline.CanSelectGroup(reference);
         AddSelection(Strings.SelectLayerElements, SelectionKind.Layer);
         AddSelection(Strings.SelectElementsAtPosition, SelectionKind.AtPosition);
         menu.Items.Add(new FAMenuFlyoutSeparator());

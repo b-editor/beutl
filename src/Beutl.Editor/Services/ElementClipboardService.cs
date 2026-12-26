@@ -123,7 +123,9 @@ internal sealed class ElementClipboardService : IElementClipboardService
         editable = editable.Where(e => !scene.IsElementLocked(e)).ToArray();
         if (editable.Length == 0) return true;
 
+        GroupBoxKeeper? boxes = GroupBoxKeeper.Capture(scene, editable);
         RippleHelper.RemoveAndShiftAfter(scene, editable, ripple, scene.RemoveChild);
+        boxes?.Apply();
 
         scene.RemoveElementsFromGroups(editable.Select(e => e.Id.Value).ToArray());
 

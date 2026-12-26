@@ -9,6 +9,7 @@ using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.JsonConverters;
 using Beutl.Logging;
+using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Beutl.Services;
@@ -228,12 +229,10 @@ public sealed partial class ElementView
             int resultLayer = anchor.ZIndex.Value;
             if (_relatedElements.Count == 1 && anchor == viewModel.Model)
             {
-                if (!viewModel.Scene.IsLayerLocked(request.ZIndex)
-                    && viewModel.Timeline.EditorContext.GetService<IElementResizeService>() is ElementResizeService resize)
+                if (!IsPlaceLocked(viewModel, request, out var placement) && placement is { } place)
                 {
-                    var placement = resize.PreviewResize(viewModel.Scene, [request], ripple: false, anchor);
-                    resultStart = placement.Range.Start;
-                    resultLayer = placement.Layer;
+                    resultStart = place.Range.Start;
+                    resultLayer = place.Layer;
                 }
             }
             else
@@ -246,6 +245,19 @@ public sealed partial class ElementView
             string? layerName = viewModel.Timeline.LayerHeaders.ElementAtOrDefault(resultLayer)?.Name.Value;
             view.ShowDragReadout(e, resultStart - anchor.Start.Value, string.Format(Strings.TimelineDrag_StartLayer,
                 view.FormatDragTime(resultStart), string.IsNullOrWhiteSpace(layerName) ? resultLayer.ToString() : layerName));
+        }
+
+        // Whether the one dragged element cannot go there, or not where it is fitted in beside what is in the way.
+        private static bool IsPlaceLocked(ElementViewModel viewModel, ElementResizeRequest request, out (TimeRange Range, int Layer)? placement)
+        {
+            placement = null;
+            Scene scene = viewModel.Scene;
+            if (scene.IsPlaceLocked(request.ZIndex, new TimeRange(request.NewStart, request.NewLength))) return true;
+            if (viewModel.Timeline.EditorContext.GetService<IElementResizeService>() is not ElementResizeService resize) return false;
+
+            var fitted = resize.PreviewResize(scene, [request], ripple: false, request.Element);
+            placement = fitted;
+            return scene.IsPlaceLocked(fitted.Layer, fitted.Range);
         }
 
         private void OnBorderPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -458,8 +470,8 @@ public sealed partial class ElementView
 
             if (!duplicate && elems.Length == 1 && pressedMoves)
             {
-                // IElementResizeService.Resize does not check the lock of the destination layer, so check it here.
-                if (viewModel.Scene.IsLayerLocked(newIndex))
+                // IElementResizeService.Resize does not check the locks of the destination, so check them here.
+                if (IsPlaceLocked(viewModel, viewModel.GetResizeRequest(ripple: false, leftEdge: false, scale, rate, addHeaders: true), out _))
                 {
                     ForceRestoreVisualToModel(relatedElements);
                     return;

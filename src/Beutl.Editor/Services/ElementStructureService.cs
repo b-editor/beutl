@@ -33,7 +33,9 @@ internal sealed class ElementStructureService : IElementStructureService
         if (editable.Length == 0) return;
 
         _historyManager.CommitPendingUnlessJoined();
+        GroupBoxKeeper? boxes = GroupBoxKeeper.Capture(scene, editable);
         RippleHelper.RemoveAndShiftAfter(scene, editable, ripple, scene.RemoveChild);
+        boxes?.Apply();
 
         scene.RemoveElementsFromGroups(editable.Select(e => e.Id.Value).ToArray());
 
@@ -48,7 +50,27 @@ internal sealed class ElementStructureService : IElementStructureService
 
         if (!targets.Any(target => !scene.IsElementLocked(target) && LeavesAFrameOnEachSide(scene, target, at)))
             return;
-        _historyManager.ExecuteInTransaction(() => SplitCore(scene, targets, at, _decoders, autoAdjustDuration: _configuration.AutoAdjustSceneDuration.Value), CommandNames.SplitElement);
+        _historyManager.ExecuteInTransaction(() =>
+        {
+            GroupElement[] fitting =
+                [.. scene.GroupElements.Where(group => group.CanResize && group.Fits(group.GetMembers(scene)))];
+            IReadOnlyList<Element> added = SplitCore(
+                scene, targets, at, _decoders, autoAdjustDuration: _configuration.AutoAdjustSceneDuration.Value);
+            FitSplitGroups(scene, fitting, added);
+        }, CommandNames.SplitElement);
+    }
+
+    // A group that ended with its content still does, and so do both halves of one that is split.
+    private static void FitSplitGroups(Scene scene, GroupElement[] fitting, IReadOnlyList<Element> added)
+    {
+        foreach (GroupElement group in scene.GroupElements.OrderByDescending(group => group.Layer))
+        {
+            bool isHalf = fitting.Contains(group)
+                          || (added.Contains(group.Element)
+                              && fitting.Any(front => front.Layer == group.Layer && front.Element.Range.End == group.Element.Start.Value));
+            if (isHalf && group.GetMembers(scene) is var members && !group.Fits(members))
+                group.Portal.Count.Value = (int)(group.GetContentEnd(members) - group.Layer);
+        }
     }
 
     // Shared by single-cut Razor and batch edits; the caller owns the history transaction.
@@ -171,7 +193,7 @@ internal sealed class ElementStructureService : IElementStructureService
             scene.Groups.Add(newGroup);
         }
 
-        _historyManager.CommitUnlessJoined(CommandNames.GroupElements);
+        _historyManager.CommitUnlessJoined(CommandNames.LinkElements);
     }
 
     public void Ungroup(Scene scene, IReadOnlyCollection<Guid> ids)
@@ -184,7 +206,7 @@ internal sealed class ElementStructureService : IElementStructureService
 
         _historyManager.CommitPendingUnlessJoined();
         scene.RemoveElementsFromGroups(ids);
-        _historyManager.CommitUnlessJoined(CommandNames.UngroupElements);
+        _historyManager.CommitUnlessJoined(CommandNames.UnlinkElements);
     }
 
     private static bool IsAnyGrouped(Scene scene, IReadOnlyCollection<Guid> ids)

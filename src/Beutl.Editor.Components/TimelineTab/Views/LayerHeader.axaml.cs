@@ -259,7 +259,7 @@ public sealed partial class LayerHeader : UserControl
         // and redo; only the clip views animate to their new rows.
         foreach (Element item in directElements)
         {
-            vm.Timeline.FindViewModelFor(item)?.AnimationRequest(newLayerNum);
+            vm.Timeline.FindViewModelFor(item)?.AnimationRequest(plan.New);
         }
 
         foreach (Element shifted in plan.ShiftedElements)

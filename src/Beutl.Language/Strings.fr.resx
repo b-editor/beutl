@@ -368,8 +368,8 @@
   <data name="SelectElementsAtPosition" xml:space="preserve">
     <value>Éléments à cette position (tous les calques)</value>
   </data>
-  <data name="SelectGroupElements" xml:space="preserve">
-    <value>Éléments du même groupe</value>
+  <data name="SelectLinkedElements" xml:space="preserve">
+    <value>Éléments liés</value>
   </data>
   <data name="InvertSelection" xml:space="preserve">
     <value>Inverser la sélection</value>
@@ -1138,6 +1138,12 @@
   </data>
   <data name="UngroupSelectedElements" xml:space="preserve">
     <value>Dissocier les éléments sélectionnés</value>
+  </data>
+  <data name="LinkSelectedElements" xml:space="preserve">
+    <value>Lier les éléments sélectionnés</value>
+  </data>
+  <data name="UnlinkSelectedElements" xml:space="preserve">
+    <value>Délier les éléments sélectionnés</value>
   </data>
   <data name="Agree" xml:space="preserve">
     <value>Accepter</value>
@@ -2943,13 +2949,13 @@ Résolvez les conflits avec un outil Git externe avant de modifier. Le projet ri
     <value>Sourdine audio</value>
   </data>
   <data name="VersionChange_GroupAdded" xml:space="preserve">
-    <value>Groupe ajouté</value>
+    <value>Éléments liés</value>
   </data>
   <data name="VersionChange_GroupRemoved" xml:space="preserve">
-    <value>Groupe supprimé</value>
+    <value>Éléments déliés</value>
   </data>
   <data name="VersionChange_GroupChanged" xml:space="preserve">
-    <value>Groupe modifié</value>
+    <value>Éléments liés modifiés</value>
   </data>
   <data name="VersionChange_ElementExcludedFormat" xml:space="preserve">
     <value>{0} retiré de la scène</value>
@@ -4093,7 +4099,7 @@ lorsque l'enregistrement de l'historique est activé.</value>
     <value>Supprimer les silences et fermer les trous (ripple)</value>
   </data>
   <data name="SilenceSplit_Linked" xml:space="preserve">
-    <value>Inclure les éléments groupés</value>
+    <value>Inclure les éléments liés</value>
   </data>
   <data name="SilenceSplit_Apply" xml:space="preserve">
     <value>Appliquer à l'élément entier</value>
@@ -4111,7 +4117,7 @@ lorsque l'enregistrement de l'historique est activé.</value>
     <value>La scène a changé. Actualisez l'analyse avant d'appliquer.</value>
   </data>
   <data name="SilenceSplit_LockedLinked" xml:space="preserve">
-    <value>Un élément groupé est verrouillé. Déverrouillez-le ou désactivez la modification groupée.</value>
+    <value>Un élément lié est verrouillé. Déverrouillez-le ou n'incluez pas les éléments liés.</value>
   </data>
   <data name="SilenceSplit_InvalidParameters" xml:space="preserve">
     <value>Saisissez un seuil de −120 à 0 dB, une durée minimale positive et une marge non négative.</value>
@@ -4120,7 +4126,7 @@ lorsque l'enregistrement de l'historique est activé.</value>
     <value>Faites un clic droit sur un élément audio et choisissez Division automatique par silence.</value>
   </data>
   <data name="SilenceSplit_ShortSegment" xml:space="preserve">
-    <value>Une coupure détectée créerait un segment plus court qu'une image dans un élément groupé. Ajustez les paramètres de silence ou désactivez la modification groupée.</value>
+    <value>Une coupure détectée créerait un segment plus court qu'une image dans un élément lié. Ajustez les paramètres de silence ou n'incluez pas les éléments liés.</value>
   </data>
   <data name="SilenceSplit_Preparing" xml:space="preserve">
     <value>Préparation des éléments…</value>
@@ -4147,7 +4153,7 @@ lorsque l'enregistrement de l'historique est activé.</value>
     <value>Intervalle minimal (ms)</value>
   </data>
   <data name="CutDetection_Linked" xml:space="preserve">
-    <value>Inclure les éléments groupés</value>
+    <value>Inclure les éléments liés</value>
   </data>
   <data name="CutDetection_Split" xml:space="preserve">
     <value>Diviser</value>
@@ -4171,7 +4177,7 @@ lorsque l'enregistrement de l'historique est activé.</value>
     <value>La scène a changé. Actualisez l'analyse avant d'appliquer.</value>
   </data>
   <data name="CutDetection_LockedLinked" xml:space="preserve">
-    <value>Un élément groupé est verrouillé. Déverrouillez-le ou désactivez la modification groupée.</value>
+    <value>Un élément lié est verrouillé. Déverrouillez-le ou n'incluez pas les éléments liés.</value>
   </data>
   <data name="CutDetection_InvalidParameters" xml:space="preserve">
     <value>Saisissez un seuil de 0,01 à 1 et un intervalle minimal positif.</value>
@@ -4180,7 +4186,7 @@ lorsque l'enregistrement de l'historique est activé.</value>
     <value>Faites un clic droit sur un élément vidéo et choisissez Détecter les coupures.</value>
   </data>
   <data name="CutDetection_ShortSegment" xml:space="preserve">
-    <value>Une coupure détectée créerait un segment plus court qu'une image dans un élément groupé. Ajustez les paramètres ou désactivez la modification groupée.</value>
+    <value>Une coupure détectée créerait un segment plus court qu'une image dans un élément lié. Ajustez les paramètres ou n'incluez pas les éléments liés.</value>
   </data>
   <data name="CutDetection_Applying" xml:space="preserve">
     <value>Division…</value>

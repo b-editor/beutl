@@ -368,8 +368,8 @@
   <data name="SelectElementsAtPosition" xml:space="preserve">
     <value>Elementi in questa posizione (tutti i livelli)</value>
   </data>
-  <data name="SelectGroupElements" xml:space="preserve">
-    <value>Elementi nello stesso gruppo</value>
+  <data name="SelectLinkedElements" xml:space="preserve">
+    <value>Elementi collegati</value>
   </data>
   <data name="InvertSelection" xml:space="preserve">
     <value>Inverti selezione</value>
@@ -1138,6 +1138,12 @@
   </data>
   <data name="UngroupSelectedElements" xml:space="preserve">
     <value>Separa elementi selezionati</value>
+  </data>
+  <data name="LinkSelectedElements" xml:space="preserve">
+    <value>Collega elementi selezionati</value>
+  </data>
+  <data name="UnlinkSelectedElements" xml:space="preserve">
+    <value>Scollega elementi selezionati</value>
   </data>
   <data name="Agree" xml:space="preserve">
     <value>Accetto</value>
@@ -2943,13 +2949,13 @@ Risolvere i conflitti con uno strumento Git esterno prima di modificare. Il prog
     <value>Disattivazione audio</value>
   </data>
   <data name="VersionChange_GroupAdded" xml:space="preserve">
-    <value>Gruppo aggiunto</value>
+    <value>Elementi collegati</value>
   </data>
   <data name="VersionChange_GroupRemoved" xml:space="preserve">
-    <value>Gruppo rimosso</value>
+    <value>Elementi scollegati</value>
   </data>
   <data name="VersionChange_GroupChanged" xml:space="preserve">
-    <value>Gruppo modificato</value>
+    <value>Elementi collegati modificati</value>
   </data>
   <data name="VersionChange_ElementExcludedFormat" xml:space="preserve">
     <value>{0} rimosso dalla scena</value>
@@ -4093,7 +4099,7 @@ quando la registrazione della cronologia è attiva.</value>
     <value>Elimina silenzio con ripple</value>
   </data>
   <data name="SilenceSplit_Linked" xml:space="preserve">
-    <value>Includi elementi raggruppati</value>
+    <value>Includi elementi collegati</value>
   </data>
   <data name="SilenceSplit_Apply" xml:space="preserve">
     <value>Applica all'intero elemento</value>
@@ -4111,7 +4117,7 @@ quando la registrazione della cronologia è attiva.</value>
     <value>La scena è cambiata. Aggiornare l'analisi prima di applicare.</value>
   </data>
   <data name="SilenceSplit_LockedLinked" xml:space="preserve">
-    <value>Un elemento raggruppato è bloccato. Sbloccarlo o disattivare la modifica raggruppata.</value>
+    <value>Un elemento collegato è bloccato. Sbloccarlo o non includere gli elementi collegati.</value>
   </data>
   <data name="SilenceSplit_InvalidParameters" xml:space="preserve">
     <value>Inserire una soglia da −120 a 0 dB, una durata minima positiva e un margine non negativo.</value>
@@ -4120,7 +4126,7 @@ quando la registrazione della cronologia è attiva.</value>
     <value>Fare clic con il pulsante destro su un elemento audio e scegliere Dividi automaticamente per silenzio.</value>
   </data>
   <data name="SilenceSplit_ShortSegment" xml:space="preserve">
-    <value>Un taglio rilevato creerebbe in un elemento raggruppato un segmento più breve di un fotogramma. Modificare le impostazioni del silenzio o disattivare la modifica raggruppata.</value>
+    <value>Un taglio rilevato creerebbe in un elemento collegato un segmento più breve di un fotogramma. Modificare le impostazioni del silenzio o non includere gli elementi collegati.</value>
   </data>
   <data name="SilenceSplit_Preparing" xml:space="preserve">
     <value>Preparazione degli elementi…</value>
@@ -4147,7 +4153,7 @@ quando la registrazione della cronologia è attiva.</value>
     <value>Intervallo minimo (ms)</value>
   </data>
   <data name="CutDetection_Linked" xml:space="preserve">
-    <value>Includi elementi raggruppati</value>
+    <value>Includi elementi collegati</value>
   </data>
   <data name="CutDetection_Split" xml:space="preserve">
     <value>Dividi</value>
@@ -4171,7 +4177,7 @@ quando la registrazione della cronologia è attiva.</value>
     <value>La scena è cambiata. Aggiornare l'analisi prima di applicare.</value>
   </data>
   <data name="CutDetection_LockedLinked" xml:space="preserve">
-    <value>Un elemento raggruppato è bloccato. Sbloccarlo o disattivare la modifica raggruppata.</value>
+    <value>Un elemento collegato è bloccato. Sbloccarlo o non includere gli elementi collegati.</value>
   </data>
   <data name="CutDetection_InvalidParameters" xml:space="preserve">
     <value>Inserire una soglia da 0.01 a 1 e un intervallo minimo positivo.</value>
@@ -4180,7 +4186,7 @@ quando la registrazione della cronologia è attiva.</value>
     <value>Fare clic con il pulsante destro su un elemento video e scegliere Rileva tagli.</value>
   </data>
   <data name="CutDetection_ShortSegment" xml:space="preserve">
-    <value>Un taglio rilevato creerebbe in un elemento raggruppato un segmento più breve di un fotogramma. Modificare le impostazioni o disattivare la modifica raggruppata.</value>
+    <value>Un taglio rilevato creerebbe in un elemento collegato un segmento più breve di un fotogramma. Modificare le impostazioni o non includere gli elementi collegati.</value>
   </data>
   <data name="CutDetection_Applying" xml:space="preserve">
     <value>Divisione in corso…</value>

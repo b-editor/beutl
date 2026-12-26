@@ -57,19 +57,21 @@ internal sealed partial class ElementResizeService
         MediaTime clamped = constraints.Clamp(delta);
         if (clamped == MediaTime.Zero || !constraints.TryGetOffsetChanges(clamped, out var changes)) return false;
 
+        // A group among the middles takes its content along. What is on another lane too moves only once, and the ends of
+        // that lane are only trimmed.
+        HashSet<Element> moving = scene.IncludeContentsWithRoom([.. lanes.SelectMany(lane => lane.Middles)], clamped);
         for (int i = 0; i < lanes.Count; i++)
         {
-            (Element front, IReadOnlyList<Element> middles, Element back) = lanes[i];
+            (Element front, _, Element back) = lanes[i];
             // Invariant per lane: front.Length + Σ middles.Length + back.Length is unchanged.
             front.Length.Value += clamped;
-            foreach (Element middle in middles)
-            {
-                middle.Start.Value += clamped;
-            }
-
             back.Start.Value += clamped;
             back.Length.Value -= clamped;
+            moving.Remove(front);
+            moving.Remove(back);
         }
+
+        foreach (Element element in moving) element.Start.Value += clamped;
         SlippableMedia.ApplyOffsetChanges(changes);
 
         _historyManager.CommitUnlessJoined(CommandNames.SlideElements);

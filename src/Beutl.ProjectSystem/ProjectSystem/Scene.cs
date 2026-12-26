@@ -73,6 +73,7 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
         {
             item.Edited += OnElementEdited;
             UpdateTransitionElement(item);
+            UpdateGroupElement(item);
             IndexElementFollower(item);
             // An Element whose start was written before it was added, such as one read from a file, the second half of a
             // split or a pasted clip, stays there and follows from there; one whose start was never set goes to its anchor.
@@ -86,6 +87,7 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
         {
             item.Edited -= OnElementEdited;
             lock (_elementIndexLock) _transitionElements.Remove(item);
+            UpdateGroupElement(item, isInScene: false);
             _markerFollowers.Remove(item);
             _beatFollowers.Remove(item);
         };
@@ -132,6 +134,7 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
     internal void UpdateElementIndex(Element element)
     {
         lock (_elementIndexLock) _elementIndex?.Update(element);
+        NotifyGroupElementChanged(element);
     }
 
     // Appending keeps the scene order of the other elements, so adding clips one by one with a placement check for
@@ -343,16 +346,33 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
         if (HistoryReplay.IsReplaying || !TryGetFollowTime(element, out MediaTime time)) return;
 
         var start = new MediaTime((long)Int128.Clamp((Int128)time.Flicks + element.FollowOffset.Value.Flicks, 0, long.MaxValue));
+        MediaTime delta = start - element.Start.Value;
+        if (delta == MediaTime.Zero) return;
+
+        // What is in a group goes along, but for what follows a marker or a beat itself, with all that is in that.
+        HashSet<Element> contents = IncludeGroupContents([element]);
+        contents.Remove(element);
+        contents.ExceptWith(IncludeGroupContents(
+            [.. contents.Where(item => item.FollowMarker.Value is not null || item.FollowBeat.Value is not null)]));
+        // The group stops where the first of it would start before zero.
+        foreach (Element item in contents)
+        {
+            if (delta < -item.Start.Value) delta = -item.Start.Value;
+        }
+
         Element? previous = _updatingFollowStart;
         _updatingFollowStart = element;
         try
         {
-            element.Start.Value = start;
+            element.Start.Value += delta;
         }
         finally
         {
             _updatingFollowStart = previous;
         }
+
+        foreach (Element item in contents)
+            item.Start.Value += delta;
     }
 
     internal void UpdateElementFollowOffset(Element element)
@@ -394,6 +414,8 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
     // What the mix is multiplied by.
     internal float MasterGain => MasterVolume.Value / 100f;
 
+    // The elements linked with each other, which are selected, moved and deleted together. GroupElements are the groups
+    // that hold others.
     [NotAutoSerialized]
     public IListProperty<ImmutableHashSet<Guid>> Groups { get; } = new ListProperty<ImmutableHashSet<Guid>> { AffectsRender = false };
 
@@ -421,21 +443,22 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
         return false;
     }
 
-    // Editor-only lock: an element cannot be edited when it or its layer is locked, or while
-    // recovery keeps its original file because part of it could not be loaded. Saving would not
-    // write such edits.
+    // Editor-only lock: an element cannot be edited when it, its layer or a group that holds it is
+    // locked, or while recovery keeps its original file because part of it could not be loaded.
+    // Saving would not write such edits.
     public bool IsElementLocked(Element element)
     {
         ArgumentNullException.ThrowIfNull(element);
         return IsElementLockedByUser(element) || element.IsRecoveryProtected;
     }
 
-    // The clip's own lock or its layer's, without recovery protection. Removing an element checks
-    // only these, so an element whose file recovery keeps can still be deleted.
+    // The element's own lock, its layer's or a group's, without recovery protection. Removing an element
+    // checks only these, so an element whose file recovery keeps can still be deleted.
     internal bool IsElementLockedByUser(Element element)
     {
         ArgumentNullException.ThrowIfNull(element);
-        return element.IsLocked.Value || IsLayerLocked(element.ZIndex.Value);
+        return element.IsLocked.Value || IsLayerLocked(element.ZIndex.Value)
+               || IsInLockedGroup(element.ZIndex.Value, element.Range);
     }
 
     // Prunes ids from every group and disbands any group left with fewer than two
