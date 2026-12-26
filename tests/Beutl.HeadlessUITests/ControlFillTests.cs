@@ -59,6 +59,8 @@ public sealed class ControlFillTests
             foreach ((string key, string brush) in ControlFillResources.Brushes)
             {
                 Assert.That(tools.Resources.TryGetResource(key, ThemeVariant.Dark, out object? actual), Is.True, key);
+                // The fills take the brushes of the running app, which is that of the tests here.
+                Assert.That(tools.TryGetResource(brush, ThemeVariant.Dark, out _), Is.True, brush);
                 Application.Current!.TryGetResource(brush, ThemeVariant.Dark, out object? expected);
                 Assert.That(actual, Is.SameAs(expected), key);
             }
