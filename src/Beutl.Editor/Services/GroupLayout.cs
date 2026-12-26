@@ -129,7 +129,7 @@ internal sealed class GroupLayout
             TimeRange range = drag?.GetShownRange(element) ?? element.Range;
             IEnumerable<TimeRange> covered = groups
                 .Where(group => !groups.Any(inner => members[group.Group.Element].Contains(inner.Group.Element)))
-                .Select(group => group.Range);
+                .Select(group => drag?.GetShownRange(group.Group.Element) ?? group.Range);
             if (Subtract(range, covered) is { Length: > 0 } parts) outside.Add(element, parts);
         }
 
@@ -143,6 +143,7 @@ internal sealed class GroupLayout
         MediaTime time = range.Start;
         foreach (TimeRange cover in covered.OrderBy(cover => cover.Start))
         {
+            if (cover.Start >= range.End) break;
             if (cover.Start > time) Add(time, cover.Start);
             if (cover.End > time) time = cover.End;
         }
