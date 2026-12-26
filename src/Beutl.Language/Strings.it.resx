@@ -143,6 +143,12 @@
   <data name="MinimizeWindow" xml:space="preserve">
     <value>Riduci a icona</value>
   </data>
+  <data name="MaximizeWindow" xml:space="preserve">
+    <value>Ingrandisci</value>
+  </data>
+  <data name="RestoreWindow" xml:space="preserve">
+    <value>Ripristina</value>
+  </data>
   <data name="ZoomWindow" xml:space="preserve">
     <value>Zoom</value>
   </data>
@@ -3842,6 +3848,9 @@ quando la registrazione della cronologia è attiva.</value>
   </data>
   <data name="UnpinTab" xml:space="preserve">
     <value>Sblocca scheda</value>
+  </data>
+  <data name="ReturnToDock" xml:space="preserve">
+    <value>Ancora di nuovo</value>
   </data>
   <data name="FontFamilyPicker_NoResults" xml:space="preserve">
     <value>Nessun font corrispondente</value>

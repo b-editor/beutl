@@ -56,4 +56,7 @@
   <data name="DragPreviewControlFloatString" xml:space="preserve">
     <value>Oderwij</value>
   </data>
+  <data name="DragPreviewControlFloatKeyString" xml:space="preserve">
+    <value>Ctrl, aby oderwać</value>
+  </data>
 </root>

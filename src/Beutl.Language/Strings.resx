@@ -143,6 +143,12 @@
   <data name="MinimizeWindow" xml:space="preserve">
     <value>Minimize</value>
   </data>
+  <data name="MaximizeWindow" xml:space="preserve">
+    <value>Maximize</value>
+  </data>
+  <data name="RestoreWindow" xml:space="preserve">
+    <value>Restore</value>
+  </data>
   <data name="ZoomWindow" xml:space="preserve">
     <value>Zoom</value>
   </data>
@@ -3843,6 +3849,9 @@ when history recording is enabled.</value>
   </data>
   <data name="UnpinTab" xml:space="preserve">
     <value>Unpin Tab</value>
+  </data>
+  <data name="ReturnToDock" xml:space="preserve">
+    <value>Return to Dock</value>
   </data>
   <data name="FontFamilyPicker_NoResults" xml:space="preserve">
     <value>No matching fonts</value>

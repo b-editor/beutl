@@ -143,6 +143,12 @@
   <data name="MinimizeWindow" xml:space="preserve">
     <value>Свернуть</value>
   </data>
+  <data name="MaximizeWindow" xml:space="preserve">
+    <value>Развернуть</value>
+  </data>
+  <data name="RestoreWindow" xml:space="preserve">
+    <value>Восстановить</value>
+  </data>
   <data name="ZoomWindow" xml:space="preserve">
     <value>Масштаб</value>
   </data>
@@ -3842,6 +3848,9 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="UnpinTab" xml:space="preserve">
     <value>Открепить вкладку</value>
+  </data>
+  <data name="ReturnToDock" xml:space="preserve">
+    <value>Закрепить обратно</value>
   </data>
   <data name="FontFamilyPicker_NoResults" xml:space="preserve">
     <value>Нет подходящих шрифтов</value>

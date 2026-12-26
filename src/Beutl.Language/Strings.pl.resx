@@ -143,6 +143,12 @@
   <data name="MinimizeWindow" xml:space="preserve">
     <value>Minimalizuj</value>
   </data>
+  <data name="MaximizeWindow" xml:space="preserve">
+    <value>Maksymalizuj</value>
+  </data>
+  <data name="RestoreWindow" xml:space="preserve">
+    <value>Przywróć</value>
+  </data>
   <data name="ZoomWindow" xml:space="preserve">
     <value>Powiększ</value>
   </data>
@@ -3842,6 +3848,9 @@ gdy zapisywanie historii jest włączone.</value>
   </data>
   <data name="UnpinTab" xml:space="preserve">
     <value>Odepnij kartę</value>
+  </data>
+  <data name="ReturnToDock" xml:space="preserve">
+    <value>Zadokuj ponownie</value>
   </data>
   <data name="FontFamilyPicker_NoResults" xml:space="preserve">
     <value>Brak pasujących czcionek</value>
