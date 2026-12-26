@@ -45,9 +45,13 @@ public sealed class InlineAnimationLayerViewModel : IDisposable
             .ToReactiveProperty()
             .DisposeWith(_disposables);
 
+        // One that shows beside a folded group is not where its row is.
+        IObservable<Thickness> elementTop = element.Tail.CombineLatest(
+            element.Margin, Timeline.GetTrackedLayerTopObservable(element.Model.ZIndex.GetObservable()),
+            (tail, margin, top) => tail is null ? margin : new Thickness(0, top, 0, 0));
         Margin = new TrackedInlineLayerTopObservable(this)
             .Select(x => new Thickness(0, x, 0, 0))
-            .CombineLatest(element.Margin)
+            .CombineLatest(elementTop)
             .Select(x => x.First + x.Second)
             .ToReactiveProperty()
             .DisposeWith(_disposables);

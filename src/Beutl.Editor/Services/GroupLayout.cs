@@ -143,6 +143,7 @@ internal sealed class GroupLayout
         MediaTime time = range.Start;
         foreach (TimeRange cover in covered.OrderBy(cover => cover.Start))
         {
+            if (cover.Start >= range.End) break;
             if (cover.Start > time) Add(time, cover.Start);
             if (cover.End > time) time = cover.End;
         }
