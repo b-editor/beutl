@@ -24,7 +24,7 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
     private readonly Subject<MediaTime> _progress;
     private readonly Action<Scene>? _onFrameRendered;
     private readonly BitmapColorSpace? _sdrOutputColorSpace;
-    private readonly TimeRange _range;
+    private readonly ExportFrames _frames;
     private readonly long _frameCount;
     private readonly Channel<Bitmap> _channel;
     private readonly CancellationTokenSource _cts = new();
@@ -54,8 +54,9 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
         _onFrameRendered = onFrameRendered;
         _sdrOutputColorSpace = sdrOutputColorSpace;
         // Fixed at the start, so a range edited during the export cannot move or end the frames early.
-        _range = ExportRange.From(scene);
-        _frameCount = ExportRange.FrameCount(scene, _range, rate);
+        TimeRange range = ExportRange.From(scene);
+        _frameCount = ExportRange.FrameCount(scene, range, rate);
+        _frames = new ExportFrames(scene, range.Start, rate);
         _retentionCheckpoint = new RetainedRenderTargetCheckpoint(retainedRenderTargetReleaseInterval);
 
         // A buffered frame is an RgbaF16 snapshot (or 4-byte Bgra8888 for SDR GPU conversion) at the frame size.
@@ -83,7 +84,7 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
     private (Task<Bitmap> ReadbackTask, bool ShouldReleaseRetained) RenderCore(
         MediaTime time, int htmlPrefetchAhead, CancellationToken cancellationToken)
     {
-        var frame = _renderer.Compositor.EvaluateGraphics(_range.Start + time, _rate, cancellationToken, htmlPrefetchAhead);
+        var frame = _renderer.Compositor.EvaluateGraphics(time, _rate, cancellationToken, htmlPrefetchAhead);
         _renderer.Render(frame);
         Task<Bitmap> snapshotTask = _renderer.SnapshotExportFrameAsync(_sdrOutputColorSpace);
         try
@@ -100,8 +101,6 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
         }
     }
 
-    private MediaTime FrameToTime(long frame) => MediaTime.FromFrames(frame, _rate);
-
     // The number of frames in duration, rounded to the nearest frame. A scene length written by hand can fall
     // just short of its frame count, so truncating here would drop the last frame
     internal static long ToFrameCount(MediaTime duration, Rational rate)
@@ -117,7 +116,7 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
     private async ValueTask<(Task<Bitmap> ReadbackTask, bool ShouldReleaseRetained)> RenderFrameCore(
         long frame, CancellationToken cancellationToken)
     {
-        var time = FrameToTime(frame);
+        MediaTime time = _frames.TimeOf(frame);
         int htmlPrefetchAhead = (int)Math.Clamp(_frameCount - 1 - frame, 0, 4);
 
         if (RenderThread.Dispatcher.CheckAccess())
@@ -261,7 +260,8 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
         if (_nextFrame >= _frameCount)
             return null;
 
-        _progress.OnNext(FrameToTime(_nextFrame));
+        // The time from the start of the export, not the scene time that the frame shows: progress is measured from zero.
+        _progress.OnNext(MediaTime.FromFrames(_nextFrame, _rate));
 
         // WaitToReadAsync rethrows the producer's own error, which the export reports.
         while (await _channel.Reader.WaitToReadAsync(_cts.Token))

@@ -123,7 +123,7 @@ public static partial class ProxySourceEnumerator
             TimeRange? soundWindow = IsIdentityAudioMap(sceneSound) ? localRange?.AddStart(referencedScene.Start.Value) : null;
             foreach (FileSourceUse source in EnumerateReferencedSceneSources(
                 referencedScene, soundContext.VisitedScenes, skipDisabledElements, CompositionTarget.Audio, soundWindow, soundWindow,
-                soundContext.FrameRate, soundContext.FrameOrigin - sceneSound.Start + referencedScene.Start.Value))
+                soundContext.FrameRate, soundContext.FrameGrid?.Shifted(referencedScene.Start.Value - sceneSound.Start)))
                 yield return source;
 
             yield break;
