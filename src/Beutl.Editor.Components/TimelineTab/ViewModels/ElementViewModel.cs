@@ -192,7 +192,10 @@ public sealed partial class ElementViewModel : IDisposable
             .CombineLatest(IsRecoveryProtected, (locked, isProtected) => !locked && !isProtected)
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
-        IsEditable.Skip(1).Where(_ => IsSelected.Value).Subscribe(_ => Timeline.InvalidateSelectionBar()).AddTo(_disposables);
+        IsEditable.Skip(1).Merge(IsLockedByUser.Skip(1))
+            .Where(_ => IsSelected.Value)
+            .Subscribe(_ => Timeline.InvalidateSelectionBar())
+            .AddTo(_disposables);
 
         // Locking a protected clip would not be saved and would block its repair (see
         // ElementAttributeService.SetLocked); unlocking one stays possible.
