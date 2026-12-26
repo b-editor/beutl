@@ -85,22 +85,29 @@ public sealed partial class TimelineTabView
         if (ViewModel == null) return;
         if (sender is not FAMenuFlyoutItem { Tag: LibraryElementItem item }) return;
 
-        AddEngineObjectAtClick(ViewModel, ViewModel.GetRequiredService<LibraryService>(), item.LibraryItemId, item.Type);
+        AddEngineObjectAtClick(
+            ViewModel, ViewModel.GetRequiredService<LibraryService>(), item.LibraryItemId, item.Type, IsClickInGroup(ViewModel));
     }
+
+    // An empty group shows a row below it, and what is added there goes into the group.
+    private static bool IsClickInGroup(TimelineTabViewModel viewModel)
+        => viewModel.IsInGroupBox(viewModel.CalculateClickedLayer(), viewModel.ClickedFrame);
 
     private static void AddEngineObjectAtClick(
         TimelineTabViewModel viewModel,
         LibraryService libraryService,
         string? libraryItemId,
-        Type type)
+        Type type,
+        bool joinsGroups)
     {
-        viewModel.AddElement.Execute(LibraryElementDescription.Create(
+        ElementDescription description = LibraryElementDescription.Create(
             libraryService,
             libraryItemId,
             type,
             viewModel.ClickedFrame,
             s_defaultElementLength,
-            viewModel.CalculateClickedLayer()));
+            viewModel.CalculateClickedLayer());
+        viewModel.AddElement.Execute(description with { JoinsGroups = joinsGroups });
     }
 
     // An HTML file whose clips become the elements of the timeline, or a page that is one element: the same as dropping it.
@@ -128,7 +135,10 @@ public sealed partial class TimelineTabView
             ViewModel.CalculateClickedLayer(),
             new ElementSource.EngineObject(
                 () => new Beutl.Graphics.SourceBackdrop { Clear = { Value = true } }),
-            Name: Strings.AdjustmentLayer));
+            Name: Strings.AdjustmentLayer)
+        {
+            JoinsGroups = IsClickInGroup(ViewModel),
+        });
     }
 
     private void PopulateAddFromTemplateSubMenu()
@@ -151,10 +161,11 @@ public sealed partial class TimelineTabView
         if (ViewModel == null) return;
         if (sender is not FAMenuFlyoutItem { Tag: ObjectTemplateItem template }) return;
 
-        ViewModel.AddElement.Execute(ElementTemplateResolver.CreateDescription(
+        ElementDescription description = ElementTemplateResolver.CreateDescription(
             template,
             ViewModel.ClickedFrame,
-            ViewModel.CalculateClickedLayer()));
+            ViewModel.CalculateClickedLayer());
+        ViewModel.AddElement.Execute(description with { JoinsGroups = IsClickInGroup(ViewModel) });
     }
 
     private void ShowSceneSettings(object? sender, RoutedEventArgs e)

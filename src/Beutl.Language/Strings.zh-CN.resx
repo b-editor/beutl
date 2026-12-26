@@ -1070,6 +1070,21 @@
   <data name="UnlinkSelectedElements" xml:space="preserve">
     <value>取消所选元素的链接</value>
   </data>
+  <data name="Group_DropHere" xml:space="preserve">
+    <value>将元素拖到此处</value>
+  </data>
+  <data name="Group_FitToContent" xml:space="preserve">
+    <value>适合内容</value>
+  </data>
+  <data name="Group_TimeOutside" xml:space="preserve">
+    <value>斜线部分不在组内</value>
+  </data>
+  <data name="Group_PutInto" xml:space="preserve">
+    <value>添加到“{0}”</value>
+  </data>
+  <data name="Group_TakeOutOf" xml:space="preserve">
+    <value>从“{0}”中移除</value>
+  </data>
   <data name="Agree" xml:space="preserve">
     <value>同意</value>
   </data>

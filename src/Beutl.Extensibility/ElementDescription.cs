@@ -139,6 +139,12 @@ public sealed record ElementDescription
     // A mixed file import reserves one track for its standalone audio after placing the other clips.
     internal bool PlaceOnSeparateAudioTrack { get; init; }
 
+    // Dropped right below the content of a group on the timeline, it goes into the group.
+    internal bool JoinsGroups { get; init; }
+
+    // A group takes in what is on the layer right below it, as an effect is meant for what it is put on.
+    internal bool TakesInNextLayer { get; init; }
+
     /// <summary>
     /// Resolves the element name: the explicit <see cref="Name"/> when set, otherwise the
     /// localized display name of <paramref name="fallbackType"/>.

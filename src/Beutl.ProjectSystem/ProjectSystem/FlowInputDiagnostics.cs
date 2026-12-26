@@ -135,6 +135,19 @@ internal static class FlowInputDiagnostics
         return lastLayer;
     }
 
+    // What the element's objects give to the one that takes them in. An operator among them uses up what comes before it.
+    internal static FlowInputKind GetOutputKinds(Element element)
+    {
+        FlowInputKind kinds = FlowInputKind.None;
+        foreach (EngineObject obj in element.Objects)
+        {
+            if (obj is IFlowInputOperator input) kinds &= ~input.ConsumedInputs;
+            kinds |= OutputKind(obj);
+        }
+
+        return kinds;
+    }
+
     private static FlowInputKind OutputKind(EngineObject obj) => obj switch
     {
         Drawable => FlowInputKind.Drawable,

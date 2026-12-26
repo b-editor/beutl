@@ -201,6 +201,11 @@ public class ElementGroupServiceTests
         Assert.That(Make("cube"), Is.Null, "nor outside its own");
         scene3D.Name.Value = "3D";
         Assert.That(Make("3D", "shape"), Is.InstanceOf<DrawableGroup>());
+
+        // The scene uses up a cube of its own element too.
+        scene3D.InsertObject(0, new Cube3D());
+        timeline.History.Commit("Cube");
+        Assert.That(Make("3D", "shape"), Is.InstanceOf<DrawableGroup>());
     }
 
     [Test]

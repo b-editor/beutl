@@ -80,6 +80,18 @@ internal sealed class GroupBoxKeeper
         }
     }
 
+    // Lets a group that holds no rows yet take in what is on the row right below it. A group there comes with its rows.
+    public static void TakeInNextRow(Scene scene, Element element)
+    {
+        if (GroupElement.Of(element) is not { CanResize: true } group || group.LastLayer > group.Layer) return;
+
+        GroupSpan span = group.Span with { LastLayer = group.Layer + 1 };
+        using var found = new PooledList<Element>();
+        scene.ElementIndex.Query(span.Range.Start, span.Range.End, found, group.Layer + 1);
+        group.Portal.Count.Value = (int)Math.Min(
+            group.GetContentEnd(found.Where(other => span.Holds(other, other.ZIndex.Value, other.Range))) - group.Layer, int.MaxValue);
+    }
+
     // The boxes that would change, with the rows they would hold once the edited elements are where getPlace says. It
     // gives null for an element that is gone.
     public Dictionary<GroupElement, int> GetNewRows(Func<Element, ElementPlace?> getPlace)
@@ -91,7 +103,7 @@ internal sealed class GroupBoxKeeper
             foreach (Element member in members)
             {
                 // A ripple can take an element out of the group's time without its being edited.
-                if (!_edited.ContainsKey(member) && getPlace(member) is { } place && place.Range.Intersects(group.Element.Range))
+                if (!_edited.ContainsKey(member) && getPlace(member) is { } place && group.Span.TakesIn(member, place.Range))
                     end = Math.Max(end, GetLastLayer(member, place.Layer));
             }
 
@@ -100,7 +112,7 @@ internal sealed class GroupBoxKeeper
             {
                 if (getPlace(element) is not { } place
                     || place.Layer <= group.Layer
-                    || !place.Range.Intersects(group.Element.Range)) continue;
+                    || !group.Span.TakesIn(element, place.Range)) continue;
 
                 if (place.Layer == from && members.Contains(element))
                     end = Math.Max(end, GetLastLayer(element, place.Layer));
@@ -132,12 +144,11 @@ internal sealed class GroupBoxKeeper
     // Whether the group would also take in elements that are on those rows now and are not in it.
     private bool HasOthers(GroupElement group, HashSet<Element> members, long first, long last)
     {
-        TimeRange range = group.Element.Range;
         using var found = new PooledList<Element>();
-        _scene.ElementIndex.Query(range.Start, range.End, found);
+        _scene.ElementIndex.Query(group.Element.Start.Value, group.Element.Range.End, found);
         foreach (Element element in found)
         {
-            if (element.ZIndex.Value >= first && element.ZIndex.Value <= last && element.Range.Intersects(range)
+            if (element.ZIndex.Value >= first && element.ZIndex.Value <= last && group.Span.TakesIn(element, element.Range)
                 && !_edited.ContainsKey(element) && !members.Contains(element)) return true;
         }
 

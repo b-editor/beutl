@@ -34,6 +34,7 @@
             CornerRadius="{DynamicResource TimelineElementCornerRadius}"
             Classes.elm-disabled="{Binding !IsEnabled.Value}"
             Classes.elm-locked="{Binding !IsEditable.Value}"
+            Classes.group="{Binding IsGroup.Value}"
             Classes.selected="{Binding IsSelected.Value}"
             ToolTip.Tip="{Binding ClipToolTip.Value}">
         <Border.Transitions>
@@ -60,6 +61,9 @@
             </Style>
             <Style Selector="Border.elm-locked">
                 <Setter Property="Opacity" Value="0.6" />
+            </Style>
+            <Style Selector="Border.group">
+                <Setter Property="CornerRadius" Value="5" />
             </Style>
             <Style Selector="Border.selected">
                 <Setter Property="BorderBrush" Value="{DynamicResource TextControlForeground}" />
@@ -305,6 +309,10 @@
                                        WaveformBrush="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}" />
                 </Panel>
             </Border>
+            <v:TimeOutsideHatching x:Name="timeOutsideHatching"
+                                   IsVisible="{Binding TimeOutsideGroup.Value.Length}"
+                                   Parts="{Binding TimeOutsideGroup.Value}"
+                                   ToolTip.Tip="{x:Static lang:Strings.Group_TimeOutside}" />
             <!--  This element's parts of the transitions at its start and end. Double-click edits one; dragging
                   its inner edge changes the duration this element adds.  -->
             <Panel x:Name="enterTransitionPart"
@@ -354,7 +362,7 @@
                                     Stroke="{Binding Color.Value, Converter={StaticResource ColorToBrushConverter}}"
                                     Times="{Binding KeyFrameMarkTimes.Value}" />
             <!-- The status glyphs own columns and leave pointer input to the clip. -->
-            <Grid Height="21" ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*" VerticalAlignment="Center">
+            <Grid Height="21" ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,*" VerticalAlignment="Center">
                 <StackPanel x:Name="followIndicator"
                             Grid.Column="0"
                             Margin="6,0,0,0"
@@ -384,7 +392,7 @@
                                   FontSize="12"
                                   Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
                                   IsHitTestVisible="False"
-                                  IsVisible="{Binding IsLockedByUser.Value}"
+                                  IsVisible="{Binding IsLockedItself.Value}"
                                   Icon="LockClosed" />
                 <icons:FluentIcon x:Name="recoveryIcon"
                                   Grid.Column="2"
@@ -411,7 +419,7 @@
                                   FontSize="14"
                                   Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
                                   IsHitTestVisible="False"
-                                  IsVisible="{Binding FlowInputWarning.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                  IsVisible="{Binding ShowsFlowInputWarning.Value}"
                                   Icon="Warning"
                                   IconVariant="Filled" />
                 <TextBlock x:Name="matteIndicator"
@@ -422,16 +430,37 @@
                            IsHitTestVisible="False"
                            Text="{Binding MatteIndicator.Value}"
                            IsVisible="{Binding MatteIndicator.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                <TextBlock x:Name="textBlock"
-                           Grid.Column="6"
-                           Margin="6,0,0,1"
-                           VerticalAlignment="Center"
-                           ClipToBounds="True"
-                           Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
-                           IsHitTestVisible="False"
-                           Text="{Binding Name.Value}" />
+                <icons:FluentIcon x:Name="groupIcon"
+                                  Grid.Column="6"
+                                  Margin="6,0,0,0"
+                                  VerticalAlignment="Center"
+                                  FontSize="14"
+                                  Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
+                                  IsHitTestVisible="False"
+                                  IsVisible="{Binding GroupIcon.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                  Icon="{Binding GroupIcon.Value, TargetNullValue=Group}" />
+                <Border x:Name="namePlate"
+                        Grid.Column="7"
+                        Margin="2,0,0,1"
+                        Padding="4,0"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Center"
+                        Classes.on-hatching="{Binding IsNameOnHatching.Value}"
+                        CornerRadius="3"
+                        IsHitTestVisible="False">
+                    <Border.Styles>
+                        <Style Selector="Border#namePlate.on-hatching">
+                            <Setter Property="Background" Value="{Binding Color.Value, Converter={StaticResource ColorToBrushConverter}}" />
+                        </Style>
+                    </Border.Styles>
+                    <TextBlock x:Name="textBlock"
+                               VerticalAlignment="Center"
+                               ClipToBounds="True"
+                               Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
+                               Text="{Binding Name.Value}" />
+                </Border>
                 <TextBox x:Name="textBox"
-                         Grid.Column="6"
+                         Grid.Column="7"
                          Height="21"
                          MinHeight="0"
                          HorizontalAlignment="Stretch"

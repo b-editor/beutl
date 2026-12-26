@@ -83,7 +83,7 @@ internal static class RippleHelper
 
                 // A gap stays open rather than putting an element into a locked group. What makes room for a longer element
                 // has to go on, or the two would overlap.
-                return !closes || !scene.IsPlaceLocked(layer, destination);
+                return !closes || !scene.IsPlaceLocked(e, layer, destination);
             }));
         }
 

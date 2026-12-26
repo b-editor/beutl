@@ -125,7 +125,7 @@ internal sealed class ElementMoveService : IElementMoveService
     {
         foreach (Element e in elements)
         {
-            if (scene.IsPlaceLocked(Math.Max(e.ZIndex.Value + deltaZIndex, 0), e.Range.AddStart(deltaStart))) return true;
+            if (scene.IsPlaceLocked(e, Math.Max(e.ZIndex.Value + deltaZIndex, 0), e.Range.AddStart(deltaStart))) return true;
         }
 
         return false;

@@ -526,7 +526,7 @@ public sealed partial class ElementView : UserControl
 
     private void OnTextBoxLostFocus(object? sender, RoutedEventArgs e)
     {
-        textBlock.IsVisible = true;
+        namePlate.IsVisible = true;
         textBox.IsVisible = false;
     }
 
@@ -546,7 +546,7 @@ public sealed partial class ElementView : UserControl
 
     private void BeginRename()
     {
-        textBlock.IsVisible = false;
+        namePlate.IsVisible = false;
         textBox.IsVisible = true;
         textBox.SelectAll();
         textBox.Focus();

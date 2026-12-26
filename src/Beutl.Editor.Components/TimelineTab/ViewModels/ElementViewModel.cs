@@ -71,6 +71,7 @@ public sealed partial class ElementViewModel : IDisposable
         Scene = timeline.Scene;
 
         InitializeElementGroup();
+        InitializeGroupDisplay();
         FollowMarker.Subscribe(name => TimelineTabExtension.FollowMarker(this, name)).AddTo(_disposables);
         FollowNearestBeat.Subscribe(() => TimelineTabExtension.FollowNearestBeat(this)).AddTo(_disposables);
         StopFollowing.Subscribe(() => TimelineTabExtension.StopFollowing(this)).AddTo(_disposables);
@@ -163,14 +164,18 @@ public sealed partial class ElementViewModel : IDisposable
             })
             .AddTo(_disposables);
 
-        // The user's locks: the element's own, its TimelineLayer's, or that of a group that holds it.
-        IsLockedByUser = IsLocked
+        IsLockedItself = IsLocked
             .CombineLatest(
                 LayerHeader.Select(h => h is null
                     ? Observable.Return(false)
                     : h.IsLocked).Switch(),
-                ElementEditability.ObserveLockedGroups(element, Scene),
-                (el, layer, group) => el || layer || group)
+                (el, layer) => el || layer)
+            .ToReadOnlyReactivePropertySlim()
+            .AddTo(_disposables);
+
+        // The user's locks: the element's own, its TimelineLayer's, or that of a group that holds it.
+        IsLockedByUser = IsLockedItself
+            .CombineLatest(ElementEditability.ObserveLockedGroups(element, Scene), (itself, group) => itself || group)
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
 
@@ -317,6 +322,9 @@ public sealed partial class ElementViewModel : IDisposable
     public ReadOnlyReactivePropertySlim<bool> IsLocked { get; }
 
     public ReadOnlyReactivePropertySlim<bool> IsLockedByUser { get; }
+
+    // The element or its layer is locked, which it shows with a lock. In a locked group only the group shows one.
+    internal ReadOnlyReactivePropertySlim<bool> IsLockedItself { get; }
 
     // True while recovery keeps the element's original file (Element.IsRecoveryProtected).
     public ReadOnlyReactivePropertySlim<bool> IsRecoveryProtected { get; }

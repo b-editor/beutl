@@ -200,7 +200,8 @@ internal static class ElementEditability
         });
     }
 
-    // Whether a locked group holds the element. Groups and the element can both move, and groups can grow over it.
+    // Whether a locked group holds the element. Groups and the element can both move, groups can grow over it, and what it
+    // shows can be something that a group takes in or not.
     public static IObservable<bool> ObserveLockedGroups(Element element, Scene scene)
         => Observable.FromEventPattern(
                 handler => scene.GroupElementsChanged += handler,
@@ -209,7 +210,11 @@ internal static class ElementEditability
             .Merge(element.ZIndex.GetObservable().Select(_ => Unit.Default))
             .Merge(element.Start.GetObservable().Select(_ => Unit.Default))
             .Merge(element.Length.GetObservable().Select(_ => Unit.Default))
-            .Select(_ => scene.IsInLockedGroup(element.ZIndex.Value, element.Range))
+            .Merge(Observable.FromEventPattern<NotifyCollectionChangedEventHandler, NotifyCollectionChangedEventArgs>(
+                    handler => element.Objects.CollectionChanged += handler,
+                    handler => element.Objects.CollectionChanged -= handler)
+                .Select(_ => Unit.Default))
+            .Select(_ => scene.IsInLockedGroup(element))
             .DistinctUntilChanged();
 
     // Fires on subscription and whenever the element's lock, its recovery protection, or the lock

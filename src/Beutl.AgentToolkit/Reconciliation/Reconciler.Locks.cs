@@ -346,7 +346,7 @@ public sealed partial class Reconciler
                 $"Leave this element out of the edit, or ask the user to unlock layer {element.ZIndex.Value} in the timeline. {LockHint}");
         }
 
-        if (scene.IsInLockedGroup(element.ZIndex.Value, element.Range))
+        if (scene.IsInLockedGroup(element))
         {
             return new ToolError(
                 ErrorCode.ValidationRejected,

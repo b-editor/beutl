@@ -230,6 +230,7 @@ public sealed partial class TimelineTabView
             {
                 FlushCompactRun();
                 entry.Scope ??= new ElementScopeView { DataContext = entry.Model.Scope };
+                entry.Scope.SetViewport(visibleViewport);
                 Place(entry.Scope, childIndex++);
             }
         }

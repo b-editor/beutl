@@ -1140,6 +1140,21 @@
   <data name="UnlinkSelectedElements" xml:space="preserve">
     <value>要素のリンクを解除</value>
   </data>
+  <data name="Group_DropHere" xml:space="preserve">
+    <value>要素をここにドラッグ</value>
+  </data>
+  <data name="Group_FitToContent" xml:space="preserve">
+    <value>範囲を内容に合わせる</value>
+  </data>
+  <data name="Group_TimeOutside" xml:space="preserve">
+    <value>斜線部分はグループの範囲外です</value>
+  </data>
+  <data name="Group_PutInto" xml:space="preserve">
+    <value>「{0}」に追加</value>
+  </data>
+  <data name="Group_TakeOutOf" xml:space="preserve">
+    <value>「{0}」から除外</value>
+  </data>
   <data name="Agree" xml:space="preserve">
     <value>同意</value>
   </data>

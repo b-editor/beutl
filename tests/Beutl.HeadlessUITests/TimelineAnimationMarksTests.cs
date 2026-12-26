@@ -99,6 +99,7 @@ public class TimelineAnimationMarksTests
         var keyFrameMarks = view.FindControl<ElementKeyFrameMarks>("keyFrameMarks")!;
         Border clip = view.FindControl<Border>("border")!;
         var name = view.FindControl<Avalonia.Controls.TextBlock>("textBlock")!;
+        var plate = view.FindControl<Border>("namePlate")!;
         Assert.Multiple(() =>
         {
             // The two keys of the position are at one time, and the fill's key on the scene's clock is 1.75 s into the clip.
@@ -108,7 +109,7 @@ public class TimelineAnimationMarksTests
             Assert.That(keyFrameMarks.Bounds.Width, Is.EqualTo(clip.Bounds.Width).Within(0.01));
             Assert.That(keyFrameMarks.TranslatePoint(default, clip)!.Value.X, Is.EqualTo(0).Within(0.01));
             Assert.That(name.TranslatePoint(default, clip)!.Value.X,
-                Is.EqualTo(clip.BorderThickness.Left + name.Margin.Left).Within(0.01));
+                Is.EqualTo(clip.BorderThickness.Left + plate.Margin.Left + plate.Padding.Left).Within(0.01));
         });
     }
 

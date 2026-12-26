@@ -8,6 +8,16 @@
     -->
     <CornerRadius x:Key="TimelineElementCornerRadius">4</CornerRadius>
 
+    <ResourceDictionary.ThemeDictionaries>
+        <!--  The names of the rows that a group holds, in the purple of a group.  -->
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="TimelineGroupLayerForeground" Color="#7B3FB0" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Default">
+            <SolidColorBrush x:Key="TimelineGroupLayerForeground" Color="#C79BEA" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+
     <ControlTheme x:Key="LayerHeaderColorPickerButtonTheme"
                   TargetType="pe:SimpleColorPickerButton"
                   BasedOn="{StaticResource {x:Type pe:SimpleColorPickerButton}}">

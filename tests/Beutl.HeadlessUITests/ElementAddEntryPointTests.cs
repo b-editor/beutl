@@ -132,7 +132,7 @@ public class ElementAddEntryPointTests
             Assert.That(sceneElement.Start.Value, Is.EqualTo(start));
             Assert.That(sceneElement.Length.Value, Is.EqualTo(length));
             Assert.That(cubeElement.Range, Is.EqualTo(sceneElement.Range));
-            Assert.That(sceneElement.Objects.OfType<PortalObject>().Single().Count.Value, Is.EqualTo(5));
+            Assert.That(sceneElement.Objects.OfType<PortalObject>().Single().Count.Value, Is.EqualTo(1));
             Assert.That(sceneElement.Name.Value, Is.EqualTo(GraphicsStrings.Scene3D));
             Assert.That(cubeElement.Name.Value, Is.EqualTo(GraphicsStrings.Cube3D));
             Assert.That(sceneElement.AccentColor.Value, Is.EqualTo(ElementAccentColorGenerator.GenerateColor(typeof(Scene3D).FullName!)));
@@ -183,7 +183,7 @@ public class ElementAddEntryPointTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(sceneElement.Objects.OfType<PortalObject>().Single().Count.Value, Is.EqualTo(5));
+            Assert.That(sceneElement.Objects.OfType<PortalObject>().Single().Count.Value, Is.EqualTo(1));
             Assert.That(cubeElement.ZIndex.Value, Is.EqualTo(sceneElement.ZIndex.Value + 1));
             Assert.That(cubeElement.Range, Is.EqualTo(sceneElement.Range));
             Assert.That(result.Elements.Select(element => element.ZIndex.Value), Has.None.EqualTo(blockedLayer));
@@ -197,7 +197,7 @@ public class ElementAddEntryPointTests
     [TestCase(typeof(DrawableObject3D))]
     [TestCase(typeof(Extrusion3D))]
     [TestCase(typeof(SoundGroup))]
-    public async Task LibraryAddFlowOperator_CreatesOneElementWithFivePortalLayers(Type type)
+    public async Task LibraryAddFlowOperator_CreatesOneElementThatHoldsNothingYet(Type type)
     {
         await TestReset.ResetShellAsync();
         (EditViewModel editor, TimelineTabViewModel timeline) =
@@ -219,7 +219,7 @@ public class ElementAddEntryPointTests
             Assert.That(element.ZIndex.Value, Is.EqualTo(layer));
             Assert.That(element.Name.Value, Is.EqualTo(TypeDisplayHelpers.GetLocalizedName(type)));
             Assert.That(element.AccentColor.Value, Is.EqualTo(ElementAccentColorGenerator.GenerateColor(type.FullName!)));
-            AssertFlowOperatorElement(element, type, portalCount: 5);
+            AssertFlowOperatorElement(element, type, portalCount: 0);
             if (element.Objects[1] is Drawable drawable)
             {
                 AssertCanonicalTransform(drawable, 0, 0);
@@ -252,8 +252,53 @@ public class ElementAddEntryPointTests
             Assert.That(element.Start.Value, Is.EqualTo(start));
             Assert.That(element.Length.Value, Is.EqualTo(blockerStart - start));
             Assert.That(element.ZIndex.Value, Is.EqualTo(layer));
-            AssertFlowOperatorElement(element, typeof(DrawableGroup), fromLibrary ? 5 : 0);
+            AssertFlowOperatorElement(element, typeof(DrawableGroup), portalCount: 0);
         }
+    }
+
+    // As an effect is meant for what it is put on. A group on that layer comes with all of its rows.
+    [AvaloniaTest]
+    public async Task LibraryAddFlowOperator_TakesInWhatIsRightBelowIt()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("library-add-flow-operator-above");
+        MediaTime length = MediaTime.FromSeconds(2);
+        var adder = editor.GetRequiredService<IElementAdder>();
+        await TestShell.AddElementAsync(editor, () => new RectShape(), MediaTime.Zero, length, 3);
+        await TestShell.AddElementAsync(editor, () => new RectShape(), MediaTime.Zero, length, 4);
+
+        async Task<int> Add(MediaTime start, int layer)
+        {
+            ElementAddResult result = await adder.AddAsync(
+                [LibraryElementDescription.Create(typeof(DrawableGroup), start, length, layer)], CancellationToken.None);
+            return result.Elements.Single().Objects.OfType<PortalObject>().Single().Count.Value;
+        }
+
+        Assert.That(await Add(MediaTime.Zero, 8), Is.Zero, "The next layer is empty.");
+        Assert.That(await Add(length, 2), Is.Zero, "Nothing is there at that time.");
+        Assert.That(await Add(MediaTime.Zero, 2), Is.EqualTo(1));
+        Assert.That(await Add(MediaTime.Zero, 1), Is.EqualTo(2));
+    }
+
+    [AvaloniaTest]
+    public async Task LibraryAddFlowOperator_GrowsTheGroupAroundItWithWhatItTakesIn()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("library-add-flow-operator-in-group");
+        MediaTime length = MediaTime.FromSeconds(2);
+        await TestShell.AddElementAsync(editor, () => new RectShape(), MediaTime.Zero, length, 2);
+
+        async Task<PortalObject> Add(int layer)
+        {
+            ElementAddResult result = await editor.GetRequiredService<IElementAdder>().AddAsync(
+                [LibraryElementDescription.Create(typeof(DrawableGroup), MediaTime.Zero, length, layer) with { JoinsGroups = true }],
+                CancellationToken.None);
+            return result.Elements.Single().Objects.OfType<PortalObject>().Single();
+        }
+
+        PortalObject outer = await Add(0);
+        PortalObject inner = await Add(1);
+        Assert.That((outer.Count.Value, inner.Count.Value), Is.EqualTo((2, 1)));
     }
 
     [AvaloniaTest]
@@ -673,7 +718,7 @@ public class ElementAddEntryPointTests
     }
 
     [AvaloniaTest]
-    public async Task TimelineView_FlowOperatorDrop_AddsOneElementWithFivePortalLayers()
+    public async Task TimelineView_FlowOperatorDrop_AddsOneElementThatHoldsNothingYet()
     {
         await TestReset.ResetShellAsync();
         (EditViewModel editor, TimelineTabViewModel timeline) =
@@ -700,7 +745,7 @@ public class ElementAddEntryPointTests
                 Assert.That(element.Start.Value, Is.EqualTo(timeline.ClickedFrame));
                 Assert.That(element.Length.Value, Is.EqualTo(MediaTime.FromSeconds(5)));
                 Assert.That(element.ZIndex.Value, Is.EqualTo(timeline.ToLayerNumber(dropPoint.Y)));
-                AssertFlowOperatorElement(element, typeof(DrawableGroup), portalCount: 5);
+                AssertFlowOperatorElement(element, typeof(DrawableGroup), portalCount: 0);
                 AssertCanonicalTransform(element.Objects.OfType<DrawableGroup>().Single(), 0, 0);
             }
         }
@@ -1821,7 +1866,7 @@ public class ElementAddEntryPointTests
     [TestCase(typeof(Extrusion3D))]
     [TestCase(typeof(SoundGroup))]
     [TestCase(typeof(PresetTransformFlowOperator))]
-    public async Task PlayerView_FlowOperatorDrop_SetsThePortalCountAndPositionsDrawables(Type type)
+    public async Task PlayerView_FlowOperatorDrop_HoldsItsOwnContentAndPositionsDrawables(Type type)
     {
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("player-flow-operator-drop");
@@ -1855,7 +1900,7 @@ public class ElementAddEntryPointTests
                 Assert.That(element.Start.Value, Is.EqualTo(frame));
                 Assert.That(element.Length.Value, Is.EqualTo(MediaTime.FromSeconds(5)));
                 Assert.That(element.ZIndex.Value, Is.Zero);
-                AssertFlowOperatorElement(element, type, portalCount: 5);
+                AssertFlowOperatorElement(element, type, portalCount: type == typeof(Scene3D) ? 1 : 0);
 
                 if (type == typeof(Scene3D))
                 {

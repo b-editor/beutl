@@ -1145,6 +1145,21 @@
   <data name="UnlinkSelectedElements" xml:space="preserve">
     <value>Desvincular elementos selecionados</value>
   </data>
+  <data name="Group_DropHere" xml:space="preserve">
+    <value>Arraste elementos para cá</value>
+  </data>
+  <data name="Group_FitToContent" xml:space="preserve">
+    <value>Ajustar ao conteúdo</value>
+  </data>
+  <data name="Group_TimeOutside" xml:space="preserve">
+    <value>A parte hachurada está fora do grupo</value>
+  </data>
+  <data name="Group_PutInto" xml:space="preserve">
+    <value>Adicionar a “{0}”</value>
+  </data>
+  <data name="Group_TakeOutOf" xml:space="preserve">
+    <value>Remover de “{0}”</value>
+  </data>
   <data name="Agree" xml:space="preserve">
     <value>Concordo</value>
   </data>

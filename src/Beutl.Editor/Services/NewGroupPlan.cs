@@ -3,7 +3,6 @@ using Beutl.Collections.Pooled;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics3D;
-using Beutl.Graphics3D.Lighting;
 using Beutl.Media;
 using Beutl.ProjectSystem;
 
@@ -80,15 +79,8 @@ internal sealed class NewGroupPlan
     // sounds are heard as before.
     private static Type? GetOperatorType(Scene scene, HashSet<Element> elements)
     {
-        FlowInputKind kinds = FlowInputKind.None;
-        foreach (Element element in elements)
-        {
-            kinds |= GroupElement.Of(element) is { } group
-                ? group.Element.Objects.OfType<IFlowOperator>().Cast<EngineObject>()
-                    .Aggregate(FlowInputKind.None, (kind, obj) => kind | GetKind(obj))
-                : element.Objects.Aggregate(FlowInputKind.None, (kind, obj) => kind | GetKind(obj));
-        }
-
+        FlowInputKind kinds = elements.Aggregate(
+            FlowInputKind.None, (kinds, element) => kinds | FlowInputDiagnostics.GetOutputKinds(element));
         if (kinds == FlowInputKind.Sound) return typeof(SoundGroup);
         if ((kinds & (FlowInputKind.Object3D | FlowInputKind.Light3D)) == 0) return typeof(DrawableGroup);
 
@@ -98,15 +90,6 @@ internal sealed class NewGroupPlan
             ? typeof(Scene3D)
             : null;
     }
-
-    private static FlowInputKind GetKind(EngineObject obj) => obj switch
-    {
-        Drawable => FlowInputKind.Drawable,
-        Object3D => FlowInputKind.Object3D,
-        Light3D => FlowInputKind.Light3D,
-        Sound => FlowInputKind.Sound,
-        _ => FlowInputKind.None,
-    };
 
     private void Place()
     {

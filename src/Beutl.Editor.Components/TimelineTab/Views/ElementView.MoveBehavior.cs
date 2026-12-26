@@ -81,6 +81,7 @@ public sealed partial class ElementView
             _dragPassedThreshold = false;
             _isSlipDrag = false;
             _duplicateMode = false;
+            EndGroupDrag();
             _slipTargets = [];
             SlipPreviewEntry[] slipPreviewElements = _slipPreviewElements;
             _slipPreviewElements = [];
@@ -220,6 +221,8 @@ public sealed partial class ElementView
             }
         }
 
+        private void EndGroupDrag() => (AssociatedObject?.DataContext as ElementViewModel)?.Timeline.EndGroupDrag();
+
         private void ShowMoveReadout(ElementView view, ElementViewModel viewModel, PointerEventArgs e, float scale, Rational rate)
         {
             Element anchor = _relatedElements.Contains(viewModel) ? viewModel.Model : _relatedElements[0].Model;
@@ -242,6 +245,9 @@ public sealed partial class ElementView
                     request.NewStart - viewModel.Model.Start.Value, deltaLayer);
             }
 
+            viewModel.Timeline.DragGroups([.. _relatedElements.Select(item => item.Model)], anchor,
+                resultStart - anchor.Start.Value, resultLayer - anchor.ZIndex.Value);
+
             string? layerName = viewModel.Timeline.LayerHeaders.ElementAtOrDefault(resultLayer)?.Name.Value;
             view.ShowDragReadout(e, resultStart - anchor.Start.Value, string.Format(Strings.TimelineDrag_StartLayer,
                 view.FormatDragTime(resultStart), string.IsNullOrWhiteSpace(layerName) ? resultLayer.ToString() : layerName));
@@ -252,12 +258,12 @@ public sealed partial class ElementView
         {
             placement = null;
             Scene scene = viewModel.Scene;
-            if (scene.IsPlaceLocked(request.ZIndex, new TimeRange(request.NewStart, request.NewLength))) return true;
+            if (scene.IsPlaceLocked(request.Element, request.ZIndex, new TimeRange(request.NewStart, request.NewLength))) return true;
             if (viewModel.Timeline.EditorContext.GetService<IElementResizeService>() is not ElementResizeService resize) return false;
 
             var fitted = resize.PreviewResize(scene, [request], ripple: false, request.Element);
             placement = fitted;
-            return scene.IsPlaceLocked(fitted.Layer, fitted.Range);
+            return scene.IsPlaceLocked(request.Element, fitted.Layer, fitted.Range);
         }
 
         private void OnBorderPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -425,6 +431,7 @@ public sealed partial class ElementView
         private async void ConfirmDrag()
         {
             AssociatedObject?.ClearDragFeedback();
+            EndGroupDrag();
             _drag = null;
             _pressed = false;
             _dragPassedThreshold = false;

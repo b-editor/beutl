@@ -109,8 +109,8 @@ public sealed class TimelineLayerHeightTests
             model.SetMatteSource(MatteSourceKind.Below);
             HeadlessTestHelpers.Render(3);
             var label = clip.FindControl<TextBlock>("textBlock")!;
-            var row = (Grid)label.Parent!;
             var editor = clip.FindControl<TextBox>("textBox")!;
+            var row = (Grid)editor.Parent!;
             Assert.That(clip.FindControl<TextBlock>("matteIndicator")!.IsVisible, Is.True);
 
             foreach (TimelineLayerSize preset in Enum.GetValues<TimelineLayerSize>())

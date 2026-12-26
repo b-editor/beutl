@@ -1145,6 +1145,21 @@
   <data name="UnlinkSelectedElements" xml:space="preserve">
     <value>Разорвать связь выбранных элементов</value>
   </data>
+  <data name="Group_DropHere" xml:space="preserve">
+    <value>Перетащите элементы сюда</value>
+  </data>
+  <data name="Group_FitToContent" xml:space="preserve">
+    <value>Подогнать под содержимое</value>
+  </data>
+  <data name="Group_TimeOutside" xml:space="preserve">
+    <value>Заштрихованная часть не входит в группу</value>
+  </data>
+  <data name="Group_PutInto" xml:space="preserve">
+    <value>Добавить в «{0}»</value>
+  </data>
+  <data name="Group_TakeOutOf" xml:space="preserve">
+    <value>Убрать из «{0}»</value>
+  </data>
   <data name="Agree" xml:space="preserve">
     <value>Согласен</value>
   </data>

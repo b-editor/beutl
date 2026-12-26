@@ -376,6 +376,8 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
                     return;
 
                 Action? validate = captureValidation?.Invoke(scene);
+                Element[] joining = [.. itemResults.Where((_, i) => plans[i].Description.JoinsGroups).SelectMany(item => item.Elements)];
+                GroupBoxKeeper? boxes = joining.Length > 0 ? GroupBoxKeeper.Capture(scene, joining) : null;
                 var layerEnds = new Dictionary<(int Layer, bool StacksAboveScene), MediaTime>();
                 int? firstFreeLayer = null;
                 int? audioLayerDelta = null;
@@ -420,6 +422,18 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
                     }
 
                     layerEnds[row] = elements.Max(element => element.Range.End);
+                }
+
+                boxes?.Apply();
+                Element[] takingIn = [.. itemResults.Where((_, i) => plans[i].Description.TakesInNextLayer).SelectMany(item => item.Elements)];
+                if (takingIn.Length > 0)
+                {
+                    // The groups around them grow with them.
+                    GroupBoxKeeper? around = GroupBoxKeeper.Capture(scene, takingIn);
+                    // From the last row up, so that a group takes in one that has its content already.
+                    foreach (Element element in takingIn.OrderByDescending(element => element.ZIndex.Value))
+                        GroupBoxKeeper.TakeInNextRow(scene, element);
+                    around?.Apply();
                 }
 
                 if (groups.Count > 0)

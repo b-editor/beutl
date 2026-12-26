@@ -53,28 +53,38 @@ public partial class Scene
         GroupElementsChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    // Whether nothing may be put there: the layer is locked, or a group whose content it would join.
-    internal bool IsPlaceLocked(int layer, TimeRange range) => IsLayerLocked(layer) || IsInLockedGroup(layer, range);
+    // Whether the element may not be put there: the layer is locked, or a group that it would join.
+    internal bool IsPlaceLocked(Element element, int layer, TimeRange range)
+        => IsLayerLocked(layer) || IsInLockedGroup(element, layer, range);
 
-    // Whether a locked group holds that place. A locked group locks everything in it, down through the groups in it.
-    internal bool IsInLockedGroup(int layer, TimeRange range)
+    internal bool IsInLockedGroup(Element element) => IsInLockedGroup(element, element.ZIndex.Value, element.Range);
+
+    // Whether a locked group holds the element at that place. It locks everything in it, down through the groups in it.
+    private bool IsInLockedGroup(Element element, int layer, TimeRange range)
     {
         if (!_hasLockedGroup) return false;
 
         // Groups that are in one another all hold it, so each is asked only once.
         var holders = new List<GroupElement>();
-        AddHolders(layer, range);
+        AddHolders(element, layer, range);
         for (int i = 0; i < holders.Count; i++)
         {
-            if (holders[i].Element.IsLocked.Value) return true;
-            AddHolders(holders[i].Layer, holders[i].Element.Range);
+            Element holder = holders[i].Element;
+            if (holder.IsLocked.Value) return true;
+            AddHolders(holder, holder.ZIndex.Value, holder.Range);
         }
 
         return false;
 
-        void AddHolders(int row, TimeRange time)
-            => holders.AddRange(_groupElements.Where(group => group.Holds(row, time) && !holders.Contains(group)));
+        void AddHolders(Element held, int row, TimeRange time)
+            => holders.AddRange(_groupElements.Where(group => group.Span.Holds(held, row, time) && !holders.Contains(group)));
     }
+
+    // Whether the row is one of a locked group for a part of that time, whatever is to go there.
+    internal bool IsInLockedGroup(int layer, TimeRange range)
+        => _hasLockedGroup && Array.Exists(_groupElements, group =>
+            layer > group.Layer && layer <= group.LastLayer && group.Element.Range.Intersects(range)
+            && (group.Element.IsLocked.Value || IsInLockedGroup(group.Element)));
 
     // The elements and everything in the groups among them.
     internal HashSet<Element> IncludeGroupContents(IEnumerable<Element> elements)
