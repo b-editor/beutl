@@ -14,6 +14,7 @@ using Beutl.Graphics.Shapes;
 using Beutl.Graphics3D;
 using Beutl.Graphics3D.Lighting;
 using Beutl.Graphics3D.Primitives;
+using Beutl.Graphics3D.Skyboxes;
 using Beutl.Language;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -334,6 +335,30 @@ public sealed partial class ElementPanelTests
         Assert.That(fields.Find(scene, scene.Lights.Name), Is.Not.Null);
         Assert.That(fields.Find(scene, scene.Objects.Name), Is.Null);
         Assert.That(panel.View.FindControl<Button>("ungroupButton")!.IsVisible, Is.False, "the light would be lost with the scene");
+    }
+
+    [AvaloniaTest]
+    public async Task A_3D_scene_can_be_taken_apart_while_it_has_no_sky()
+    {
+        using Panel_ panel = await OpenGroupAsync(() => new Scene3D(), () => new Cube3D());
+        var scene = (Scene3D)panel.Element.Objects[1];
+        Button ungroup = panel.View.FindControl<Button>("ungroupButton")!;
+        var sky = new ProceduralSkybox();
+        scene.Skybox.Value = sky;
+        await panel.RestAsync();
+        Assert.That(ungroup.IsVisible, Is.False, "the sky would be lost with the scene");
+
+        sky.IsEnabled.Value = false;
+        await panel.RestAsync();
+        Assert.That(ungroup.IsVisible, Is.True);
+
+        sky.IsEnabled.Value = true;
+        await panel.RestAsync();
+        Assert.That(ungroup.IsVisible, Is.False);
+
+        scene.Skybox.Value = null;
+        await panel.RestAsync();
+        Assert.That(ungroup.IsVisible, Is.True);
     }
 
     [AvaloniaTest]

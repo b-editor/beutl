@@ -520,6 +520,20 @@ public class ElementGroupServiceTests
         Assert.That(timeline["x"].ZIndex.Value, Is.EqualTo(3));
     }
 
+    [Test]
+    public void NothingGoesIntoAGroupFromWhichItReachesIntoALockedOne()
+    {
+        const string Elements = "g@0+1 0-4, next@0+4 5-9, a@1 0-4, b@1 5-9, x@6 0-8";
+        using var timeline = new GroupTestTimeline(Elements);
+        timeline["next"].IsLocked.Value = true;
+        Assert.That(Service(timeline).PutInto(timeline.Scene, timeline["g"], [timeline["x"]], MediaTime.Zero), Is.False);
+        Assert.That(timeline.ToString(), Is.EqualTo(Elements));
+
+        timeline["next"].IsLocked.Value = false;
+        Assert.That(Service(timeline).PutInto(timeline.Scene, timeline["g"], [timeline["x"]], MediaTime.Zero), Is.True);
+        Assert.That(timeline.ToString(), Is.EqualTo("g@0+2 0-4, next@0+4 5-9, a@1 0-4, b@1 5-9, x@2 0-8"));
+    }
+
     [TestCase("g@0+5 0-9, a@1 0-5, b@3 0-5", "g@0+3 0-9, a@1 0-5, b@3 0-5")]
     [TestCase("g@0+5 0-9, late@1 10-12", "g@0+0 0-9, late@1 10-12")]
     [TestCase("outer@0+6 0-9, g@1+5 0-9, a@2 0-5", "outer@0+2 0-9, g@1+1 0-9, a@2 0-5")]

@@ -815,8 +815,10 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
 
     // Selects the elements in range on the layers and no others. A pointer move changes few of them, so only those
     // that enter or leave the selection notify. An additive range keeps the elements it started with, so Shift
-    // extends the selection as it does in the graph editor.
-    internal void SelectRange(TimeRange range, int firstLayer, int lastLayer, IReadOnlyCollection<Element>? keep = null)
+    // extends the selection as it does in the graph editor. The bounds of a rectangle, in timeline pixels, leave out what
+    // it misses on the row of a folded group, where the elements beside the bar are on lines of their own.
+    internal void SelectRange(
+        TimeRange range, int firstLayer, int lastLayer, IReadOnlyCollection<Element>? keep = null, (double Top, double Bottom)? bounds = null)
     {
         using var candidates = new PooledList<Element>();
         SceneElementIndex index = Scene.ElementIndex;
@@ -828,10 +830,10 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         var entering = new HashSet<Element>(candidates.Count);
         foreach (Element element in candidates)
         {
-            if (range.Intersects(element.Range) && !_folding.Hides(element)) entering.Add(element);
+            if (range.Intersects(element.Range) && !_folding.Hides(element) && IsInBounds(element)) entering.Add(element);
         }
 
-        entering.UnionWith(_folding.FindTails(range, firstLayer, lastLayer));
+        entering.UnionWith(_folding.FindTails(range, firstLayer, lastLayer).Where(IsInBounds));
         if (keep is not null)
         {
             foreach (Element element in keep)
@@ -841,6 +843,15 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         }
 
         ApplySelection(entering);
+
+        bool IsInBounds(Element element)
+        {
+            if (bounds is not { } shown || _folding.GetLines(_folding.GetShownRow(element)) == 0
+                || FindViewModelFor(element) is not { } clip) return true;
+
+            double top = clip.GetTop();
+            return top < shown.Bottom && top + clip.GetHeight() > shown.Top;
+        }
     }
 
     // The selection an additive range starts with, while its rectangle holds no clip.

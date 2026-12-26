@@ -42,10 +42,16 @@ internal sealed class GroupLayout
     /// what the object of a group holds itself. Other edits of what an element shows leave the groups as they are.
     /// </summary>
     public static bool IsAffectedBy(object? sender)
-        => sender is Element or Scene
-           || (sender is IProperty property
-               && (property.GetOwnerObject() is PortalObject
-                   || (property is IListProperty && property.GetOwnerObject() is IFlowInputOperator)));
+        => sender is Element or Scene || (sender is IProperty property && IsAffectedBy(property));
+
+    private static bool IsAffectedBy(IProperty property) => property.GetOwnerObject() switch
+    {
+        PortalObject => true,
+        IFlowInputOperator => property is IListProperty || property.ValueType.IsAssignableTo(typeof(EngineObject)),
+        // One of the objects in there is turned on or off, such as the sky of a 3D scene.
+        EngineObject { HierarchicalParent: IFlowInputOperator } obj => property == obj.IsEnabled,
+        _ => false,
+    };
 
     public static GroupLayout Create(Scene scene, GroupDrag? drag = null)
     {

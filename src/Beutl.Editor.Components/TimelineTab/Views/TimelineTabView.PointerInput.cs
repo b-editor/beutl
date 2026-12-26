@@ -214,7 +214,7 @@ public sealed partial class TimelineTabView
         int startLayer = viewModel.ToLayerNumber(Math.BitIncrement(rect.Top));
         int endLayer = viewModel.ToLayerNumber(rect.Bottom);
 
-        viewModel.SelectRange(timeRange, startLayer, endLayer, _rangeSelectionBase);
+        viewModel.SelectRange(timeRange, startLayer, endLayer, _rangeSelectionBase, (rect.Top, rect.Bottom));
     }
 
     // Ends a range drag wherever its pointer was released, including over another control.
