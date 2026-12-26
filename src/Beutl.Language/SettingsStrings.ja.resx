@@ -405,7 +405,7 @@
     <value>{0} を既定に戻す</value>
   </data>
   <data name="SettingsScope_SetEveryEnvironment" xml:space="preserve">
-    <value>すべての環境をこの値にそろえる</value>
+    <value>すべての環境にこの値を適用</value>
   </data>
   <data name="SettingsScope_NotSet" xml:space="preserve">
     <value>未設定</value>
@@ -635,7 +635,7 @@
 {0}</value>
   </data>
   <data name="AiAgents_ExternalRelocate" xml:space="preserve">
-    <value>フォルダーを選び直す…</value>
+    <value>フォルダーを再選択…</value>
   </data>
   <data name="AiAgents_ExternalForget" xml:space="preserve">
     <value>一覧から削除</value>
@@ -956,7 +956,7 @@
     <value>今すぐ同期</value>
   </data>
   <data name="SettingsSync_UseCloud" xml:space="preserve">
-    <value>クラウドの設定を使う</value>
+    <value>クラウドの設定を使用</value>
   </data>
   <data name="SettingsSync_ReplaceCloud" xml:space="preserve">
     <value>この環境の設定でクラウドを置き換える</value>
@@ -1292,7 +1292,7 @@
     <value>Enter で改行します。</value>
   </data>
   <data name="AiAgents_SendWhileRunning_Queue" xml:space="preserve">
-    <value>いまのターンが終わってから順に送ります。</value>
+    <value>現在のターンの完了後に、順番に送信します。</value>
   </data>
   <data name="AiAgents_SendWhileRunning_Steer" xml:space="preserve">
     <value>実行中のターンにすぐ伝えます。</value>

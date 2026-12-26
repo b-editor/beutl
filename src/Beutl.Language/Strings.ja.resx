@@ -286,7 +286,7 @@
     <value>{0} は、このエディタが読み込んだあとに Beutl の外で変更されました。</value>
   </data>
   <data name="SceneReadAgainFromDiskFormat" xml:space="preserve">
-    <value>{0} をディスクから読み直しました。</value>
+    <value>{0} をディスクから再読み込みしました。</value>
   </data>
   <data name="HtmlCompositionClipsRemovedFormat" xml:space="preserve">
     <value>これらのクリップはファイルからなくなったため、要素を削除しました。Beutl で追加していた内容も一緒になくなります: {0}</value>
@@ -304,10 +304,10 @@
     <value>これらの要素はファイル内のクリップのコピーです。そのまま残り、ファイルの変更には追従しません: {0}</value>
   </data>
   <data name="SaveBeforeProjectReload" xml:space="preserve">
-    <value>編集中の内容を保存し、実行中の書き出しを終えてからプロジェクトを読み直してください。</value>
+    <value>編集中の内容を保存し、実行中の書き出しを終えてからプロジェクトを再読み込みしてください。</value>
   </data>
   <data name="ReadAgainFromDisk" xml:space="preserve">
-    <value>読み直す</value>
+    <value>再読み込み</value>
   </data>
   <data name="OverwriteOnDisk" xml:space="preserve">
     <value>上書きする</value>
@@ -505,7 +505,7 @@
     <value>編集モード</value>
   </data>
   <data name="BulkSelection" xml:space="preserve">
-    <value>まとめて選択</value>
+    <value>一括選択</value>
   </data>
   <data name="SelectFollowingElements" xml:space="preserve">
     <value>後続要素</value>
@@ -628,55 +628,55 @@
     <value>エフェクトを追加</value>
   </data>
   <data name="PropertyPanel_StackTransform" xml:space="preserve">
-    <value>変形を重ねる</value>
+    <value>トランスフォームを追加</value>
   </data>
   <data name="PropertyPanel_ScaleSeparately" xml:space="preserve">
-    <value>縦横を別々にする</value>
+    <value>縦横比の固定を解除</value>
   </data>
   <data name="PropertyPanel_StartMovement" xml:space="preserve">
-    <value>動きを付ける</value>
+    <value>アニメーションを追加</value>
   </data>
   <data name="Movement_TitleFormat" xml:space="preserve">
-    <value>{0}の動き</value>
+    <value>{0}のアニメーション</value>
   </data>
   <data name="Movement_Start" xml:space="preserve">
-    <value>始</value>
+    <value>開始</value>
   </data>
   <data name="Movement_End" xml:space="preserve">
-    <value>終</value>
+    <value>終了</value>
   </data>
   <data name="Movement_Change" xml:space="preserve">
-    <value>動き方を変える</value>
+    <value>イージングを変更</value>
   </data>
   <data name="Movement_Previous" xml:space="preserve">
-    <value>前の動き</value>
+    <value>前の区間</value>
   </data>
   <data name="Movement_Next" xml:space="preserve">
-    <value>次の動き</value>
+    <value>次の区間</value>
   </data>
   <data name="Movement_Play" xml:space="preserve">
-    <value>動きを見る</value>
+    <value>再生</value>
   </data>
   <data name="Movement_Remove" xml:space="preserve">
-    <value>動きを消す</value>
+    <value>アニメーションを削除</value>
   </data>
   <data name="Movement_Steady" xml:space="preserve">
-    <value>一定</value>
+    <value>リニア</value>
   </data>
   <data name="Movement_SlowDown" xml:space="preserve">
-    <value>だんだん遅く</value>
+    <value>イーズアウト</value>
   </data>
   <data name="Movement_SpeedUp" xml:space="preserve">
-    <value>だんだん速く</value>
+    <value>イーズイン</value>
   </data>
   <data name="Movement_Smooth" xml:space="preserve">
-    <value>なめらか</value>
+    <value>インアウト</value>
   </data>
   <data name="Movement_Overshoot" xml:space="preserve">
-    <value>行きすぎて戻る</value>
+    <value>バック</value>
   </data>
   <data name="Movement_Bounce" xml:space="preserve">
-    <value>はずむ</value>
+    <value>バウンス</value>
   </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>混在</value>
@@ -685,34 +685,34 @@
     <value>{0} 秒</value>
   </data>
   <data name="PropertyPanel_UsedLength" xml:space="preserve">
-    <value>{0}のうち {1}を使用中</value>
+    <value>使用範囲 {1} / {0}</value>
   </data>
   <data name="PropertyPanel_SelectedCount" xml:space="preserve">
-    <value>{0}個を選択中</value>
+    <value>{0} 個の要素を選択中</value>
   </data>
   <data name="PropertyPanel_Locked" xml:space="preserve">
     <value>ロック中</value>
   </data>
   <data name="PropertyPanel_Unlock" xml:space="preserve">
-    <value>ロックを外す</value>
+    <value>ロックを解除</value>
   </data>
   <data name="PropertyPanel_AllProperties" xml:space="preserve">
-    <value>すべての項目</value>
+    <value>すべてのプロパティ</value>
   </data>
   <data name="PropertyPanel_ShowAllProperties" xml:space="preserve">
-    <value>すべての項目を見る</value>
+    <value>すべてのプロパティを表示</value>
   </data>
   <data name="PropertyPanel_SearchProperties" xml:space="preserve">
-    <value>項目をさがす</value>
+    <value>プロパティを検索</value>
   </data>
   <data name="PropertyPanel_NoPropertiesFound" xml:space="preserve">
-    <value>見つかりませんでした</value>
+    <value>一致するプロパティがありません</value>
   </data>
   <data name="FlipHorizontally" xml:space="preserve">
-    <value>左右に反転</value>
+    <value>左右反転</value>
   </data>
   <data name="FlipVertically" xml:space="preserve">
-    <value>上下に反転</value>
+    <value>上下反転</value>
   </data>
   <data name="AlignTop" xml:space="preserve">
     <value>上揃え</value>
@@ -1309,13 +1309,13 @@
     <value>パレット {0}</value>
   </data>
   <data name="ColorPalette_AddCurrentColor" xml:space="preserve">
-    <value>今の色を追加</value>
+    <value>現在の色を追加</value>
   </data>
   <data name="ColorPalette_PaletteActions" xml:space="preserve">
     <value>パレットの操作</value>
   </data>
   <data name="ColorPalette_EmptyHint" xml:space="preserve">
-    <value>＋ で今の色を追加できます。</value>
+    <value>＋ で現在の色を追加できます。</value>
   </data>
   <data name="ColorPalette_SavedInProject" xml:space="preserve">
     <value>このプロジェクトに保存されています</value>
@@ -1324,7 +1324,7 @@
     <value>このプロジェクトに保存</value>
   </data>
   <data name="ColorPalette_UseInAllProjects" xml:space="preserve">
-    <value>すべてのプロジェクトで使う</value>
+    <value>すべてのプロジェクトで使用</value>
   </data>
   <data name="ColorPalette_MoveUp" xml:space="preserve">
     <value>上へ移動</value>
@@ -1339,7 +1339,7 @@
     <value>新しいパレットに追加…</value>
   </data>
   <data name="ColorPalette_ReplaceWithCurrentColor" xml:space="preserve">
-    <value>今の色に置き換え</value>
+    <value>現在の色に置き換え</value>
   </data>
   <data name="ColorPalette_RemoveFromRecent" xml:space="preserve">
     <value>最近使った色から削除</value>
@@ -1755,7 +1755,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>一定な値</value>
   </data>
   <data name="SameValueForAll" xml:space="preserve">
-    <value>すべて同じ値にする</value>
+    <value>すべて同じ値に設定</value>
   </data>
   <data name="Null" xml:space="preserve">
     <value>なし</value>
@@ -2424,16 +2424,16 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>新しいブランチに復元…</value>
   </data>
   <data name="VersionControl_CombineHistoryMenu" xml:space="preserve">
-    <value>ここより前をまとめる</value>
+    <value>これ以前の履歴を統合</value>
   </data>
   <data name="VersionControl_CombineHistoryConfirm" xml:space="preserve">
-    <value>まとめる</value>
+    <value>統合</value>
   </data>
   <data name="VersionControl_CombineHistoryCalculating" xml:space="preserve">
     <value>計算中…</value>
   </data>
   <data name="VersionControl_CombineHistoryHeaderFormat" xml:space="preserve">
-    <value>{0} 件のスナップショットを 1 件にまとめます</value>
+    <value>{0} 件のスナップショットを 1 件に統合します</value>
   </data>
   <data name="VersionControl_CombineHistoryNothingFreed" xml:space="preserve">
     <value>解放される容量はありません</value>
@@ -2448,49 +2448,49 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>プロジェクトを閉じて再度開くため、現在の取り消し履歴は消去されます。</value>
   </data>
   <data name="VersionControl_CombineHistoryNothingToCombine" xml:space="preserve">
-    <value>このスナップショットより前に履歴がないため、まとめる対象がありません。</value>
+    <value>このスナップショットより前に履歴がないため、統合する対象がありません。</value>
   </data>
   <data name="VersionControl_CombineHistoryResume" xml:space="preserve">
-    <value>履歴はまとめましたが、リモートへの送信が完了していません。「まとめる」を実行すると残りを送信します。</value>
+    <value>履歴は統合しましたが、リモートへの送信が完了していません。「統合」を実行すると残りを送信します。</value>
   </data>
   <data name="VersionControl_CombineHistoryEnclosingRepository" xml:space="preserve">
-    <value>このプロジェクトは他のファイルを含むリポジトリ内にあるため、履歴をまとめることはできません。</value>
+    <value>このプロジェクトは他のファイルを含むリポジトリ内にあるため、履歴を統合できません。</value>
   </data>
   <data name="VersionControl_CombineHistoryOtherWorktreeFormat" xml:space="preserve">
-    <value>{0} は別のワークツリーでチェックアウトされているため、履歴をまとめることはできません。</value>
+    <value>{0} は別のワークツリーでチェックアウトされているため、履歴を統合できません。</value>
   </data>
   <data name="VersionControl_CombineHistoryOriginMissing" xml:space="preserve">
     <value>送信前にリモートが削除されました。</value>
   </data>
   <data name="VersionControl_CombineHistoryRemoteChangedFormat" xml:space="preserve">
-    <value>履歴をまとめている間にリモートの {0} が更新されました。</value>
+    <value>履歴の統合中にリモートの {0} が更新されました。</value>
   </data>
   <data name="VersionControl_CombineHistorySendingFormat" xml:space="preserve">
     <value>{0} を送信しています…</value>
   </data>
   <data name="VersionControl_CombiningHistory" xml:space="preserve">
-    <value>履歴をまとめています…</value>
+    <value>履歴を統合しています…</value>
   </data>
   <data name="VersionControl_CombineHistoryDoneHosted" xml:space="preserve">
-    <value>履歴をまとめました。使用されなくなったメディアは、約 7 日後に Beutl Hosted Git から自動的に削除されます。</value>
+    <value>履歴を統合しました。使用されなくなったメディアは、約 7 日後に Beutl Hosted Git から自動的に削除されます。</value>
   </data>
   <data name="VersionControl_CombineHistoryDoneRemote" xml:space="preserve">
-    <value>履歴をまとめました。容量が解放されるかどうかはホスティングサービスによって異なります。GitHub では、強制プッシュによって Git LFS の容量は解放されません。</value>
+    <value>履歴を統合しました。容量が解放されるかどうかはホスティングサービスによって異なります。GitHub では、強制プッシュによって Git LFS の容量は解放されません。</value>
   </data>
   <data name="VersionControl_CombineHistoryDoneLocal" xml:space="preserve">
-    <value>ローカルの履歴をまとめました。</value>
+    <value>ローカルの履歴を統合しました。</value>
   </data>
   <data name="VersionControl_CombinedHistoryAdopted" xml:space="preserve">
-    <value>別のコピーでまとめられた履歴に合わせました。</value>
+    <value>別のコピーで統合された履歴に合わせました。</value>
   </data>
   <data name="VersionControl_CombinedHistoryAdoptedWithSnapshotsFormat" xml:space="preserve">
-    <value>別のコピーでまとめられた履歴に合わせ、{0} 件の未送信のスナップショットを引き継ぎました。</value>
+    <value>別のコピーで統合された履歴に合わせ、{0} 件の未送信のスナップショットを引き継ぎました。</value>
   </data>
   <data name="VersionControl_CombinedHistoryAdoptedPushFailed" xml:space="preserve">
-    <value>別のコピーでまとめられた履歴に合わせましたが、スナップショットを送信できませんでした。もう一度プッシュしてください。</value>
+    <value>別のコピーで統合された履歴に合わせましたが、スナップショットを送信できませんでした。もう一度プッシュしてください。</value>
   </data>
   <data name="VersionControl_PushRefusedCombinedHistory" xml:space="preserve">
-    <value>リモートの履歴は別のコピーでまとめられています。このプッシュはまとめる前の履歴を送り返すため、中止しました。</value>
+    <value>リモートの履歴は別のコピーで統合されています。このプッシュは統合前の履歴を送り返すため、中止しました。</value>
   </data>
   <data name="VersionControl_NewBranch" xml:space="preserve">
     <value>新しいブランチ…</value>
@@ -3037,7 +3037,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>このバージョンの変更</value>
   </data>
   <data name="VersionChange_FromNow" xml:space="preserve">
-    <value>今との差分</value>
+    <value>現在との差分</value>
   </data>
   <data name="VersionChange_SameAsSinceLastVersion" xml:space="preserve">
     <value>最新のバージョンなので、『前回のバージョンからの変更』と同じ内容です</value>
@@ -3184,7 +3184,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>エージェントがこのタブを操作しています。</value>
   </data>
   <data name="BrowserAgentStopTip" xml:space="preserve">
-    <value>このタブでのエージェントを止めます。続ける前にもう一度確認します。</value>
+    <value>このタブでのエージェントの操作を停止します。再開時に再度確認します。</value>
   </data>
   <data name="BrowserAgentAllow" xml:space="preserve">
     <value>エージェントのブラウザ操作を許可しますか？</value>
@@ -3205,10 +3205,10 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>許可しない</value>
   </data>
   <data name="BrowserAgentUpload" xml:space="preserve">
-    <value>エージェントが {0} にファイルを送ることを許可しますか？</value>
+    <value>エージェントによる {0} へのファイルの送信を許可しますか？</value>
   </data>
   <data name="BrowserAgentUploadSend" xml:space="preserve">
-    <value>送る</value>
+    <value>送信</value>
   </data>
   <data name="BrowserAgentsAllowed" xml:space="preserve">
     <value>エージェントのブラウザ操作を許可</value>
@@ -3229,14 +3229,14 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>Cookie を管理するにはブラウザータブを開いてください。エンジンによっては Cookie の削除を利用できません。</value>
   </data>
   <data name="BrowserStartDescription" xml:space="preserve">
-    <value>編集しながら、参考資料や素材を検索。
-素材をタイムラインへ取り込めます。</value>
+    <value>参考資料や素材を検索し、
+タイムラインに追加できます。</value>
   </data>
   <data name="BrowserStartSearch" xml:space="preserve">
-    <value>検索を始める</value>
+    <value>検索</value>
   </data>
   <data name="BrowserBookmarksEmpty" xml:space="preserve">
-    <value>よく使うページを、ここに</value>
+    <value>ブックマークはありません</value>
   </data>
   <data name="BrowserBookmarksHint" xml:space="preserve">
     <value>「追加」からブックマークを登録すると、参考ページや素材サイトをすぐに開けます。</value>
@@ -3260,14 +3260,14 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>サイトのログイン状態や設定を保持する Cookie を削除します。</value>
   </data>
   <data name="BrowserHistoryIntro" xml:space="preserve">
-    <value>保存した素材を、すぐに使える場所に。</value>
+    <value>ダウンロードした素材の履歴です。</value>
   </data>
   <data name="BrowserHistoryEmpty" xml:space="preserve">
     <value>ダウンロード履歴はありません</value>
   </data>
   <data name="BrowserHistoryEmptyHint" xml:space="preserve">
-    <value>履歴の記録が有効なら、
-保存した素材がここに表示されます。</value>
+    <value>履歴の記録を有効にすると、
+ダウンロードした素材が表示されます。</value>
   </data>
   <data name="BrowserAddToTimeline" xml:space="preserve">
     <value>タイムラインに追加</value>
@@ -3750,7 +3750,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>ピン留めする</value>
   </data>
   <data name="NewToolTab_Unpin" xml:space="preserve">
-    <value>ピン留めを外す</value>
+    <value>ピン留めを解除</value>
   </data>
   <data name="GoToMarker" xml:space="preserve">
     <value>マーカーへ移動…</value>
@@ -4581,7 +4581,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>タイムラインで表示</value>
   </data>
   <data name="Scene3DTabUseCamera" xml:space="preserve">
-    <value>カメラを使う</value>
+    <value>カメラを使用</value>
   </data>
   <data name="Scene3DTabAddLights" xml:space="preserve">
     <value>ライトを追加</value>

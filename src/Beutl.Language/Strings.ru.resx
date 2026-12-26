@@ -633,16 +633,16 @@
     <value>Добавить эффект</value>
   </data>
   <data name="PropertyPanel_StackTransform" xml:space="preserve">
-    <value>Наложить преобразование</value>
+    <value>Добавить трансформацию</value>
   </data>
   <data name="PropertyPanel_ScaleSeparately" xml:space="preserve">
-    <value>Менять ширину и высоту отдельно</value>
+    <value>Снять фиксацию пропорций</value>
   </data>
   <data name="PropertyPanel_StartMovement" xml:space="preserve">
-    <value>Добавить движение</value>
+    <value>Добавить анимацию</value>
   </data>
   <data name="Movement_TitleFormat" xml:space="preserve">
-    <value>Движение: {0}</value>
+    <value>Анимация: {0}</value>
   </data>
   <data name="Movement_Start" xml:space="preserve">
     <value>От</value>
@@ -651,22 +651,22 @@
     <value>До</value>
   </data>
   <data name="Movement_Change" xml:space="preserve">
-    <value>Изменить характер движения</value>
+    <value>Изменить плавность</value>
   </data>
   <data name="Movement_Previous" xml:space="preserve">
-    <value>Предыдущее движение</value>
+    <value>Предыдущий участок</value>
   </data>
   <data name="Movement_Next" xml:space="preserve">
-    <value>Следующее движение</value>
+    <value>Следующий участок</value>
   </data>
   <data name="Movement_Play" xml:space="preserve">
-    <value>Показать</value>
+    <value>Воспроизвести</value>
   </data>
   <data name="Movement_Remove" xml:space="preserve">
-    <value>Убрать движение</value>
+    <value>Удалить всё</value>
   </data>
   <data name="Movement_Steady" xml:space="preserve">
-    <value>Равномерно</value>
+    <value>Линейно</value>
   </data>
   <data name="Movement_SlowDown" xml:space="preserve">
     <value>Замедление</value>
@@ -3240,7 +3240,7 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Начать просмотр</value>
   </data>
   <data name="BrowserBookmarksEmpty" xml:space="preserve">
-    <value>Любимые страницы в одном месте</value>
+    <value>Нет закладок</value>
   </data>
   <data name="BrowserBookmarksHint" xml:space="preserve">
     <value>Добавьте закладку, чтобы быстро открывать страницы с референсами и сайты с материалами.</value>
@@ -3264,7 +3264,7 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Удалить файлы cookie, используемые для сеансов и настроек сайтов.</value>
   </data>
   <data name="BrowserHistoryIntro" xml:space="preserve">
-    <value>Ваши сохранённые медиа, готовые к использованию.</value>
+    <value>История скачанных медиа.</value>
   </data>
   <data name="BrowserHistoryEmpty" xml:space="preserve">
     <value>Загрузок пока нет</value>
