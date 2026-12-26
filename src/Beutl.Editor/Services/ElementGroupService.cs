@@ -120,6 +120,7 @@ internal sealed class ElementGroupService : IElementGroupService
 
             foreach ((Element matte, Element source) in mattes) matte.MatteSourceZIndex.Value = source.ZIndex.Value;
             GroupRoom.CutSpareRows(moving, row + rows.Length - 1);
+            scene.ExtendDurationToCover(moving.Max(element => element.Range.End), _configuration.AutoAdjustSceneDuration.Value);
             boxes?.Apply();
         }, CommandNames.MoveElement);
         return true;
