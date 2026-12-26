@@ -862,6 +862,32 @@ public sealed class ElementSplitSpeedTests
         })];
     }
 
+    // The source position that the video of the active element shows at each of the times.
+    private double[] VideoPositions(MediaTime[] times, Func<SourceVideo, bool>? select = null)
+    {
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        return [.. times.Select(time =>
+        {
+            var root = compositor.EvaluateGraphics(time).Objects.OfType<Drawable.Resource>().Single();
+            SourceVideo.Resource video = select is null
+                ? SingleResource<SourceVideo.Resource>(root)
+                : Descendants(root).OfType<SourceVideo.Resource>()
+                    .Single(item => select(item.GetOriginal()!));
+            return (video.RequestedPosition + video.OffsetPosition).ToSeconds();
+        })];
+    }
+
+    // The width the shape beside the video has at each of the times.
+    private float[] ShapeWidths(MediaTime[] times)
+    {
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        return [.. times.Select(time =>
+        {
+            var root = compositor.EvaluateGraphics(time).Objects.OfType<Drawable.Resource>().Single();
+            return SingleResource<RectShape.Resource>(root).Width;
+        })];
+    }
+
     // The outer controller plays second 1 at 200%, and so the inner one reads its expression at second 2, not at second 1.
     [Test]
     public void Split_ExpressionOnAnInnerController_ContinuesFromTheCut()
@@ -2166,6 +2192,537 @@ public sealed class ElementSplitSpeedTests
             Assert.That(BackVideo(second).OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(4)));
             Assert.That(ComposedPositions([MediaTime.FromSeconds(2.5), MediaTime.FromSeconds(3.5)]),
                 Is.EqualTo(new[] { 5.0, 7.0 }).Within(1e-6));
+        });
+    }
+
+    // A video under a negative offset controller keeps its place in the file across a split (#6296).
+    [TestCase(15)]
+    [TestCase(30)]
+    [TestCase(45)]
+    public void Split_VideoUnderANegativeOffsetController_ContinuesFromTheCut(int cutFrame)
+    {
+        var video = new SourceVideo { Source = { Value = TrimTestMedia.CreateVideoSource(60) } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video);
+        element.Objects.Add(new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } });
+        var rate = new Rational(30);
+        MediaTime[] times = [.. Enumerable.Range(cutFrame, 120 - cutFrame)
+            .Select(frame => MediaTime.FromFrames(frame, rate))];
+        double[] uncut = ComposedPositions(times);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(cutFrame, rate));
+
+        Assert.That(ComposedPositions(times), Is.EqualTo(uncut).Within(1e-6));
+    }
+
+    [TestCase(50f, 15)]
+    [TestCase(200f, 15)]
+    [TestCase(33.3f, 15)]
+    [TestCase(50f, 30)]
+    [TestCase(200f, 30)]
+    [TestCase(33.3f, 30)]
+    [TestCase(50f, 45)]
+    [TestCase(200f, 45)]
+    [TestCase(33.3f, 45)]
+    public void Split_VideoUnderANegativeOffsetSpeedController_ContinuesFromTheCut(float speed, int cutFrame)
+    {
+        var video = new SourceVideo { Source = { Value = TrimTestMedia.CreateVideoSource(60) } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video);
+        element.Objects.Add(new DrawableTimeController
+        {
+            OffsetPosition = { Value = MediaTime.FromSeconds(-1) },
+            Speed = { Value = speed },
+        });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, cutFrame, 120, rate);
+        double[] uncut = VideoPositions(times);
+        int startIndex = Array.FindIndex(times, time => time >= MediaTime.FromSeconds(1));
+        if (cutFrame == 15)
+            Assert.That(uncut[startIndex], Is.EqualTo(0).Within(1e-6), "The uncut clip begins at its start.");
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(cutFrame, rate));
+
+        double[] after = VideoPositions(times);
+        Assert.Multiple(() =>
+        {
+            Assert.That(after, Is.EqualTo(uncut).Within(1e-6));
+            if (cutFrame == 15)
+                Assert.That(after[startIndex], Is.EqualTo(0).Within(1e-6), "The first frame shows the start, not the end of the file.");
+        });
+    }
+
+    [TestCase(15)]
+    [TestCase(30)]
+    [TestCase(45)]
+    public void Split_GroupedVideoUnderANegativeOffsetController_ContinuesFromTheCut(int cutFrame)
+    {
+        PutSceneInAProject();
+        var group = new DrawableGroup { Children = { CreateGroupedVideo() } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, cutFrame, 120, rate);
+        double[] uncut = VideoPositions(times);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(cutFrame, rate));
+
+        Assert.That(VideoPositions(times), Is.EqualTo(uncut).Within(1e-6));
+    }
+
+    [TestCase(200f, 2.0, 45)]
+    [TestCase(200f, -2.0, 45)]
+    [TestCase(50f, 1.0, 15)]
+    [TestCase(50f, -1.0, 15)]
+    public void Split_GroupedVideoWithOwnSpeedAndOffsetUnderANegativeOffsetController_ContinuesFromTheCut(
+        float speed, double offset, int cutFrame)
+    {
+        PutSceneInAProject();
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(speed, offset) } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, cutFrame, 120, rate);
+        double[] uncut = VideoPositions(times);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(cutFrame, rate));
+
+        Assert.That(VideoPositions(times), Is.EqualTo(uncut).Within(1e-6));
+    }
+
+    [TestCase(15)]
+    [TestCase(45)]
+    public void Split_LoopingVideoUnderANegativeOffsetController_ContinuesFromTheCut(int cutFrame)
+    {
+        var video = new SourceVideo
+        {
+            Source = { Value = TrimTestMedia.CreateVideoSource(60) },
+            IsLoop = { Value = true },
+        };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video);
+        element.Objects.Add(new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, cutFrame, 120, rate);
+        double[] uncut = VideoPositions(times);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(cutFrame, rate));
+
+        Assert.That(VideoPositions(times), Is.EqualTo(uncut).Within(1e-6));
+    }
+
+    [TestCase(16)]
+    [TestCase(31)]
+    public void Split_FrameRateControllerWithNegativeOffsetOffTheGrid_ContinuesFromTheCut(int cutFrame)
+    {
+        var video = new SourceVideo { Source = { Value = TrimTestMedia.CreateVideoSource(60) } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video);
+        element.Objects.Add(new DrawableTimeController
+        {
+            OffsetPosition = { Value = MediaTime.FromSeconds(-1) },
+            FrameRate = { Value = 4f },
+        });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, cutFrame, 120, rate);
+        double[] uncut = VideoPositions(times);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(cutFrame, rate));
+
+        Assert.That(VideoPositions(times), Is.EqualTo(uncut).Within(1e-6));
+    }
+
+    [TestCase(false, 15)]
+    [TestCase(false, 45)]
+    [TestCase(true, 15)]
+    [TestCase(true, 45)]
+    public void Split_NestedControllersWithNegativeOffset_ContinueFromTheCut(bool onOuter, int cutFrame)
+    {
+        var inner = new DrawableTimeController();
+        var outer = new DrawableTimeController();
+        (onOuter ? outer : inner).OffsetPosition.Value = MediaTime.FromSeconds(-1);
+        Element element = AddVideoUnder(inner, outer);
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, cutFrame, 120, rate);
+        double[] uncut = VideoPositions(times);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(cutFrame, rate));
+
+        Assert.That(VideoPositions(times), Is.EqualTo(uncut).Within(1e-6));
+    }
+
+    [Test]
+    public void Split_NestedControllersWithFractionalOffsets_DoesNotFlashTheEndAtTheFirstFrame()
+    {
+        var rate = new Rational(30);
+        const float outerSpeed = 33.3f;
+        MediaTime innerOffset = MediaTime.FromSeconds(-(10 / 30d) * ((double)outerSpeed / 100d));
+        var inner = new DrawableTimeController { OffsetPosition = { Value = innerOffset } };
+        var outer = new DrawableTimeController { Speed = { Value = outerSpeed } };
+        Element element = AddVideoUnder(inner, outer);
+        MediaTime[] times = [MediaTime.FromFrames(10, rate)];
+        double[] uncut = VideoPositions(times);
+        Assert.That(uncut[0], Is.EqualTo(0).Within(1e-6));
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(3, rate));
+
+        Assert.That(VideoPositions(times), Is.EqualTo(uncut).Within(1e-6));
+    }
+
+    [TestCase(15)]
+    [TestCase(45)]
+    [TestCase(75)]
+    public void Split_NestedControllersBothWithNegativeOffsets_ContinueFromTheCut(int cutFrame)
+    {
+        var inner = new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } };
+        var outer = new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } };
+        Element element = AddVideoUnder(inner, outer);
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, cutFrame, 120, rate);
+        double[] uncut = VideoPositions(times);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(cutFrame, rate));
+
+        Assert.That(VideoPositions(times), Is.EqualTo(uncut).Within(1e-6));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Split_NestedControllersWithDifferentNegativeOffsetsAndFrameRate_ContinueFromTheCut(bool frameRateOnOuter)
+    {
+        var inner = new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-0.5) } };
+        var outer = new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } };
+        (frameRateOnOuter ? outer : inner).FrameRate.Value = 4f;
+        Element element = AddVideoUnder(inner, outer);
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 36, 120, rate);
+        double[] uncut = VideoPositions(times);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(36, rate));
+
+        Assert.That(VideoPositions(times), Is.EqualTo(uncut).Within(1e-6));
+    }
+
+    [TestCase(15, 45)]
+    [TestCase(45, 75)]
+    public void Split_NestedControllersBothWithNegativeOffsets_BackPieceAgainContinuesFromTheCut(
+        int firstCutFrame, int secondCutFrame)
+    {
+        var inner = new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } };
+        var outer = new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } };
+        Element element = AddVideoUnder(inner, outer);
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, secondCutFrame, 120, rate);
+        double[] uncut = VideoPositions(times);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(firstCutFrame, rate));
+        Element back = _harness.Scene.Children.Single(child => child != element);
+        _service.Split(_harness.Scene, [back], MediaTime.FromFrames(secondCutFrame, rate));
+
+        Assert.That(VideoPositions(times), Is.EqualTo(uncut).Within(1e-6));
+    }
+
+    [TestCase(60)]
+    [TestCase(90)]
+    public void Split_BackPieceAgainUnderANegativeOffsetController_ContinuesFromTheCut(int secondCutFrame)
+    {
+        var video = new SourceVideo { Source = { Value = TrimTestMedia.CreateVideoSource(60) } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video);
+        element.Objects.Add(new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, secondCutFrame, 120, rate);
+        double[] uncut = VideoPositions(times);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(45, rate));
+        Element back = _harness.Scene.Children.Single(child => child != element);
+        _service.Split(_harness.Scene, [back], MediaTime.FromFrames(secondCutFrame, rate));
+
+        Assert.That(VideoPositions(times), Is.EqualTo(uncut).Within(1e-6));
+    }
+
+    [Test]
+    public void SilenceSplit_VideoUnderANegativeOffsetController_ContinuesFromTheCut()
+    {
+        var video = new SourceVideo { Source = { Value = TrimTestMedia.CreateVideoSource(60) } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video);
+        element.Objects.Add(new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 75, 120, rate);
+        double[] uncut = VideoPositions(times);
+
+        new SilenceSplitService(_harness.History, new Beutl.Configuration.EditorConfig(), decoders: _decoders).Apply(
+            _harness.Scene, element, [new TimeRange(MediaTime.FromSeconds(1.5), MediaTime.FromSeconds(1))],
+            SilenceSplitMode.DeleteSilence, false);
+
+        Assert.That(VideoPositions(times), Is.EqualTo(uncut).Within(1e-6));
+    }
+
+    [Test]
+    public void Split_ControllerOffsetExpressionOfNegativeOneSecond_ContinuesFromTheCut()
+    {
+        var video = new SourceVideo { Source = { Value = TrimTestMedia.CreateVideoSource(60) } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video);
+        var controller = new DrawableTimeController();
+        controller.OffsetPosition.Expression = Expression.Create<MediaTime>("TimeSpan.FromSeconds(-1)");
+        element.Objects.Add(controller);
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 45, 120, rate);
+        double[] uncut = VideoPositions(times);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(45, rate));
+
+        Assert.That(VideoPositions(times), Is.EqualTo(uncut).Within(1e-6));
+    }
+
+    [TestCase(1.25)]
+    [TestCase(1.5)]
+    [TestCase(1.75)]
+    public void Split_AnchoredVideoInGroupUnderNegativeOffsetController_ShowsTheUncutPositions(double ownStart)
+    {
+        PutSceneInAProject();
+        var anchored = CreateGroupedVideo();
+        anchored.IsTimeAnchor.Value = true;
+        anchored.TimeRange.Value = new TimeRange(MediaTime.FromSeconds(ownStart), MediaTime.FromSeconds(4));
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), anchored } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 45, 120, rate);
+        bool IsAnchored(SourceVideo item) => item.IsTimeAnchor.Value;
+        double[] uncut = VideoPositions(times, IsAnchored);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(45, rate));
+
+        Assert.That(VideoPositions(times, IsAnchored), Is.EqualTo(uncut).Within(1e-6));
+    }
+
+    [Test]
+    public void Slip_AfterSplitWithAnchoredVideoUnderNegativeOffsetController_StaysInsideFile()
+    {
+        PutSceneInAProject();
+        MediaTime cut = MediaTime.FromSeconds(1.5);
+        var anchored = CreateGroupedVideo();
+        anchored.IsTimeAnchor.Value = true;
+        anchored.TimeRange.Value = new TimeRange(cut, MediaTime.FromSeconds(4));
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), anchored } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } });
+        _service.Split(_harness.Scene, [element], cut);
+        Element back = _harness.Scene.Children.Single(child => child != element);
+        var slip = new ElementSlipService(_harness.History, decoders: _decoders);
+
+        slip.Slip(_harness.Scene, [back], MediaTime.FromSeconds(0.5));
+
+        double position = VideoPositions([MediaTime.FromSeconds(2.4)], item => item.IsTimeAnchor.Value).Single();
+        Assert.That(position, Is.InRange(0d, 60d));
+    }
+
+    [Test]
+    public void Split_AnchoredVideoStartingAtTheCutUnderAFrameRateController_ShowsTheUncutPositions()
+    {
+        PutSceneInAProject();
+        var rate = new Rational(30);
+        MediaTime cut = MediaTime.FromFrames(31, rate);
+        var anchored = CreateGroupedVideo();
+        anchored.IsTimeAnchor.Value = true;
+        anchored.TimeRange.Value = new TimeRange(cut, MediaTime.FromSeconds(4));
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), anchored } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 31, 60, rate);
+        bool IsAnchored(SourceVideo item) => item.IsTimeAnchor.Value;
+        double[] uncut = VideoPositions(times, IsAnchored);
+
+        _service.Split(_harness.Scene, [element], cut);
+
+        Assert.That(VideoPositions(times, IsAnchored), Is.EqualTo(uncut).Within(1e-6));
+    }
+
+    [Test]
+    public void Split_ShapeKeyFramesBesideVideoUnderNegativeOffsetController_KeepTheirValues()
+    {
+        PutSceneInAProject();
+        var video = CreateGroupedVideo();
+        var shape = new RectShape();
+        var animation = new KeyFrameAnimation<float>();
+        animation.KeyFrames.Add(new KeyFrame<float>
+        {
+            KeyTime = { Value = MediaTime.Zero },
+            Value = { Value = 10f },
+            Easing = { Value = new LinearEasing() },
+        });
+        animation.KeyFrames.Add(new KeyFrame<float>
+        {
+            KeyTime = { Value = MediaTime.FromSeconds(4) },
+            Value = { Value = 410f },
+            Easing = { Value = new LinearEasing() },
+        });
+        shape.Width.SetKeyFrameAnimation(animation);
+        var group = new DrawableGroup { Children = { video, shape } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 45, 120, rate);
+        float[] uncut = ShapeWidths(times);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(45, rate));
+
+        Assert.That(ShapeWidths(times), Is.EqualTo(uncut).Within(1e-4));
+    }
+
+    [TestCase(45)]
+    [TestCase(15)]
+    public void Split_PrewarmedEmitterBesideVideoUnderNegativeOffsetController_KeepsItsTime(int cutFrame)
+    {
+        PutSceneInAProject();
+        var emitter = CreateEmitter(MediaTime.FromSeconds(3));
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), emitter } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, cutFrame, 120, rate);
+        int[] uncut = ParticleCounts(times);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(cutFrame, rate));
+
+        int[] after = ParticleCounts(times);
+        if (cutFrame == 45)
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(uncut[0], Is.GreaterThan(0));
+                Assert.That(after[..8], Is.All.GreaterThan(0));
+            });
+        }
+        else
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(uncut[..15], Is.All.Zero);
+                Assert.That(after[..15], Is.All.Zero);
+                Assert.That(after[15], Is.GreaterThan(0));
+            });
+        }
+    }
+
+    [Test]
+    public void Split_BrushSceneBesideVideoUnderNegativeOffsetController_IsNotEmptyRightAfterTheCut()
+    {
+        Scene inner = CreateInnerScene(MediaTime.Zero, MediaTime.Zero);
+        RectShape shape = CreateBrushShape(inner);
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), shape } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 45, 60, rate);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1.5));
+
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        Assert.Multiple(() =>
+        {
+            foreach (MediaTime time in times)
+            {
+                SceneDrawable.Resource scene = BrushScene(compositor.EvaluateGraphics(time));
+                Assert.That(scene.Frame?.Objects, Is.Not.Null.And.Not.Empty, $"At {time.ToSeconds()}s.");
+            }
+        });
+    }
+
+    [TestCase(0.0)]
+    [TestCase(1.0)]
+    public void Split_ControllerWithoutNegativeOffset_LeavesGridOffsetAtZero(double offset)
+    {
+        var video = new SourceVideo { Source = { Value = TrimTestMedia.CreateVideoSource(60) } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video);
+        element.Objects.Add(new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(offset) } });
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1.5));
+
+        Element back = _harness.Scene.Children.Single(child => child != element);
+        Assert.That(BackObject<DrawableTimeController>(back).GridOffset.Value, Is.EqualTo(MediaTime.Zero));
+    }
+
+    [Test]
+    public void Split_HoldFirstFrameControllerWithNegativeOffset_GivesTodaysPositions()
+    {
+        var video = new SourceVideo { Source = { Value = TrimTestMedia.CreateVideoSource(60) } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video);
+        element.Objects.Add(new DrawableTimeController
+        {
+            OffsetPosition = { Value = MediaTime.FromSeconds(-1) },
+            HoldFirstFrame = { Value = true },
+        });
+        var rate = new Rational(30);
+        MediaTime[] times = [.. FramesFrom(MediaTime.Zero, 45, 120, rate)
+            .Where((time, index) => index % 15 == 0)];
+        double[] expected = [0.5, 0.5, 0.5, 1.0, 1.5];
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1.5));
+
+        Element back = _harness.Scene.Children.Single(child => child != element);
+        Assert.Multiple(() =>
+        {
+            Assert.That(BackObject<DrawableTimeController>(back).GridOffset.Value, Is.EqualTo(MediaTime.Zero));
+            Assert.That(VideoPositions(times), Is.EqualTo(expected).Within(1e-6));
+        });
+    }
+
+    [Test]
+    public void Split_LoopControllerWithNegativeOffset_GivesTodaysPositions()
+    {
+        var video = new SourceVideo { Source = { Value = TrimTestMedia.CreateVideoSource(60) } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video);
+        element.Objects.Add(new DrawableTimeController
+        {
+            OffsetPosition = { Value = MediaTime.FromSeconds(-1) },
+            Loop = { Value = true },
+        });
+        var rate = new Rational(30);
+        int[] frames = [45, 60, 72, 75, 78, 90, 117];
+        MediaTime[] times = [.. frames.Select(frame => MediaTime.FromFrames(frame, rate))];
+        double[] expected = [0.5, 1.0, 1.4, -1.0, -0.9, -0.5, 0.4];
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1.5));
+
+        Element back = _harness.Scene.Children.Single(child => child != element);
+        Assert.Multiple(() =>
+        {
+            Assert.That(BackObject<DrawableTimeController>(back).GridOffset.Value, Is.EqualTo(MediaTime.Zero));
+            Assert.That(VideoPositions(times), Is.EqualTo(expected).Within(1e-6));
+        });
+    }
+
+    [Test]
+    public void Split_VideoUnderANegativeOffsetControllerUndoAndRedo_RestorePositions()
+    {
+        var video = new SourceVideo { Source = { Value = TrimTestMedia.CreateVideoSource(60) } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video);
+        var controller = new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } };
+        element.Objects.Add(controller);
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 45, 120, rate);
+        double[] before = VideoPositions(times);
+        _harness.History.Commit("Setup");
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(45, rate));
+        Element back = _harness.Scene.Children.Single(child => child != element);
+        MediaTime gridOffset = BackObject<DrawableTimeController>(back).GridOffset.Value;
+        Assert.That(gridOffset, Is.GreaterThan(MediaTime.Zero));
+        Assert.That(VideoPositions(times), Is.EqualTo(before).Within(1e-6));
+
+        _harness.History.Undo();
+        Assert.Multiple(() =>
+        {
+            Assert.That(_harness.Scene.Children, Is.EqualTo(new[] { element }));
+            Assert.That(element.Length.Value, Is.EqualTo(MediaTime.FromSeconds(4)));
+            Assert.That(controller.OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(-1)));
+            Assert.That(controller.GridOffset.Value, Is.EqualTo(MediaTime.Zero));
+            Assert.That(VideoPositions(times), Is.EqualTo(before).Within(1e-6));
+        });
+
+        _harness.History.Redo();
+        Element redone = _harness.Scene.Children.Single(child => child != element);
+        Assert.Multiple(() =>
+        {
+            Assert.That(BackObject<DrawableTimeController>(redone).GridOffset.Value, Is.EqualTo(gridOffset));
+            Assert.That(VideoPositions(times), Is.EqualTo(before).Within(1e-6));
         });
     }
 

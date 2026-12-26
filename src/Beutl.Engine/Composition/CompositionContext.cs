@@ -51,13 +51,18 @@ public class CompositionContext(MediaTime time) : EvaluationContext(time)
     // Whether a controller or effect reads obj before its start, as the uncut element did. That holds for the drawable
     // it maps and for what moved with it at the cut. A child anchored in time keeps its own start, even one at the cut,
     // and what another element holds, such as what a presenter shows, did not move with it.
-    internal bool ContinuesBefore(EngineObject obj)
+    internal bool ContinuesBefore(EngineObject obj, MediaTime? start = null)
     {
-        if (!ContinuesBeforeStart
-            || Time >= obj.Start
-            || TimeRemappedTarget is not { } target
-            || target.Start != obj.Start
-            || !ReferenceEquals(FlowNode.GetClipOwner(obj), FlowNode.GetClipOwner(target)))
+        return ContinuesBeforeStart
+            && Time < (start ?? obj.Start)
+            && TimeRemappedTarget is { } target
+            && target.Start == obj.Start
+            && SharesTargetClock(obj, target);
+    }
+
+    internal static bool SharesTargetClock(EngineObject obj, EngineObject target)
+    {
+        if (!ReferenceEquals(FlowNode.GetClipOwner(obj), FlowNode.GetClipOwner(target)))
         {
             return false;
         }

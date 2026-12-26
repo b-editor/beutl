@@ -80,7 +80,7 @@ internal static partial class SlippableMedia
                 if (CanSlip(atHigh)) return atHigh;
                 MediaTime atLow = new MediaTime(sign * low);
                 MediaTimeMapping.Interval range = Mapping.Range(atLow, atHigh, extrapolate: sign < 0, sourceOffset: true);
-                if (range.Max < valid.Min || range.Min > valid.Max || high - low <= 1) return null;
+                if (range.Max < valid.Min || range.Min > valid.Max || high - low <= 1 || range.Max.Flicks - range.Min.Flicks <= 1) return null;
                 long middle = low + (high - low) / 2;
                 // Prune whole invalid source-time ranges, searching nearest the
                 // requested end first. A failed midpoint must not discard later loops.
@@ -115,7 +115,8 @@ internal static partial class SlippableMedia
 
         private (MediaTime Lower, MediaTime? Upper) SourceLimits(MediaTimeMapping sampleMapping, bool clampEnd, bool allowRecovery)
         {
-            MediaTime lower = MediaTime.Zero;
+            // Conservative source bounds round down, so the source start can be one flick below zero.
+            MediaTime lower = allowRecovery ? MediaTime.Zero : new MediaTime(-1);
             MediaTime? upper = clampEnd ? Total : null;
             if (allowRecovery)
             {
