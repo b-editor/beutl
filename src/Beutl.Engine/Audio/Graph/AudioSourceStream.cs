@@ -91,7 +91,11 @@ internal sealed class AudioSourceStream(int sampleRate, int channels, Func<Media
 
     public static bool UpstreamChangedAndCapture(AudioNode node, ref List<AudioNode>? snapshot)
     {
-        var current = new List<AudioNode>();
+        // Fast path: verify a single-input linear chain (the common case) with zero allocations.
+        if (snapshot is not null && TryMatchLinearChain(node, snapshot))
+            return false;
+
+        var current = new List<AudioNode>(snapshot?.Count ?? 4);
         CollectUpstream(node, current, new HashSet<AudioNode>());
 
         bool changed = snapshot is null || snapshot.Count != current.Count;
@@ -111,6 +115,27 @@ internal sealed class AudioSourceStream(int sampleRate, int channels, Func<Media
             snapshot = current;
 
         return changed;
+    }
+
+    private static bool TryMatchLinearChain(AudioNode root, List<AudioNode> snapshot)
+    {
+        AudioNode current = root;
+        int index = 0;
+        while (true)
+        {
+            int count = current.Inputs.Count;
+            if (count == 0)
+                return index == snapshot.Count;
+            if (count != 1)
+                return false;
+
+            AudioNode next = current.Inputs[0];
+            if (index >= snapshot.Count || !ReferenceEquals(snapshot[index], next))
+                return false;
+
+            index++;
+            current = next;
+        }
     }
 
     private static void CollectUpstream(AudioNode node, List<AudioNode> acc, HashSet<AudioNode> visited)

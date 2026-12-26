@@ -4,9 +4,8 @@ namespace Beutl.JsonDiscriminator;
 
 internal class TypeNameFormatter(Type type)
 {
-    private void WriteNamespace(StringBuilder sb)
+    private void WriteNamespace(StringBuilder sb, string? asmName)
     {
-        string? asmName = type.Assembly.GetName().Name;
         string? ns = type.Namespace;
         if (ns != null)
         {
@@ -29,7 +28,7 @@ internal class TypeNameFormatter(Type type)
     public string Format()
     {
         if (type.IsSZArray)
-            return new TypeNameFormatter(type.GetElementType()!).Format() + "[]";
+            return TypeFormat.ToString(type.GetElementType()!) + "[]";
         var sb = new StringBuilder();
         string? asmName = type.Assembly.GetName().Name;
         if (asmName != null)
@@ -39,7 +38,7 @@ internal class TypeNameFormatter(Type type)
             sb.Append(']');
         }
 
-        WriteNamespace(sb);
+        WriteNamespace(sb, asmName);
 
         WriteTypeName(sb, type);
 
@@ -52,9 +51,8 @@ internal class TypeNameFormatter(Type type)
         Type[] array = type.GetGenericArguments();
         for (int i = 0; i < array.Length;)
         {
-            Type? item = array[i];
-            var formatter = new TypeNameFormatter(item);
-            sb.Append(formatter.Format());
+            Type item = array[i];
+            sb.Append(TypeFormat.ToString(item));
             if (++i < array.Length)
             {
                 sb.Append(", ");

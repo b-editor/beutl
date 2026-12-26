@@ -118,7 +118,8 @@ public sealed partial class ElementViewModel : IDisposable
             .AddTo(_disposables);
 
         RestBorderColor = Color.Select(GetRestBorderColor)
-            .ToReadOnlyReactivePropertySlim();
+            .ToReadOnlyReactivePropertySlim()
+            .AddTo(_disposables);
 
         TextColor = Color.Select(ColorGenerator.GetTextColor)
             .ToReadOnlyReactivePropertySlim()

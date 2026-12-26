@@ -320,6 +320,17 @@ public class CoreListTests
         }
     }
 
+    [Test]
+    public void InsertRange_Array_SupportsCovariantArrayInMiddle()
+    {
+        var list = new CoreList<object>(["a", "d"]);
+        object[] covariant = new string[] { "b", "c" };
+
+        list.InsertRange(1, covariant);
+
+        Assert.That(list, Is.EqualTo(new object[] { "a", "b", "c", "d" }));
+    }
+
     // Counts calls to the span overload, which AddRange(ReadOnlySpan<T>) also goes through, so each test can
     // show that its insertions took that path.
     private sealed class SpanRangeRecordingList : CoreList<string>

@@ -40,34 +40,42 @@ public sealed partial class TimelineTabViewModel
     // Gives the elements in area, in timeline pixels, that are wide enough to show their details their view models, and
     // returns whether it left out any narrower ones. Those are painted from their elements, as a view model holds dozens
     // of subscriptions: at 20,000 clips, making them all for a zoom out to the whole scene stopped the UI for over a second.
-    internal bool RealizeElements(Rect area)
+    internal bool RealizeElements(Rect area, PooledList<Element>? visibleCandidates = null)
     {
         float scale = Options.Value.Scale;
         MediaTime start = area.Left.PixelToTime(scale);
         MediaTime end = area.Right.PixelToTime(scale);
         (int firstLayer, int lastLayer) = FindLayerRange(area.Top, area.Bottom);
         SceneElementIndex index = Scene.ElementIndex;
-        using var found = new PooledList<Element>();
-        for (int layer = firstLayer; layer <= lastLayer; layer++)
+        PooledList<Element>? ownedFound = visibleCandidates is null ? new PooledList<Element>() : null;
+        PooledList<Element> found = visibleCandidates ?? ownedFound!;
+        try
         {
-            index.Query(start, end, found, layer);
+            for (int layer = firstLayer; layer <= lastLayer; layer++)
+            {
+                index.Query(start, end, found, layer);
+            }
+
+            // What shows beside the bar of a folded group follows the element's view model. Its own row can be far below.
+            foreach (Element element in _folding.FindTails(TimeRange.FromRange(start, end), firstLayer, lastLayer)) GetViewModelFor(element);
+
+            bool leftOut = false;
+            foreach (Element element in found)
+            {
+                if (_folding.Hides(element) || _elementsByModel.ContainsKey(element)) continue;
+
+                if (element.Length.Value.TimeToPixel(scale) >= ElementViewModel.MinimumThumbnailWidth)
+                    GetViewModelFor(element);
+                else
+                    leftOut = true;
+            }
+
+            return leftOut;
         }
-
-        // What shows beside the bar of a folded group follows the element's view model. Its own row can be far below.
-        foreach (Element element in _folding.FindTails(TimeRange.FromRange(start, end), firstLayer, lastLayer)) GetViewModelFor(element);
-
-        bool leftOut = false;
-        foreach (Element element in found)
+        finally
         {
-            if (_folding.Hides(element) || _elementsByModel.ContainsKey(element)) continue;
-
-            if (element.Length.Value.TimeToPixel(scale) >= ElementViewModel.MinimumThumbnailWidth)
-                GetViewModelFor(element);
-            else
-                leftOut = true;
+            ownedFound?.Dispose();
         }
-
-        return leftOut;
     }
 
     // Where an element without a view model is on the timeline, in pixels. One in a folded group is nowhere.

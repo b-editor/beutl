@@ -3,6 +3,8 @@ namespace Beutl.Threading;
 
 internal sealed class DispatcherOperation
 {
+    private static readonly ContextCallback s_runCallback = static state => ((Action)state!)();
+
     public DispatcherOperation(Action action, DispatchPriority priority, CancellationToken ct)
     {
         Action = action;
@@ -34,7 +36,7 @@ internal sealed class DispatcherOperation
         {
             try
             {
-                ExecutionContext.Run(ctx, _ => Action(), null);
+                ExecutionContext.Run(ctx, s_runCallback, Action);
             }
             finally
             {

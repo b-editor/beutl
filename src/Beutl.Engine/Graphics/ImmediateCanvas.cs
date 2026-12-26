@@ -25,12 +25,10 @@ public partial class ImmediateCanvas : IDisposable, IPopable
     // Made on first use: most execution views only push a transform and a clip and replay their input.
     private SKPaint? _sharedFillPaint;
     private SKPaint? _sharedStrokePaint;
-    private readonly Stack<CanvasPushedState> _states = new();
-    internal bool HasActiveSaveLayer => _states.Any(static state => state is
-        CanvasPushedState.LayerPushedState
-        or CanvasPushedState.MaskPushedState
-        or CanvasPushedState.BlendModePushedState
-        or CanvasPushedState.OpacityPushedState);
+    private SKPaint? _sharedLayerPaint;
+    private readonly Stack<CanvasStateEntry> _states = new();
+    private int _activeSaveLayerCount;
+    internal bool HasActiveSaveLayer => _activeSaveLayerCount > 0;
     private int _disposeClaimed;
     private Matrix _currentTransform;
     // Base CTM = CreateScale(SurfaceDensity); identity when density == 1.
@@ -489,7 +487,7 @@ public partial class ImmediateCanvas : IDisposable, IPopable
                 RecordFlush(ImmediateCanvasFlushKind.CanvasSubmit);
             }
 
-            while (_states.TryPop(out CanvasPushedState? state))
+            while (_states.TryPop(out CanvasStateEntry state))
             {
                 state.Pop(this);
             }
@@ -511,8 +509,11 @@ public partial class ImmediateCanvas : IDisposable, IPopable
             RenderTargetLeaseSession = null;
             _sharedFillPaint?.Dispose();
             _sharedStrokePaint?.Dispose();
+            _sharedLayerPaint?.Dispose();
         }
     }
+
+    private SKPaint SharedLayerPaint => _sharedLayerPaint ??= new SKPaint();
 
     internal bool CanUseDirectOpacity => _directBlendMode != BlendMode.DstOut && !_productRectangleCoverage;
 

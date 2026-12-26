@@ -143,10 +143,12 @@ public sealed partial class MixerNode : AudioNode
         if (targetLatency > 0)
             alignment = Inputs.Count <= 64 ? stackalloc BranchAlignment[Inputs.Count] : new BranchAlignment[Inputs.Count];
 
-        var buffers = new AudioBuffer?[Inputs.Count];
+        int inputCount = Inputs.Count;
+        AudioBuffer?[] buffers = System.Buffers.ArrayPool<AudioBuffer?>.Shared.Rent(inputCount);
+        buffers.AsSpan(0, inputCount).Clear();
         try
         {
-            for (int i = 0; i < Inputs.Count; i++)
+            for (int i = 0; i < inputCount; i++)
             {
                 AudioNode branch = Inputs[i];
                 int? fixedLatency = targetLatency > 0 ? branch.GetFixedLatencySamples(context.SampleRate) : null;
@@ -159,7 +161,7 @@ public sealed partial class MixerNode : AudioNode
             }
 
             AudioBuffer? firstBuffer = null;
-            for (int i = 0; i < buffers.Length; i++)
+            for (int i = 0; i < inputCount; i++)
             {
                 var buffer = buffers[i];
                 if (buffer == null)
@@ -187,7 +189,7 @@ public sealed partial class MixerNode : AudioNode
                 : new AudioBuffer(firstBuffer.SampleRate, firstBuffer.ChannelCount, firstBuffer.SampleCount);
             try
             {
-                for (int i = 0; i < buffers.Length; i++)
+                for (int i = 0; i < inputCount; i++)
                 {
                     var inBuffer = buffers[i];
                     AudioDelayLine? delay = alignment.IsEmpty ? null : GetBranchDelay(
@@ -203,14 +205,14 @@ public sealed partial class MixerNode : AudioNode
                         continue;
                     }
 
+                    if (inBuffer == null)
+                        continue;
+
                     for (int ch = 0; ch < output.ChannelCount; ch++)
                     {
-                        var outData = output.GetChannelData(ch);
-                        ReadOnlySpan<float> inData = inBuffer == null ? default : inBuffer.GetChannelData(ch);
-                        for (int s = 0; s < output.SampleCount; s++)
-                        {
-                            outData[s] += inData[s] * gain;
-                        }
+                        Span<float> outData = output.GetChannelData(ch);
+                        ReadOnlySpan<float> inData = inBuffer.GetChannelData(ch)[..output.SampleCount];
+                        AudioMath.AddScaled(outData, inData, gain);
                     }
                 }
 
@@ -233,10 +235,12 @@ public sealed partial class MixerNode : AudioNode
         }
         finally
         {
-            foreach (var buffer in buffers)
+            for (int i = 0; i < inputCount; i++)
             {
-                buffer?.Dispose();
+                buffers[i]?.Dispose();
+                buffers[i] = null;
             }
+            System.Buffers.ArrayPool<AudioBuffer?>.Shared.Return(buffers);
         }
     }
 

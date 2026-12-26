@@ -318,19 +318,22 @@ public class CoreList<T> : ICoreList<T>
     public virtual void InsertRange(int index, ReadOnlySpan<T> items)
     {
         VerifyWriter();
+        if ((uint)index > (uint)Inner.Count)
+            throw new ArgumentOutOfRangeException(nameof(index));
+
         if (items.Length > 0)
         {
             foreach (T item in items) VerifyInsert(item);
-            EnsureCapacity(Inner.Count + items.Length);
-
-            ReadOnlySpan<T>.Enumerator en = items.GetEnumerator();
-            int insertIndex = index;
-
-            while (en.MoveNext())
+            int oldCount = Inner.Count;
+            int tailCount = oldCount - index;
+            CollectionsMarshal.SetCount(Inner, oldCount + items.Length);
+            Span<T> span = CollectionsMarshal.AsSpan(Inner);
+            if (tailCount > 0)
             {
-                Inner.Insert(insertIndex++, en.Current);
+                span.Slice(index, tailCount).CopyTo(span.Slice(index + items.Length));
             }
 
+            items.CopyTo(span.Slice(index, items.Length));
             NotifyAdd(items, index);
         }
     }
@@ -338,18 +341,26 @@ public class CoreList<T> : ICoreList<T>
     public virtual void InsertRange(int index, T[] items)
     {
         VerifyWriter();
+        if ((uint)index > (uint)Inner.Count)
+            throw new ArgumentOutOfRangeException(nameof(index));
+
         if (items.Length > 0)
         {
             foreach (T item in items) VerifyInsert(item);
-            EnsureCapacity(Inner.Count + items.Length);
+            int oldCount = Inner.Count;
+            int tailCount = oldCount - index;
+            CollectionsMarshal.SetCount(Inner, oldCount + items.Length);
+            Span<T> span = CollectionsMarshal.AsSpan(Inner);
+            if (tailCount > 0)
+            {
+                span.Slice(index, tailCount).CopyTo(span.Slice(index + items.Length));
+            }
 
-            int insertIndex = index;
-
-            // Inner.InsertRangeを使わない理由:
+            // Inner.InsertRange や ReadOnlySpan<T> 変換を使わない理由:
             // CoreList<object[]> のとき、items に string[] が指定されるとArrayTypeMismatchExceptionが発生するから
             for (int i = 0; i < items.Length; i++)
             {
-                Inner.Insert(insertIndex++, items[i]);
+                span[index + i] = items[i];
             }
 
             NotifyAdd((IList)items, index);

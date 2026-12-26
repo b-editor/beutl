@@ -108,10 +108,9 @@ public sealed partial class SpeedNode
             }
 
             var output = new AudioBuffer(_sampleRate, _channels, expectedOut);
+            float[] dst = System.Buffers.ArrayPool<float>.Shared.Rent(expectedOut * _channels);
             try
             {
-                float[] dst = new float[expectedOut * _channels];
-
                 int framesDone = 0;
                 while (framesDone < expectedOut)
                 {
@@ -146,6 +145,10 @@ public sealed partial class SpeedNode
                 output.Dispose();
                 throw;
             }
+            finally
+            {
+                System.Buffers.ArrayPool<float>.Shared.Return(dst);
+            }
         }
 
         public AudioBuffer ProcessBufferWithVariableSpeed(
@@ -163,10 +166,9 @@ public sealed partial class SpeedNode
                 forceReanchor: _stream.IsInitialized && !draining && forceReanchor);
 
             var output = new AudioBuffer(_sampleRate, _channels, expectedOut);
+            float[] dst = System.Buffers.ArrayPool<float>.Shared.Rent(expectedOut * _channels);
             try
             {
-                float[] dst = new float[expectedOut * _channels];
-
                 // Same streaming loop as the constant-speed path, but the rate is updated per block from
                 // the average of the speed curve. ResamplePrepare is the single source of truth for how
                 // many source frames to feed, so there is no hand-rolled cursor to drift out of sync.
@@ -206,6 +208,10 @@ public sealed partial class SpeedNode
             {
                 output.Dispose();
                 throw;
+            }
+            finally
+            {
+                System.Buffers.ArrayPool<float>.Shared.Return(dst);
             }
         }
 

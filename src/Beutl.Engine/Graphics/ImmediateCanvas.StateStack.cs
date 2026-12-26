@@ -20,7 +20,7 @@ public partial class ImmediateCanvas
         {
             while (_states.Count > stateFloor
                    && count < 0
-                   && _states.TryPop(out CanvasPushedState? state))
+                   && _states.TryPop(out CanvasStateEntry state))
             {
                 state.Pop(this);
                 count++;
@@ -30,15 +30,17 @@ public partial class ImmediateCanvas
         {
             while (_states.Count > stateFloor
                    && _states.Count >= count
-                   && _states.TryPop(out CanvasPushedState? state))
+                   && _states.TryPop(out CanvasStateEntry state))
             {
                 state.Pop(this);
             }
         }
     }
 
-    private PushedState PushState(CanvasPushedState state)
+    private PushedState PushState(in CanvasStateEntry state)
     {
+        if (state.IsSaveLayer)
+            _activeSaveLayerCount++;
         _states.Push(state);
         return new PushedState(this, _states.Count);
     }
@@ -48,7 +50,7 @@ public partial class ImmediateCanvas
         VerifyAccess();
         int count = Canvas.Save();
 
-        return PushState(new CanvasPushedState.SKCanvasPushedState(count));
+        return PushState(CanvasStateEntry.SKCanvas(count, _currentTransform));
     }
 
     public PushedState PushLayer(Rect limit = default)
@@ -62,13 +64,12 @@ public partial class ImmediateCanvas
         }
         else
         {
-            using (var paint = new SKPaint())
-            {
-                count = Canvas.SaveLayer(limit.ToSKRect(), paint);
-            }
+            SKPaint paint = SharedLayerPaint;
+            paint.Reset();
+            count = Canvas.SaveLayer(limit.ToSKRect(), paint);
         }
 
-        return PushState(new CanvasPushedState.LayerPushedState(count));
+        return PushState(CanvasStateEntry.Layer(count, _currentTransform));
     }
 
     internal PushedState PushPaint(SKPaint paint, Rect? rect = null)
@@ -85,7 +86,7 @@ public partial class ImmediateCanvas
             count = Canvas.SaveLayer(paint);
         }
 
-        return PushState(new CanvasPushedState.LayerPushedState(count));
+        return PushState(CanvasStateEntry.Layer(count, _currentTransform));
     }
 
     /// <summary>
@@ -130,7 +131,7 @@ public partial class ImmediateCanvas
         int count = Canvas.Save();
         ClipRect(clip, operation);
 
-        return PushState(new CanvasPushedState.SKCanvasPushedState(count));
+        return PushState(CanvasStateEntry.SKCanvas(count, _currentTransform));
     }
 
     public PushedState PushClip(Geometry.Resource geometry, ClipOperation operation = ClipOperation.Intersect)
@@ -140,7 +141,7 @@ public partial class ImmediateCanvas
         int count = Canvas.Save();
         ClipPath(geometry, operation);
 
-        return PushState(new CanvasPushedState.SKCanvasPushedState(count));
+        return PushState(CanvasStateEntry.SKCanvas(count, _currentTransform));
     }
 
     public PushedState PushOpacity(float opacity) => PushOpacity(opacity, bounds: null);
@@ -157,25 +158,27 @@ public partial class ImmediateCanvas
             // Skia sizes an isolation layer from the active clip, and rasterizing into that smaller
             // surface changes antialiased coverage. A fully opaque group is SrcOver-associative, so
             // the layer would only be an identity pass that perturbs coverage.
-            return PushState(new CanvasPushedState.SKCanvasPushedState(Canvas.Save()));
+            return PushState(CanvasStateEntry.SKCanvas(Canvas.Save(), _currentTransform));
         }
 
         // A float color filter preserves 16-bit opacity; SaveLayer alpha and DstIn masks quantize to 8 bits.
         // SaveLayer copies the paint, so the filter need not outlive this call.
         int count;
         CachedOpacityColorFilter filterLease = AcquireOpacityColorFilter(opacity);
+        SKPaint paint = SharedLayerPaint;
         try
         {
-            using var paint = new SKPaint();
+            paint.Reset();
             paint.ColorFilter = filterLease.Filter;
             count = SaveLayer(paint, bounds);
         }
         finally
         {
+            paint.ColorFilter = null;
             filterLease.Release();
         }
 
-        return PushState(new CanvasPushedState.OpacityPushedState(oldOpacity, count));
+        return PushState(CanvasStateEntry.OpacityState(oldOpacity, count));
     }
 
     internal PushedState PushDirectOpacity(float opacity)
@@ -187,11 +190,11 @@ public partial class ImmediateCanvas
 
         if (opacity == 1f)
         {
-            return PushState(new CanvasPushedState.DirectOpacityPushedState(
+            return PushState(CanvasStateEntry.DirectOpacityState(
                 oldOpacity,
                 _directOpacity,
                 _directOpacityFilter,
-                FilterLease: null));
+                filterLease: null));
         }
 
         float? previousDirectOpacity = _directOpacity;
@@ -200,7 +203,7 @@ public partial class ImmediateCanvas
         CachedOpacityColorFilter filterLease = AcquireOpacityColorFilter(combinedOpacity);
         _directOpacity = combinedOpacity;
         _directOpacityFilter = filterLease.Filter;
-        return PushState(new CanvasPushedState.DirectOpacityPushedState(
+        return PushState(CanvasStateEntry.DirectOpacityState(
             oldOpacity,
             previousDirectOpacity,
             previousFilter,
@@ -216,12 +219,13 @@ public partial class ImmediateCanvas
         int count = Canvas.SaveLayer(paint);
         CreateCanvasBrushConstructor(bounds, mask, (BlendMode)paint.BlendMode, _currentDensity, Canvas.TotalMatrix)
             .ConfigurePaint(paint);
-        return PushState(new CanvasPushedState.MaskPushedState(count, invert, paint));
+        return PushState(CanvasStateEntry.Mask(count, invert, paint));
     }
 
     public PushedState PushTransform(Matrix matrix, TransformOperator transformOperator = TransformOperator.Prepend)
     {
         VerifyAccess();
+        Matrix prevTransform = _currentTransform;
         int count = Canvas.Save();
 
         if (transformOperator == TransformOperator.Prepend)
@@ -243,7 +247,7 @@ public partial class ImmediateCanvas
             Transform = _currentBaseTransform.Prepend(matrix);
         }
 
-        return PushState(new CanvasPushedState.SKCanvasPushedState(count));
+        return PushState(CanvasStateEntry.SKCanvas(count, prevTransform));
     }
 
     /// <summary>
@@ -256,11 +260,12 @@ public partial class ImmediateCanvas
 
         if (_currentDensity == 1f && _currentTransform.IsIdentity && _currentBaseTransform.IsIdentity)
         {
-            return PushState(CanvasPushedState.NoOpPushedState.Instance);
+            return PushState(CanvasStateEntry.NoOp());
         }
 
         int count = Canvas.Save();
-        var state = new CanvasPushedState.DeviceSpacePushedState(count, _currentDensity, _currentBaseTransform);
+        CanvasStateEntry state = CanvasStateEntry.DeviceSpace(
+            count, _currentDensity, _currentTransform, _currentBaseTransform);
 
         Canvas.SetMatrix((SKMatrix44)Matrix.Identity.ToSKMatrix());
         _currentTransform = Matrix.Identity;
@@ -280,15 +285,15 @@ public partial class ImmediateCanvas
         bool previousProductRectangleCoverage = _productRectangleCoverage;
         BlendMode = blendMode;
         _productRectangleCoverage = blendMode == BlendMode.DstIn;
-        var paint = new SKPaint();
+        SKPaint paint = SharedLayerPaint;
+        paint.Reset();
         paint.BlendMode = (SKBlendMode)blendMode;
 
         int count = SaveLayer(paint, bounds);
-        return PushState(new CanvasPushedState.BlendModePushedState(
+        return PushState(CanvasStateEntry.BlendModeState(
             tmp,
             previousProductRectangleCoverage,
-            count,
-            paint));
+            count));
     }
 
     // A layer bounded to the content one device pixel out, or unbounded without bounds.
@@ -305,10 +310,11 @@ public partial class ImmediateCanvas
         BlendMode? previousDirectBlendMode = _directBlendMode;
         BlendMode = blendMode;
         _directBlendMode = blendMode;
-        return PushState(new CanvasPushedState.DirectBlendModePushedState(
+        return PushState(CanvasStateEntry.DirectBlendModeState(
             previousBlendMode,
             previousDirectBlendMode,
-            count));
+            count,
+            _currentTransform));
     }
 
     /// <summary>

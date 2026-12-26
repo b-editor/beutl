@@ -29,6 +29,11 @@ public sealed class BiQuadFilter
     /// <param name="sampleRate">Sample rate.</param>
     public void CalculateCoefficients(BiQuadFilterType type, float frequency, float q, float gainDb, int sampleRate)
     {
+        TryCalculateCoefficients(type, frequency, q, gainDb, sampleRate);
+    }
+
+    internal bool TryCalculateCoefficients(BiQuadFilterType type, float frequency, float q, float gainDb, int sampleRate)
+    {
         // Skip recalculation only when the new parameters are indistinguishable from the last ones.
         // ProcessAnimated calls this per-sample, so the threshold must be tight enough that smooth
         // per-sample Q/gain/frequency ramps are not quantized into audible stair-steps.
@@ -37,7 +42,7 @@ public sealed class BiQuadFilter
             Math.Abs(_q - q) < epsilon && Math.Abs(_gainDb - gainDb) < epsilon &&
             _sampleRate == sampleRate)
         {
-            return;
+            return false;
         }
 
         _type = type;
@@ -48,6 +53,7 @@ public sealed class BiQuadFilter
 
         ComputeCoefficients(type, frequency, q, gainDb, sampleRate,
             out _b0, out _b1, out _b2, out _a1, out _a2);
+        return true;
     }
 
     // Takes the coefficients and settings of a filter with the same history, keeping this filter's own state.
@@ -77,12 +83,8 @@ public sealed class BiQuadFilter
 
         // Normalized angular frequency
         float omega = 2f * MathF.PI * frequency / sampleRate;
-        float sinOmega = MathF.Sin(omega);
-        float cosOmega = MathF.Cos(omega);
+        (float sinOmega, float cosOmega) = MathF.SinCos(omega);
         float alpha = sinOmega / (2f * q);
-
-        // Gain coefficient (convert from dB to linear)
-        float A = MathF.Pow(10f, gainDb / 40f); // sqrt(10^(dB/20))
 
         float b0, b1, b2, a0, a1, a2;
 
@@ -125,16 +127,20 @@ public sealed class BiQuadFilter
                 break;
 
             case BiQuadFilterType.Peak:
-                b0 = 1f + alpha * A;
-                b1 = -2f * cosOmega;
-                b2 = 1f - alpha * A;
-                a0 = 1f + alpha / A;
-                a1 = -2f * cosOmega;
-                a2 = 1f - alpha / A;
+                {
+                    float A = MathF.Pow(10f, gainDb / 40f); // sqrt(10^(dB/20))
+                    b0 = 1f + alpha * A;
+                    b1 = -2f * cosOmega;
+                    b2 = 1f - alpha * A;
+                    a0 = 1f + alpha / A;
+                    a1 = -2f * cosOmega;
+                    a2 = 1f - alpha / A;
+                }
                 break;
 
             case BiQuadFilterType.LowShelf:
                 {
+                    float A = MathF.Pow(10f, gainDb / 40f);
                     float sqrtA = MathF.Sqrt(A);
                     float sqrtA2Alpha = 2f * sqrtA * alpha;
                     b0 = A * ((A + 1f) - (A - 1f) * cosOmega + sqrtA2Alpha);
@@ -148,6 +154,7 @@ public sealed class BiQuadFilter
 
             case BiQuadFilterType.HighShelf:
                 {
+                    float A = MathF.Pow(10f, gainDb / 40f);
                     float sqrtA = MathF.Sqrt(A);
                     float sqrtA2Alpha = 2f * sqrtA * alpha;
                     b0 = A * ((A + 1f) + (A - 1f) * cosOmega + sqrtA2Alpha);
@@ -209,6 +216,7 @@ public sealed class BiQuadFilter
         return Math.Max(10.0 * Math.Log10(ratio), minDb);
     }
 
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     public float Process(float input)
     {
         // Direct Form II Transposed
@@ -223,10 +231,21 @@ public sealed class BiQuadFilter
         if (input.Length != output.Length)
             throw new ArgumentException("Input and output buffers must have the same length.");
 
+        float b0 = _b0, b1 = _b1, b2 = _b2;
+        float a1 = _a1, a2 = _a2;
+        float z1 = _z1, z2 = _z2;
+
         for (int i = 0; i < input.Length; i++)
         {
-            output[i] = Process(input[i]);
+            float sample = input[i];
+            float y = b0 * sample + z1;
+            z1 = b1 * sample - a1 * y + z2;
+            z2 = b2 * sample - a2 * y;
+            output[i] = y;
         }
+
+        _z1 = z1;
+        _z2 = z2;
     }
 
     public void Reset()

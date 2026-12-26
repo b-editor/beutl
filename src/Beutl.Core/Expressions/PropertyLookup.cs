@@ -28,8 +28,7 @@ public class PropertyLookup(ICoreObject root)
         if (dotIndex < 0)
             return false;
 
-        string objectIdentifier = path[..dotIndex];
-        if (!Guid.TryParse(objectIdentifier, out objectId))
+        if (!Guid.TryParse(path.AsSpan(0, dotIndex), out objectId))
             return false;
 
         propertyName = path[(dotIndex + 1)..];
@@ -38,8 +37,19 @@ public class PropertyLookup(ICoreObject root)
 
     // The property of owner that a path names, whose case does not count.
     internal static IProperty? FindProperty(CoreObject owner, string propertyName)
-        => owner.Properties.FirstOrDefault(p =>
-            string.Equals(p.Name, propertyName, StringComparison.OrdinalIgnoreCase));
+    {
+        IReadOnlyList<IProperty> properties = owner.Properties;
+        for (int i = 0; i < properties.Count; i++)
+        {
+            IProperty property = properties[i];
+            if (string.Equals(property.Name, propertyName, StringComparison.OrdinalIgnoreCase))
+            {
+                return property;
+            }
+        }
+
+        return null;
+    }
 
     public bool TryGetPropertyValue<T>(string path, ExpressionContext context, out T? value)
     {

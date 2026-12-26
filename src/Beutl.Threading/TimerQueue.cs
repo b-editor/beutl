@@ -6,15 +6,21 @@ internal sealed class TimerQueue(TimeProvider timeProvider)
 {
     private readonly object _lock = new();
     private readonly SortedDictionary<DateTimeOffset, List<DispatcherOperation>> _operations = [];
+    private int _count;
 
     public DateTimeOffset? Next
     {
         get
         {
+            if (Volatile.Read(ref _count) == 0)
+                return null;
+
             lock (_lock)
             {
-                SortedDictionary<DateTimeOffset, List<DispatcherOperation>>.Enumerator enumerator;
-                enumerator = _operations.GetEnumerator();
+                if (_operations.Count == 0)
+                    return null;
+
+                SortedDictionary<DateTimeOffset, List<DispatcherOperation>>.Enumerator enumerator = _operations.GetEnumerator();
                 return enumerator.MoveNext() ? enumerator.Current.Key : null;
             }
         }
@@ -31,20 +37,33 @@ internal sealed class TimerQueue(TimeProvider timeProvider)
             else
             {
                 _operations.Add(timestamp, [new(operation, priority, ct)]);
+                Volatile.Write(ref _count, _operations.Count);
             }
         }
     }
 
     public bool TryDequeue([NotNullWhen(true)] out List<DispatcherOperation>? operations)
     {
+        if (Volatile.Read(ref _count) == 0)
+        {
+            operations = default;
+            return false;
+        }
+
         lock (_lock)
         {
-            SortedDictionary<DateTimeOffset, List<DispatcherOperation>>.Enumerator enumerator;
-            enumerator = _operations.GetEnumerator();
+            if (_operations.Count == 0)
+            {
+                operations = default;
+                return false;
+            }
+
+            SortedDictionary<DateTimeOffset, List<DispatcherOperation>>.Enumerator enumerator = _operations.GetEnumerator();
             if (enumerator.MoveNext() && enumerator.Current.Key <= timeProvider.GetUtcNow())
             {
                 operations = enumerator.Current.Value;
                 _operations.Remove(enumerator.Current.Key);
+                Volatile.Write(ref _count, _operations.Count);
 
                 return true;
             }

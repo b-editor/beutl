@@ -33,6 +33,7 @@ public sealed partial class TimelineScale : TimelineBarsControl
     private readonly TextLayoutCache _tickLabels = new(13);
     private readonly TextLayoutCache _markerLabels = new(11);
     private readonly TextLayoutCache _noteLabels = new(9);
+    private readonly Dictionary<Avalonia.Media.Color, ImmutableSolidColorBrush> _markerBrushes = [];
 
     static TimelineScale()
     {
@@ -415,7 +416,12 @@ public sealed partial class TimelineScale : TimelineBarsControl
             double x = marker.Time.Value.TimeToPixel(Scale);
             if (x < viewport.X - 8 || x > viewport.X + viewport.Width + 8) continue;
 
-            var fillBrush = new ImmutableSolidColorBrush(marker.Color.Value.ToAvaColor());
+            Avalonia.Media.Color markerColor = marker.Color.Value.ToAvaColor();
+            if (!_markerBrushes.TryGetValue(markerColor, out ImmutableSolidColorBrush? fillBrush))
+            {
+                fillBrush = new ImmutableSolidColorBrush(markerColor);
+                _markerBrushes.Add(markerColor, fillBrush);
+            }
             using (context.PushTransform(Matrix.CreateTranslation(x, 0)))
             {
                 context.DrawGeometry(fillBrush, null, _pointMarker);

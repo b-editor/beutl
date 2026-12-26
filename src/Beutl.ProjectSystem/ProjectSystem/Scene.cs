@@ -433,14 +433,29 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
 
     public MediaTime FromWindowTime(MediaTime windowTime) => windowTime + Start.Value;
 
+    private static readonly HashSet<int> s_emptyLockedLayers = [];
+    private HashSet<int>? _lockedLayers;
+
     public bool IsLayerLocked(int zIndex)
     {
-        foreach (TimelineLayer layer in Layers)
+        HashSet<int>? locked = _lockedLayers;
+        if (locked is null)
         {
-            if (layer.ZIndex.Value == zIndex && layer.IsLocked.Value) return true;
+            HashSet<int>? built = null;
+            foreach (TimelineLayer layer in Layers)
+            {
+                if (layer.IsLocked.Value)
+                {
+                    built ??= [];
+                    built.Add(layer.ZIndex.Value);
+                }
+            }
+
+            locked = built ?? s_emptyLockedLayers;
+            _lockedLayers = locked;
         }
 
-        return false;
+        return locked.Count > 0 && locked.Contains(zIndex);
     }
 
     // Editor-only lock: an element cannot be edited when it, its layer or a group that holds it is
@@ -627,6 +642,7 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
 
     private void Layers_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
+        _lockedLayers = null;
         // Only a layer that carries a compositional flag changes the rendered
         // output when added/removed; a default or lock-only model (materialized
         // or pruned by a lock toggle) is editor-only, mirroring OnLayerPropertyChanged.
@@ -653,17 +669,21 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
 
     private void OnLayerAttached(TimelineLayer layer)
     {
+        _lockedLayers = null;
         layer.IsVideoMuted.ValueChanged += OnLayerFlagChanged;
         layer.IsAudioMuted.ValueChanged += OnLayerFlagChanged;
         layer.IsSolo.ValueChanged += OnLayerFlagChanged;
+        layer.IsLocked.ValueChanged += OnLayerLockChanged;
         layer.ZIndex.ValueChanged += OnLayerZIndexChanged;
     }
 
     private void OnLayerDetached(TimelineLayer layer)
     {
+        _lockedLayers = null;
         layer.IsVideoMuted.ValueChanged -= OnLayerFlagChanged;
         layer.IsAudioMuted.ValueChanged -= OnLayerFlagChanged;
         layer.IsSolo.ValueChanged -= OnLayerFlagChanged;
+        layer.IsLocked.ValueChanged -= OnLayerLockChanged;
         layer.ZIndex.ValueChanged -= OnLayerZIndexChanged;
     }
 
@@ -672,8 +692,14 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
     private void OnLayerFlagChanged(object? sender, PropertyValueChangedEventArgs<bool> e)
         => Edited?.Invoke(e.Property.GetOwnerObject(), EventArgs.Empty);
 
+    private void OnLayerLockChanged(object? sender, PropertyValueChangedEventArgs<bool> e)
+        => _lockedLayers = null;
+
     private void OnLayerZIndexChanged(object? sender, PropertyValueChangedEventArgs<int> e)
-        => Edited?.Invoke(e.Property.GetOwnerObject(), EventArgs.Empty);
+    {
+        _lockedLayers = null;
+        Edited?.Invoke(e.Property.GetOwnerObject(), EventArgs.Empty);
+    }
 
     private void OnElementEdited(object? sender, EventArgs e)
     {

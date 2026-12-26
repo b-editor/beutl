@@ -5,6 +5,7 @@ namespace Beutl.Engine.Expressions;
 public sealed class ReferenceExpression<T> : IReplacingExpression<T>, IReferenceExpression, IObjectCachingExpression
 {
     private ICoreObject? _cachedObject;
+    private IProperty? _cachedProperty;
 
     public ReferenceExpression(Guid objectId)
     {
@@ -36,7 +37,11 @@ public sealed class ReferenceExpression<T> : IReplacingExpression<T>, IReference
 
     ICoreObject? IObjectCachingExpression.CachedObject => _cachedObject;
 
-    void IObjectCachingExpression.ForgetCachedObject() => _cachedObject = null;
+    void IObjectCachingExpression.ForgetCachedObject()
+    {
+        _cachedObject = null;
+        _cachedProperty = null;
+    }
 
     public string ExpressionString =>
         HasPropertyPath ? $"{ObjectId}.{PropertyPath}" : ObjectId.ToString();
@@ -48,11 +53,13 @@ public sealed class ReferenceExpression<T> : IReplacingExpression<T>, IReference
         if (_cachedObject is IHierarchical hierarchical && hierarchical.HierarchicalRoot == null)
         {
             _cachedObject = null;
+            _cachedProperty = null;
         }
 
         if (_cachedObject == null)
         {
             _cachedObject = context.PropertyLookup.FindById(ObjectId);
+            _cachedProperty = null;
         }
 
         if (_cachedObject == null)
@@ -60,10 +67,39 @@ public sealed class ReferenceExpression<T> : IReplacingExpression<T>, IReference
 
         if (HasPropertyPath)
         {
-            // PropertyLookup resolves only a direct property of the object.
-            if (context.PropertyLookup.TryGetPropertyValue(ObjectId, PropertyPath, context, out T? value))
+            if (_cachedObject is CoreObject coreObject)
             {
-                return value!;
+                IProperty? property = _cachedProperty;
+                if (property == null)
+                {
+                    IReadOnlyList<IProperty> properties = coreObject.Properties;
+                    for (int i = 0; i < properties.Count; i++)
+                    {
+                        IProperty candidate = properties[i];
+                        if (string.Equals(candidate.Name, PropertyPath, StringComparison.OrdinalIgnoreCase))
+                        {
+                            property = candidate;
+                            _cachedProperty = candidate;
+                            break;
+                        }
+                    }
+                }
+
+                if (property is IProperty<T> typedProperty)
+                {
+                    return typedProperty is IExpressionProperty<T> expressionProperty
+                        ? expressionProperty.Evaluate(context)
+                        : typedProperty.Value;
+                }
+
+                // Expressions saved before #2885 read times as TimeSpan.
+                if (typeof(T) == typeof(TimeSpan) && property is IProperty<MediaTime> timeProperty)
+                {
+                    MediaTime time = timeProperty is IExpressionProperty<MediaTime> expressionTime
+                        ? expressionTime.Evaluate(context)
+                        : timeProperty.Value;
+                    return (T)(object)time.ToTimeSpan();
+                }
             }
             return default!;
         }

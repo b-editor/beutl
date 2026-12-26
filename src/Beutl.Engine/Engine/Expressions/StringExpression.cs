@@ -308,6 +308,56 @@ internal sealed class CompiledStringExpression<TResult, TValue>
             return (TResult)(object)MediaTime.FromTimeSpan(span);
         }
 
+        if (typeof(TResult) == typeof(float))
+        {
+            if (value is double d)
+            {
+                float f = (float)d;
+                return System.Runtime.CompilerServices.Unsafe.As<float, TResult>(ref f);
+            }
+            if (value is int i)
+            {
+                float f = i;
+                return System.Runtime.CompilerServices.Unsafe.As<float, TResult>(ref f);
+            }
+            if (value is long l)
+            {
+                float f = l;
+                return System.Runtime.CompilerServices.Unsafe.As<float, TResult>(ref f);
+            }
+        }
+        else if (typeof(TResult) == typeof(double))
+        {
+            if (value is float f)
+            {
+                double d = f;
+                return System.Runtime.CompilerServices.Unsafe.As<double, TResult>(ref d);
+            }
+            if (value is int i)
+            {
+                double d = i;
+                return System.Runtime.CompilerServices.Unsafe.As<double, TResult>(ref d);
+            }
+            if (value is long l)
+            {
+                double d = l;
+                return System.Runtime.CompilerServices.Unsafe.As<double, TResult>(ref d);
+            }
+        }
+        else if (typeof(TResult) == typeof(int))
+        {
+            if (value is double d)
+            {
+                int i = Convert.ToInt32(d);
+                return System.Runtime.CompilerServices.Unsafe.As<int, TResult>(ref i);
+            }
+            if (value is float f)
+            {
+                int i = Convert.ToInt32(f);
+                return System.Runtime.CompilerServices.Unsafe.As<int, TResult>(ref i);
+            }
+        }
+
         var targetType = typeof(TResult);
         var sourceType = value.GetType();
 

@@ -60,7 +60,8 @@ public abstract partial class TimelineMediaControl : Control
 
         if (change.Property == ContentOffsetXProperty
             || change.Property == ContentWidthProperty
-            || change.Property == BoundsProperty)
+            || change.Property == BoundsProperty
+            || (change.Property == IsVisibleProperty && IsVisible))
         {
             NotifyVisibleRangeIfChanged();
         }
@@ -77,11 +78,15 @@ public abstract partial class TimelineMediaControl : Control
         base.OnAttachedToVisualTree(e);
         _scrollViewer = this.FindAncestorOfType<ScrollViewer>();
         _scrollViewer?.PropertyChanged += OnScrollViewerPropertyChanged;
-        NotifyVisibleRangeIfChanged();
+        if (IsVisible)
+            NotifyVisibleRangeIfChanged();
     }
 
     private void OnScrollViewerPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
+        if (!IsVisible)
+            return;
+
         if (e.Property == ScrollViewer.OffsetProperty ||
             e.Property == ScrollViewer.ViewportProperty)
         {

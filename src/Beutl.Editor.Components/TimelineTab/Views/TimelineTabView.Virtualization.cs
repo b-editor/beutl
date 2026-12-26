@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Threading;
+using Beutl.Collections.Pooled;
 using Beutl.Controls;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
@@ -16,6 +17,7 @@ public sealed partial class TimelineTabView
     private readonly Dictionary<Element, ViewportElement> _viewportEntries = [];
     private readonly List<ViewportElement> _viewportElements = [];
     private readonly List<ICompactClip> _viewportClips = [];
+    private readonly HashSet<Element> _clipCandidateSet = new(ReferenceEqualityComparer.Instance);
     // The run of narrow clips a pass is gathering for the next pair of layers, which copy it.
     private readonly List<ICompactClip> _compactRun = [];
     private readonly List<UnrealizedClip> _unrealizedClips = [];
@@ -168,17 +170,12 @@ public sealed partial class TimelineTabView
 
         // The clips in view may have no view model yet, and those that have none report nothing, so look for them on
         // every pass.
+        using var visibleCandidates = new PooledList<Element>();
         _realizingElements = true;
-        bool leftOutClips = ViewModel.RealizeElements(viewport);
+        bool leftOutClips = ViewModel.RealizeElements(viewport, visibleCandidates);
         _realizingElements = false;
         UpdateViewportOrder(ViewModel.Scene);
         _showsUnrealizedClips = leftOutClips;
-        IReadOnlyList<ICompactClip> clips = leftOutClips ? CollectClips(ViewModel.Scene, viewport) : _viewportElements;
-        if (!leftOutClips)
-        {
-            _viewportClips.Clear();
-            _unrealizedClips.Clear();
-        }
 
         foreach (ViewportElement entry in _viewportElements)
         {
@@ -195,6 +192,15 @@ public sealed partial class TimelineTabView
             if (!entry.ShowDetails) RecycleElement(entry);
             if (!entry.ShowView || entry.ShowDetails) entry.ClearRename();
             if (!entry.ShowScope) RemoveScope(entry);
+        }
+
+        IReadOnlyList<ICompactClip> clips = leftOutClips
+            ? CollectClips(ViewModel.Scene, viewport, visibleCandidates)
+            : _viewportElements;
+        if (!leftOutClips)
+        {
+            _viewportClips.Clear();
+            _unrealizedClips.Clear();
         }
 
         // Keep scene order even when scrolling backwards or inserting clips. Overlapping clips
@@ -267,13 +273,36 @@ public sealed partial class TimelineTabView
     }
 
     // The clips to show in scene order, keeping overlapping clips in the paint and hit-test order they have once they have
-    // view models. The objects are reused, as a pass runs for every frame of a scroll.
-    private List<ICompactClip> CollectClips(Scene scene, Rect viewport)
+    // view models. Uses Scene.ElementIndex candidates rather than scanning every element in the scene on each scroll frame.
+    private List<ICompactClip> CollectClips(Scene scene, Rect viewport, PooledList<Element> visibleCandidates)
     {
         _viewportClips.Clear();
-        int used = 0;
-        foreach (Element element in scene.Children)
+        _clipCandidateSet.Clear();
+
+        for (int i = 0; i < visibleCandidates.Count; i++)
         {
+            _clipCandidateSet.Add(visibleCandidates[i]);
+        }
+
+        // Include realized elements whose view/scope stays visible outside the raw layer/time query
+        // (e.g. folded group tails, KeepRealized flyout anchors, or scopes extending into view).
+        for (int i = 0; i < _viewportElements.Count; i++)
+        {
+            ViewportElement entry = _viewportElements[i];
+            if ((entry.ShowView || entry.ShowDetails || entry.ShowScope)
+                && _clipCandidateSet.Add(entry.Model.Model))
+            {
+                visibleCandidates.Add(entry.Model.Model);
+            }
+        }
+
+        _clipCandidateSet.Clear();
+        scene.ElementIndex.SortBySceneOrder(visibleCandidates);
+
+        int used = 0;
+        for (int i = 0; i < visibleCandidates.Count; i++)
+        {
+            Element element = visibleCandidates[i];
             if (_viewportEntries.TryGetValue(element, out ViewportElement? entry))
             {
                 _viewportClips.Add(entry);
@@ -316,10 +345,12 @@ public sealed partial class TimelineTabView
 
         _viewportOrderChanged = false;
         _viewportElements.Clear();
-        foreach (Element element in scene.Children)
+        foreach (ViewportElement entry in _viewportEntries.Values)
         {
-            if (_viewportEntries.TryGetValue(element, out ViewportElement? entry)) _viewportElements.Add(entry);
+            _viewportElements.Add(entry);
         }
+
+        scene.ElementIndex.SortBySceneOrder(_viewportElements, static entry => entry.Model.Model);
     }
 
     private void Place(Control control, int index)

@@ -60,15 +60,21 @@ public static class KeyFrameListExtensions
 
     public static int IndexAtOrCount(this ICoreList<IKeyFrame> keyFrames, MediaTime timeSpan)
     {
-        for (int i = 0; i < keyFrames.Count; i++)
+        int lo = 0;
+        int hi = keyFrames.Count;
+        while (lo < hi)
         {
-            IKeyFrame next = keyFrames[i];
-            if (timeSpan <= next.KeyTime.Value)
+            int mid = lo + ((hi - lo) >> 1);
+            if (timeSpan <= keyFrames[mid].KeyTime.Value)
             {
-                return i;
+                hi = mid;
+            }
+            else
+            {
+                lo = mid + 1;
             }
         }
 
-        return keyFrames.Count;
+        return lo;
     }
 }
