@@ -185,12 +185,10 @@ public partial class Scene
         bool starts = false;
         foreach (GroupElement group in _groupElements)
         {
-            foreach (Element element in elements)
-            {
-                if (!group.Holds(element)) continue;
-                TimeRange range = group.Element.Range;
-                starts |= groupsSoFar.Add(group) && element.Start.Value >= range.Start && element.Range.End <= range.End;
-            }
+            TimeRange range = group.Element.Range;
+            Element[] held = [.. elements.Where(group.Holds)];
+            starts |= held.Length > 0 && groupsSoFar.Add(group)
+                      && Array.Exists(held, element => element.Start.Value >= range.Start && element.Range.End <= range.End);
         }
 
         return starts;

@@ -61,16 +61,19 @@ public partial class Scene
     {
         if (!_hasLockedGroup) return false;
 
-        foreach (GroupElement group in _groupElements)
+        // Groups that are in one another all hold it, so each is asked only once.
+        var holders = new List<GroupElement>();
+        AddHolders(layer, range);
+        for (int i = 0; i < holders.Count; i++)
         {
-            if (group.Holds(layer, range)
-                && (group.Element.IsLocked.Value || IsInLockedGroup(group.Layer, group.Element.Range)))
-            {
-                return true;
-            }
+            if (holders[i].Element.IsLocked.Value) return true;
+            AddHolders(holders[i].Layer, holders[i].Element.Range);
         }
 
         return false;
+
+        void AddHolders(int row, TimeRange time)
+            => holders.AddRange(_groupElements.Where(group => group.Holds(row, time) && !holders.Contains(group)));
     }
 
     // The elements and everything in the groups among them.
@@ -97,25 +100,23 @@ public partial class Scene
     // it is locked or would run into something that does not move, as the elements below an effect do that others follow.
     internal HashSet<Element> IncludeContentsWithRoom(IReadOnlyCollection<Element> elements, MediaTime delta)
     {
-        HashSet<Element> moving = [.. elements];
-        HashSet<Element> all = IncludeGroupContents(elements);
-        if (all.Count == moving.Count) return moving;
-
+        HashSet<Element> asked = [.. elements];
         SceneElementIndex index = ElementIndex;
-        foreach (Element element in elements)
+        HashSet<Element>[] contents =
+            [.. asked.Where(element => GroupElement.Of(element) is not null).Select(element => IncludeGroupContents([element]))];
+        while (true)
         {
-            if (GroupElement.Of(element) is null) continue;
+            HashSet<Element> moving = [.. asked, .. contents.SelectMany(content => content)];
+            // What stays can be in the way of the content of another group.
+            HashSet<Element>[] withRoom = [.. contents.Where(content => content.All(HasRoom))];
+            if (withRoom.Length == contents.Length) return moving;
+            contents = withRoom;
 
-            HashSet<Element> contents = IncludeGroupContents([element]);
-            if (contents.All(content => moving.Contains(content)
-                                        || (!IsElementLocked(content)
-                                            && content.Start.Value + delta >= MediaTime.Zero
-                                            && !index.Intersects(content.ZIndex.Value, content.Range.AddStart(delta), all))))
-            {
-                moving.UnionWith(contents);
-            }
+            bool HasRoom(Element element)
+                => asked.Contains(element)
+                   || (!IsElementLocked(element)
+                       && element.Start.Value + delta >= MediaTime.Zero
+                       && !index.Intersects(element.ZIndex.Value, element.Range.AddStart(delta), moving));
         }
-
-        return moving;
     }
 }

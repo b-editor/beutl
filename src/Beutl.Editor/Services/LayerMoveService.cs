@@ -96,7 +96,10 @@ internal sealed class LayerMoveService : ILayerMoveService
 
     private static bool AnyLockedInMoveRange(Scene scene, Move move)
         => scene.Children.Any(child => move.GetNewLayer(child.ZIndex.Value) != child.ZIndex.Value && scene.IsElementLocked(child))
-           || scene.Layers.Any(layer => move.GetNewLayer(layer.ZIndex.Value) != layer.ZIndex.Value && layer.IsLocked.Value);
+           || scene.Layers.Any(layer => move.GetNewLayer(layer.ZIndex.Value) != layer.ZIndex.Value && layer.IsLocked.Value)
+           // A locked group keeps its layers: one more would come in between them.
+           || scene.GroupElements.Any(group =>
+               scene.IsElementLocked(group.Element) && move.GetHeldLayers(group) != Math.Max(group.Portal.Count.Value, 0));
 
     // The layers First to Last go to where Target is, and the layers they pass take their place.
     private readonly record struct Move(int First, int Last, int Target)
