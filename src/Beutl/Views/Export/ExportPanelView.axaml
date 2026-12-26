@@ -603,7 +603,7 @@
                                         </ComboBox.ItemTemplate>
                                     </ComboBox>
                                 </Border>
-                                <Border IsVisible="{Binding HasVideo.Value, FallbackValue=False}" Theme="{StaticResource PropertyFieldBorder}">
+                                <Border IsVisible="{Binding UsesVideo.Value, FallbackValue=False}" Theme="{StaticResource PropertyFieldBorder}">
                                     <ComboBox ItemsSource="{Binding Output.SupersampleFactors}"
                                               SelectedItem="{Binding Output.SupersampleFactor.Value}"
                                               Tag="{x:Static lang:ExportStrings.Supersampling}"

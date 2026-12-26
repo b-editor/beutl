@@ -1,10 +1,13 @@
 ﻿using System.Text.Json.Nodes;
 using Avalonia.Headless.NUnit;
 using Beutl.Editor.Components.OutputTab;
+using Beutl.Engine;
+using Beutl.Extensibility;
 using Beutl.Extensions.FFmpeg.Encoding;
 using Beutl.FFmpegIpc;
 using Beutl.Language;
 using Beutl.Media;
+using Beutl.Media.Encoding;
 using Beutl.Models;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels.Export;
@@ -676,6 +679,27 @@ public sealed class ExportPanelSettingsTests
         }
     }
 
+    // The encoder of Windows can leave the picture or the sound out of the file.
+    [AvaloniaTest]
+    public async Task A_sound_that_is_turned_off_can_be_turned_on_again()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("panel-silent");
+        harness.Panel.Draft.Value.SelectedEncoder.Value = new SilentEncoder();
+        var sound = (SilentEncoder.Sound)harness.Audio;
+        sound.Codec.Value = SilentEncoder.SoundCodec.None;
+
+        harness.Panel.ShowDetails();
+        ExportDetailsViewModel details = harness.Panel.Details.Value!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((details.HasVideo.Value, details.HasAudio.Value), Is.EqualTo((true, true)));
+            Assert.That(details.Audio.Where(field => field.IsUsed.Value), Is.EqualTo(new[] { details.Audio[0] }), "The codec is left.");
+        }
+
+        sound.Codec.Value = SilentEncoder.SoundCodec.Auto;
+        Assert.That(details.Audio.Select(field => field.IsUsed.Value), Has.All.True);
+    }
+
     [AvaloniaTest]
     public async Task A_preset_is_saved_from_the_details_and_used_again()
     {
@@ -806,6 +830,39 @@ public sealed class ExportPanelSettingsTests
         finally
         {
             presets.Items.Remove(former);
+        }
+    }
+
+    private sealed class SilentEncoder : ControllableEncodingExtension
+    {
+        public enum SoundCodec
+        {
+            Auto,
+            None,
+        }
+
+        public override IEnumerable<string> SupportExtensions() => [".mp4"];
+
+        public override EncodingController CreateController(string file) => new Controller(file);
+
+        public sealed class Sound : AudioEncoderSettings
+        {
+            public Sound() => ScanProperties<Sound>();
+
+            public IProperty<SoundCodec> Codec { get; } = Property.CreateValue(SoundCodec.Auto);
+
+            public override bool IsUsed(IProperty property) => property == Codec || Codec.Value != SoundCodec.None;
+        }
+
+        private sealed class Controller(string file) : EncodingController(file)
+        {
+            public override bool IsAudioEnabled => AudioSettings.Codec.Value != SoundCodec.None;
+
+            public override VideoEncoderSettings VideoSettings { get; } = new();
+
+            public override Sound AudioSettings { get; } = new();
+
+            public override ValueTask Encode(IFrameProvider frames, ISampleProvider samples, CancellationToken token) => ValueTask.CompletedTask;
         }
     }
 

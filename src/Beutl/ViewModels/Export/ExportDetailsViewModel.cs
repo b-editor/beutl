@@ -43,6 +43,9 @@ internal sealed class ExportDetailsViewModel : IDisposable
 
     public ReactivePropertySlim<bool> HasAudio { get; } = new();
 
+    // Whether there is a picture as the settings stand.
+    public ReactivePropertySlim<bool> UsesVideo { get; } = new();
+
     private void Build(EncodingController? controller)
     {
         Clear();
@@ -50,8 +53,9 @@ internal sealed class ExportDetailsViewModel : IDisposable
 
         VideoEncoderSettings video = controller.VideoSettings;
         AudioEncoderSettings audio = controller.AudioSettings;
-        HasVideo.Value = controller.IsVideoEnabled;
-        HasAudio.Value = controller.IsAudioEnabled;
+        // One that was turned off keeps the codec, which turns it on again.
+        HasVideo.Value = controller.IsVideoEnabled || IsTurnedOff(video);
+        HasAudio.Value = controller.IsAudioEnabled || IsTurnedOff(audio);
         ExportFieldViewModel[] ownVideo = OwnFields(video, typeof(VideoEncoderSettings));
         ExportFieldViewModel[] ownAudio = OwnFields(audio, typeof(AudioEncoderSettings));
         // The codec decides what the others mean, so it comes first.
@@ -65,7 +69,7 @@ internal sealed class ExportDetailsViewModel : IDisposable
         Audio.AddRange([BitRate(audio, audio.Bitrate, 1e3, "kbps"), SampleRate(audio), Channels(audio)]);
         Audio.AddRange(ownAudio.Skip(1));
 
-        PropertyChangedEventHandler refresh = (_, _) => Refresh();
+        PropertyChangedEventHandler refresh = (_, _) => Refresh(controller);
         video.PropertyChanged += refresh;
         audio.PropertyChanged += refresh;
         _changes.Disposable = Disposable.Create(() =>
@@ -73,11 +77,15 @@ internal sealed class ExportDetailsViewModel : IDisposable
             video.PropertyChanged -= refresh;
             audio.PropertyChanged -= refresh;
         });
-        Refresh();
+        Refresh(controller);
     }
 
-    private void Refresh()
+    private static bool IsTurnedOff(MediaEncoderSettings settings)
+        => settings.Properties.Any(property => property is { Name: "Codec", Value: Enum codec } && codec.ToString() == "None");
+
+    private void Refresh(EncodingController controller)
     {
+        UsesVideo.Value = controller.IsVideoEnabled;
         foreach (ExportFieldViewModel field in Video.Concat(Audio).ToArray()) field.Refresh();
     }
 
@@ -109,15 +117,15 @@ internal sealed class ExportDetailsViewModel : IDisposable
         text =>
         {
             if (ExportFieldText.TryReadSize(text, out PixelSize size)) video.DestinationSize.Value = size;
-        });
+        }, () => video.IsUsed(video.DestinationSize));
 
     private ExportListFieldViewModel FrameRate(VideoEncoderSettings video) => new(
         ExportStrings.FrameRate, Strings.FrameRate_Tip, () => video.FrameRate.Value, value => video.FrameRate.Value = (Rational)value,
-        current => List(current, _scene.GetFrameRate(), s_frameRates, rate => $"{rate.ToDouble():0.##} fps"));
+        current => List(current, _scene.GetFrameRate(), s_frameRates, rate => $"{rate.ToDouble():0.##} fps"), () => video.IsUsed(video.FrameRate));
 
     private ExportListFieldViewModel SampleRate(AudioEncoderSettings audio) => new(
         ExportStrings.SampleRate, Strings.SampleRate_Tip, () => audio.SampleRate.Value, value => audio.SampleRate.Value = (int)value,
-        current => List(current, _scene.GetSampleRate(), s_sampleRates, rate => $"{rate / 1000d:0.###} kHz"));
+        current => List(current, _scene.GetSampleRate(), s_sampleRates, rate => $"{rate / 1000d:0.###} kHz"), () => audio.IsUsed(audio.SampleRate));
 
     private static ExportListFieldViewModel Color(VideoEncoderSettings video)
     {
@@ -135,7 +143,8 @@ internal sealed class ExportDetailsViewModel : IDisposable
 
     private static ExportListFieldViewModel Channels(AudioEncoderSettings audio) => new(
         ExportStrings.AudioChannels, Strings.Channels_Tip, () => audio.Channels.Value, value => audio.SetChannels((int)value),
-        current => [.. s_channels.Append((int)current).Distinct().Order().Select(count => new ExportFieldOption(ExportFormat.Channels(count), null, count))]);
+        current => [.. s_channels.Append((int)current).Distinct().Order().Select(count => new ExportFieldOption(ExportFormat.Channels(count), null, count))],
+        () => audio.IsUsed(audio.Channels));
 
     // The value of the scene first, then the usual ones, and the one that is set where it is none of them.
     private static ExportFieldOption[] List<T>(object current, T scene, IEnumerable<T> usual, Func<T, string> describe)

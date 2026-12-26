@@ -33,8 +33,8 @@ internal sealed class ExportListFieldViewModel : ExportFieldViewModel
 
     // list makes the options, which hold the value that is given.
     public ExportListFieldViewModel(
-        string name, string? tip, Func<object> get, Action<object> set, Func<object, IReadOnlyList<ExportFieldOption>> list)
-        : base(name, tip, isUsed: null)
+        string name, string? tip, Func<object> get, Action<object> set, Func<object, IReadOnlyList<ExportFieldOption>> list, Func<bool>? isUsed = null)
+        : base(name, tip, isUsed)
     {
         _get = get;
         _list = list;
