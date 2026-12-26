@@ -317,6 +317,18 @@ public class ElementGroupServiceTests
     }
 
     [Test]
+    public void UngroupingTakesTheEffectsOfTheGroupAway()
+    {
+        using var timeline = new GroupTestTimeline("g@0+1 0-5, a@1 0-5");
+        timeline["g"].AddObject(new DrawableDecorator());
+        timeline.History.Commit("Effect");
+        Assert.That(timeline["g"].Objects.OfType<PortalObject>().Count(), Is.EqualTo(2));
+
+        Assert.That(Service(timeline).Ungroup(timeline.Scene, [timeline["g"]]), Is.EqualTo(new[] { timeline["a"] }));
+        Assert.That(timeline.ToString(), Is.EqualTo("a@1 0-5"));
+    }
+
+    [Test]
     public void AGroupWithContentInsideItsObjectOrALockCannotBeTakenApart()
     {
         using var timeline = new GroupTestTimeline("g@0+1 0-9, a@1 0-5");

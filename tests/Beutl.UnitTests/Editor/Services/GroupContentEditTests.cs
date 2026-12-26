@@ -156,6 +156,16 @@ public class GroupContentEditTests
     }
 
     [Test]
+    public void ARipplePutsNothingIntoALockedGroup()
+    {
+        using var timeline = new GroupTestTimeline("g@0+1 4-5, x@1 0-2, y@1 6-7, z@1 8-9");
+        timeline["g"].IsLocked.Value = true;
+        timeline.History.Commit("Lock");
+        Structure(timeline).Delete(timeline.Scene, [timeline["x"]], ripple: true);
+        Assert.That(timeline.ToString(), Is.EqualTo("g@0+1 4-5, y@1 6-7, z@1 8-9"));
+    }
+
+    [Test]
     public void AnElementIsAskedForItsLockOnceForEachGroupAroundIt()
     {
         using var timeline = new GroupTestTimeline(
