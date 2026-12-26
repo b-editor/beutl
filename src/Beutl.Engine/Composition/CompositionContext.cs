@@ -50,8 +50,13 @@ public class CompositionContext(MediaTime time) : EvaluationContext(time)
     // Set while an effect or a time controller reads its drawable at a time before its start that the uncut clip showed.
     internal bool ContinuesBeforeStart { get; set; }
 
-    // A split inside a controller wait measured the video offset with negative local time clamped.
-    internal bool HasControllerWait { get; set; }
+    // A split begins a time controller's target before the target's start, as in a negative offset wait or a cut
+    // inside a frame-rate step, so the split measured the video offset with negative local time clamped.
+    internal bool ControllerStartsBeforeTarget { get; set; }
+
+    // A continued trail sample whose controller begins its target before the target's start, so the split's clamped
+    // video offset must not be integrated again.
+    internal bool ContinuedControllerBeforeTarget { get; set; }
 
     internal bool IsContinuedInputSample { get; set; }
 

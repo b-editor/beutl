@@ -939,6 +939,194 @@ public sealed class ElementSplitSpeedTests
         }
     }
 
+    // An effect in front of Echo or Motion Blur that samples by itself keeps the continued trail for every sample
+    // taken before the cut. The main copy one or two frames after a cut inside a step is wrong on origin/main too,
+    // so samples at or after the cut are left out.
+    [TestCase("stepEcho", false, 45)]
+    [TestCase("stepEcho", false, 46)]
+    [TestCase("stepEcho", true, 45)]
+    [TestCase("stepEcho", true, 46)]
+    [TestCase("stepBlur", false, 45)]
+    [TestCase("stepBlur", false, 46)]
+    [TestCase("mixEcho", false, 45)]
+    [TestCase("mixEcho", false, 46)]
+    public void Split_TrailThroughSamplingEffect_MatchesEveryUncutSampleBeforeTheCut(
+        string chain, bool ramp, int cutFrame)
+    {
+        PutSceneInAProject();
+        var video = CreateGroupedVideo();
+        var keys = TrimTestMedia.CreateSpeedRamp(false);
+        if (!ramp) ((KeyFrame<float>)keys.KeyFrames[1]).Value.Value = 100;
+        video.Speed.SetKeyFrameAnimation(keys);
+        video.FilterEffect.Value = chain switch
+        {
+            "stepEcho" => new FilterEffectGroup { Children = { new SteppedMotion(), new Echo() } },
+            "stepBlur" => new FilterEffectGroup { Children = { new SteppedMotion(), new MotionBlur() } },
+            "mixEcho" => new FilterEffectGroup
+            {
+                Children = { new MotionBlur { SourceMix = { Value = 50 } }, new Echo() }
+            },
+            _ => throw new InvalidOperationException()
+        };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video);
+        var fps = new Rational(30);
+        MediaTime cut = MediaTime.FromFrames(cutFrame, fps);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, cutFrame, 120, fps);
+        var expected = Read();
+        _service.Split(_harness.Scene, [element], cut);
+        var actual = Read();
+        for (int i = 0; i < times.Length; i++)
+        {
+            Assert.That(actual[i], Is.EqualTo(expected[i]),
+                $"Frame {cutFrame + i}, chain {chain}, ramp {ramp}");
+        }
+
+        (MediaTime Time, MediaTime? Position)[][] Read()
+        {
+            using var compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+            return times.Select(time =>
+            {
+                var objects = compositor.EvaluateGraphics(time, fps).Objects;
+                var root = objects.OfType<Drawable.Resource>().Single();
+                var effect = Descendants(root).OfType<Drawable.Resource>().Select(d => d.FilterEffect)
+                    .Single(f => f is Echo.Resource or MotionBlur.Resource or FilterEffectGroup.Resource { Children.Count: > 0 });
+                return SamplingEffectInputs(effect!, cut).ToArray();
+            }).ToArray();
+        }
+    }
+
+    // Under a frame-rate controller a cut inside a step keeps the main picture at the step the uncut element showed,
+    // and a cut on its grid keeps every sample.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Split_TrailUnderAFrameRateController_KeepsTheStepAtTheCut(bool blur)
+    {
+        PutSceneInAProject();
+        var video = CreateGroupedVideo();
+        var keys = TrimTestMedia.CreateSpeedRamp(false);
+        ((KeyFrame<float>)keys.KeyFrames[1]).Value.Value = 100;
+        video.Speed.SetKeyFrameAnimation(keys);
+        video.FilterEffect.Value = blur ? new MotionBlur() : new Echo();
+        var controller = new DrawableTimeController { FrameRate = { Value = 8f } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video, controller);
+        _harness.History.Commit("Setup");
+        var fps = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 45, 120, fps);
+        var uncut = Read();
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(47, fps));
+        var actual = Read();
+        const int at47 = 47 - 45;
+        const int at48 = 48 - 45;
+        MediaTime oneAndAHalfSeconds = MediaTime.FromSeconds(1.5);
+        if (blur)
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(actual[at47], Has.All.Matches<(MediaTime Time, MediaTime Position)>(
+                    x => x.Position == oneAndAHalfSeconds), "Frame 47 main copy");
+                Assert.That(actual[at48], Has.All.Matches<(MediaTime Time, MediaTime Position)>(
+                    x => x.Position == oneAndAHalfSeconds), "Frame 48 main copy");
+            });
+        }
+        else
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(actual[at47][0].Position, Is.EqualTo(oneAndAHalfSeconds), "Frame 47 main copy");
+                Assert.That(actual[at48][0].Position, Is.EqualTo(oneAndAHalfSeconds), "Frame 48 main copy");
+            });
+        }
+
+        _harness.History.Undo();
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(45, fps));
+        Assert.That(Read(), Is.EqualTo(uncut));
+
+        (MediaTime Time, MediaTime Position)[][] Read()
+        {
+            using var compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+            return times.Select(time =>
+            {
+                var root = compositor.EvaluateGraphics(time, fps).Objects.OfType<DrawableTimeController.Resource>().Single();
+                var source = SingleResource<SourceVideo.Resource>(root);
+                IEnumerable<FilterEffectInputSample> samples = source.FilterEffect switch
+                {
+                    Echo.Resource echo => echo.TimeSamples.Select(x => x.Sample),
+                    MotionBlur.Resource motion => motion.TimeSamples,
+                    _ => throw new InvalidOperationException()
+                };
+                return samples.Select(sample =>
+                {
+                    var picture = (SourceVideo.Resource)sample.Resource!;
+                    return (sample.Time, picture.RequestedPosition + picture.OffsetPosition);
+                }).ToArray();
+            }).ToArray();
+        }
+    }
+
+    // A plain video and one with only Stepped Motion keep the clamped playback of 71939a47f under a frame-rate
+    // controller whose cut falls inside a step.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Split_PlainAndSteppedVideoUnderAFrameRateController_KeepTodaysPlayback(bool stepped)
+    {
+        PutSceneInAProject();
+        var video = CreateGroupedVideo();
+        var keys = TrimTestMedia.CreateSpeedRamp(false);
+        ((KeyFrame<float>)keys.KeyFrames[1]).Value.Value = 100;
+        video.Speed.SetKeyFrameAnimation(keys);
+        if (stepped) video.FilterEffect.Value = new SteppedMotion();
+        var controller = new DrawableTimeController { FrameRate = { Value = 8f } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video, controller);
+        var fps = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 47, 120, fps);
+        MediaTime[] sampleTimes = ReadSampleTimes();
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(47, fps));
+        Element back = Back();
+        SourceVideo backVideo = BackObject<SourceVideo>(back);
+        var shifted = (KeyFrameAnimation<float>)backVideo.Speed.GetKeyFrameAnimation()!;
+        using var integral = new SpeedIntegrator();
+        MediaTime[] actual = ReadPositions();
+        for (int i = 0; i < times.Length; i++)
+        {
+            MediaTime local = sampleTimes[i] - back.Start.Value;
+            MediaTime expected = backVideo.OffsetPosition.Value + integral.Integrate(local, shifted);
+            Assert.That(actual[i], Is.EqualTo(expected),
+                $"Frame {47 + i}, stepped {stepped}, actual {actual[i].ToSeconds()}s expected {expected.ToSeconds()}s");
+        }
+
+        Assert.That(actual[0].ToSeconds(), Is.EqualTo(1.5).Within(1e-6), "Frame 47");
+        Assert.That(actual[1].ToSeconds(), Is.EqualTo(1.5).Within(1e-6), "Frame 48");
+
+        MediaTime[] ReadSampleTimes()
+        {
+            using var compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+            return times.Select(time =>
+            {
+                var root = compositor.EvaluateGraphics(time, fps).Objects.OfType<DrawableTimeController.Resource>().Single();
+                var source = SingleResource<SourceVideo.Resource>(root);
+                if (!stepped) return source.RequestedPosition + source.OffsetPosition;
+                var step = (SteppedMotion.Resource)source.FilterEffect!;
+                return step.Sample!.Time;
+            }).ToArray();
+        }
+
+        MediaTime[] ReadPositions()
+        {
+            using var compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+            return times.Select(time =>
+            {
+                var root = compositor.EvaluateGraphics(time, fps).Objects.OfType<DrawableTimeController.Resource>().Single();
+                var source = SingleResource<SourceVideo.Resource>(root);
+                if (stepped)
+                {
+                    var step = (SteppedMotion.Resource)source.FilterEffect!;
+                    source = (SourceVideo.Resource)step.Sample!.Resource!;
+                }
+                return source.RequestedPosition + source.OffsetPosition;
+            }).ToArray();
+        }
+    }
+
     [Test]
     [NonParallelizable]
     public void Split_TrailOnMovingShape_PreservesLocalTransformAndPixels()
@@ -1379,6 +1567,58 @@ public sealed class ElementSplitSpeedTests
 
         static MediaTime Duration(Element piece)
             => ((IContinuedInput)BackObject<RectShape>(piece).FilterEffect.Value!).ContinuedDuration.Value;
+    }
+
+    private static IEnumerable<FilterEffectInputSample> SamplingEffectSamples(FilterEffect.Resource effect)
+    {
+        switch (effect)
+        {
+            case Echo.Resource echo:
+                return echo.TimeSamples.Select(x => x.Sample);
+            case MotionBlur.Resource blur:
+                var sourceSample = (FilterEffectInputSample?)typeof(MotionBlur.Resource)
+                    .GetField("_sourceSample", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+                    .GetValue(blur);
+                return sourceSample == null ? blur.TimeSamples : [.. blur.TimeSamples, sourceSample];
+            case SteppedMotion.Resource step:
+                return step.Sample is { } sample ? [sample] : [];
+            default:
+                throw new InvalidOperationException($"Unexpected effect {effect.GetType().Name}.");
+        }
+    }
+
+    // Every sample of the effect chain down to the source pictures. Samples whose time is at or after before are
+    // skipped at the outermost effect, keeping a main copy that does not continue.
+    private static IEnumerable<(MediaTime Time, MediaTime? Position)> SamplingEffectInputs(
+        FilterEffect.Resource effect, MediaTime? before = null)
+    {
+        if (effect is FilterEffectGroup.Resource group)
+        {
+            if (group.Children.Count == 0) yield break;
+            effect = group.Children[^1];
+        }
+
+        foreach (FilterEffectInputSample sample in SamplingEffectSamples(effect))
+        {
+            if (before is { } limit && sample.Time >= limit) continue;
+            foreach (var item in SampleTree(sample)) yield return item;
+        }
+
+        static IEnumerable<(MediaTime Time, MediaTime? Position)> SampleTree(FilterEffectInputSample sample)
+        {
+            if (!sample.IsVisible)
+            {
+                yield return (sample.Time, null);
+                yield break;
+            }
+
+            var source = SingleResource<SourceVideo.Resource>(sample.Resource!);
+            yield return (sample.Time, source.RequestedPosition + source.OffsetPosition);
+            if (source.FilterEffect is not null)
+            {
+                foreach (var item in SamplingEffectInputs(source.FilterEffect)) yield return item;
+            }
+        }
     }
 
     // The source time of the video sample that Stepped Motion holds at each of the times.

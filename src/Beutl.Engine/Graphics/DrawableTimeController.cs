@@ -202,11 +202,15 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
             Drawable? previousControllerTarget = context.ControllerTarget;
             Drawable? previousRemappedTarget = context.TimeRemappedTarget;
             bool previousContinuesBeforeStart = context.ContinuesBeforeStart;
-            bool previousWait = context.HasControllerWait;
+            bool previousWait = context.ControllerStartsBeforeTarget;
             try
             {
                 context.DisplayTime ??= originalContextTime;
-                context.HasControllerWait |= GridOffset > MediaTime.Zero && OffsetPosition < MediaTime.Zero;
+                if (GridOffset > MediaTime.Zero)
+                {
+                    obj.CalculateTargetTime(obj.Start, this, targetDrawable, out _, out bool startsBeforeTarget);
+                    context.ControllerStartsBeforeTarget |= startsBeforeTarget;
+                }
                 context.Time = obj.CalculateTargetTime(context.Time, this, targetDrawable,
                     out bool continuesBeforeStart, out bool beforeTargetStart);
                 context.ControllerTarget = context.TimeRemappedTarget = targetDrawable;
@@ -242,7 +246,7 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
                 context.ControllerTarget = previousControllerTarget;
                 context.TimeRemappedTarget = previousRemappedTarget;
                 context.ContinuesBeforeStart = previousContinuesBeforeStart;
-                context.HasControllerWait = previousWait;
+                context.ControllerStartsBeforeTarget = previousWait;
             }
         }
 

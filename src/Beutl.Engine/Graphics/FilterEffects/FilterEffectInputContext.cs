@@ -102,7 +102,12 @@ public sealed class FilterEffectInputContext
             slot.Session.Update(EvaluationContext, time);
             CompositionContext context = slot.Session.Context;
             context.SampledDrawable = (Drawable)_flow.Object;
-            context.IsContinuedInputSample = continuedInput && continuesBeforeStart == true;
+            // A sample that continues or inherits a continued trail keeps its mark; an explicit false or a time
+            // before the uncut clip's start does not continue it.
+            context.IsContinuedInputSample = continuesBeforeStart != false
+                && (continuedInput || EvaluationContext.IsContinuedInputSample);
+            context.ContinuedControllerBeforeTarget = context.IsContinuedInputSample
+                && EvaluationContext.ControllerStartsBeforeTarget;
             if (continuesBeforeStart is { } continues)
             {
                 context.ContinuesBeforeStart = continues;
