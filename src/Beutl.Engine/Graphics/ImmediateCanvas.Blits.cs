@@ -9,6 +9,30 @@ public partial class ImmediateCanvas
     /// <summary>How far a mapped coordinate may sit from a device-pixel boundary and still count as on it.</summary>
     private const float PixelAlignmentTolerance = 0.0001f;
 
+    /// <summary>
+    /// Copies a backend-produced <paramref name="surface"/> at device origin <c>(0, 0)</c> into this canvas.
+    /// </summary>
+    /// <remarks>
+    /// When <paramref name="surface"/> shares the target's Skia GPU context, the draw stays queued in Skia's
+    /// task graph without stalling the CPU mid-frame; the backend texture's hand-off transitions and
+    /// <see cref="GpuResourceReclaimQueue"/> guard subsequent overwrites and disposal. Cross-context targets
+    /// fall back to a synchronous source flush.
+    /// </remarks>
+    internal void DrawDeviceSurface(SKSurface surface)
+    {
+        VerifyAccess();
+        using (PushDeviceSpace())
+        {
+            Canvas.DrawSurface(surface, 0, 0);
+        }
+
+        if (!SharesContextWithTarget(surface))
+        {
+            surface.Flush(true, true);
+            RecordFlush(ImmediateCanvasFlushKind.SourceSurface);
+        }
+    }
+
     public void DrawSurface(SKSurface surface, Point point)
     {
         VerifyAccess();
@@ -111,8 +135,11 @@ public partial class ImmediateCanvas
     }
 
     private bool SharesContextWith(SKSurface surface)
+        => SharesContextWithTarget(surface);
+
+    private bool SharesContextWithTarget(SKSurface surface)
     {
-        GRRecordingContext? destinationContext = _renderTarget.RawValue.Context;
+        GRRecordingContext? destinationContext = _renderTargetValue.RawValue.Context;
         GRRecordingContext? sourceContext = surface.Context;
         return destinationContext is null
             ? sourceContext is null

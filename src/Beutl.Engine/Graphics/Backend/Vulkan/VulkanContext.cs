@@ -276,6 +276,9 @@ internal sealed unsafe partial class VulkanContext : IGraphicsContext
     /// <inheritdoc cref="VulkanCommandPool.CollectCompletedSerial"/>
     internal ulong CollectCompletedSubmissionSerial() => _vulkanCommandPool.CollectCompletedSerial();
 
+    /// <inheritdoc cref="VulkanCommandPool.WaitForSerial"/>
+    internal void WaitForSubmission(ulong serial) => _vulkanCommandPool.WaitForSerial(serial);
+
     public void Dispose()
     {
         if (_disposed)
