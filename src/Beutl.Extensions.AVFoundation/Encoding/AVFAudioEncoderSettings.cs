@@ -39,7 +39,7 @@ public sealed class AVFAudioEncoderSettings : AudioEncoderSettings
             : !isLossless || (property != Bitrate && property != Quality);
     }
 
-    public override int GetClosestBitrate(int bitrate) => GetClosestBitrate(bitrate, SampleRate.Value);
+    public override int GetClosestBitrate(int bitrate) => GetClosestBitrate(bitrate, SampleRate.Value > 0 ? SampleRate.Value : 48000);
 
     // The AAC of the system takes no more than this, as kAudioConverterApplicableEncodeBitRates tells it. An export with more
     // would fail.

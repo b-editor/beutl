@@ -35,14 +35,14 @@ internal sealed class FittedFrameProvider(IFrameProvider source, PixelSize outpu
         if (mode == FrameFitMode.BlurredBackground) return output;
 
         double aspect = (double)output.Width / output.Height;
-        int width = Math.Min(frame.Width, (int)Math.Round(frame.Height * aspect));
-        int height = Math.Min(frame.Height, (int)Math.Round(frame.Width / aspect));
+        int width = Math.Clamp((int)Math.Round(frame.Height * aspect), 1, frame.Width);
+        int height = Math.Clamp((int)Math.Round(frame.Width / aspect), 1, frame.Height);
         // With a rounded shape the encoder would add bars of a pixel. The next smaller size of the very shape has none, and is
         // near for the usual shapes.
         int divisor = (int)BigInteger.GreatestCommonDivisor(output.Width, output.Height);
         int steps = Math.Min(width / (output.Width / divisor), height / (output.Height / divisor));
         var exact = new PixelSize(output.Width / divisor * steps, output.Height / divisor * steps);
-        return exact.Width >= width * 0.97 ? exact : new PixelSize(Math.Max(1, width), Math.Max(1, height));
+        return exact.Width >= width * 0.97 ? exact : new PixelSize(width, height);
     }
 
     public async ValueTask<Bitmap?> ReadNextFrame()

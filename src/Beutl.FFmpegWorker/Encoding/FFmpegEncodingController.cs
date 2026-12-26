@@ -385,13 +385,12 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         }
         int bitRate = VideoSettings.Bitrate.Value;
         var selectedOptions = SelectVideoOptions(codec, VideoSettings.Options.Value, ExplicitVideoOptions);
-        if (isGif) selectedOptions = [.. selectedOptions.Where(option => ExplicitVideoOptions.Contains(option.Key, StringComparer.OrdinalIgnoreCase))];
         if (H264Level.RaiseIfNeeded(codec.Id, selectedOptions, VideoSettings.DestinationSize.Value, fps) is { } warning)
         {
             AddWarning(warning);
         }
 
-        if (RejectUnknownOptions)
+        if (RejectUnknownOptions || isGif)
         {
             (List<string> unknown, List<(string Name, string Value)> invalid) =
                 CheckVideoOptions(codec, selectedOptions);
@@ -406,13 +405,13 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
                 invalid = [.. invalid.Where(option => explicitNames.Contains(option.Name))];
             }
 
-            if (unknown.Count > 0)
+            if (RejectUnknownOptions && unknown.Count > 0)
             {
                 throw new InvalidOperationException(
                     $"The {codec.Name} encoder does not know the option(s): {string.Join(", ", unknown.Distinct(StringComparer.Ordinal))}.");
             }
 
-            if (invalid.Count > 0)
+            if (RejectUnknownOptions && invalid.Count > 0)
             {
                 throw new InvalidOperationException(string.Join(
                     " ",
@@ -510,10 +509,15 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
 
     private unsafe void ConfigureVideoColor(MediaCodecContext context, OutputFormat format)
     {
-        context.ColorTrc = (AVColorTransferCharacteristic)(int)VideoSettings.ColorTrc.Value;
-        context.ColorPrimaries = (AVColorPrimaries)(int)VideoSettings.ColorPrimaries.Value;
-        context.Colorspace = (AVColorSpace)(int)VideoSettings.ColorSpace.Value;
-        context.ColorRange = (AVColorRange)(int)VideoSettings.ColorRange.Value;
+        // A GIF is sRGB, whatever was set for another file.
+        if (context.CodecId != AVCodecID.AV_CODEC_ID_GIF)
+        {
+            context.ColorTrc = (AVColorTransferCharacteristic)(int)VideoSettings.ColorTrc.Value;
+            context.ColorPrimaries = (AVColorPrimaries)(int)VideoSettings.ColorPrimaries.Value;
+            context.Colorspace = (AVColorSpace)(int)VideoSettings.ColorSpace.Value;
+            context.ColorRange = (AVColorRange)(int)VideoSettings.ColorRange.Value;
+        }
+
         // The bitmap color-space mapper falls back to sRGB for unsupported logarithmic curves.
         if (context.ColorTrc is AVColorTransferCharacteristic.AVCOL_TRC_LOG or AVColorTransferCharacteristic.AVCOL_TRC_LOG_SQRT)
             context.ColorTrc = AVColorTransferCharacteristic.AVCOL_TRC_IEC61966_2_1;

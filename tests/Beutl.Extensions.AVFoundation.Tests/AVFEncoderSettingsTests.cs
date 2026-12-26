@@ -81,6 +81,8 @@ public class AVFEncoderSettingsTests
     [TestCase(AudioFormat.MPEG4AAC, 48000, 6, 1_000_000, 768_000)]
     [TestCase(AudioFormat.MPEG4AAC, 32000, 2, 384_000, 192_000)]
     [TestCase(AudioFormat.MPEG4AAC, 48000, 2, -1, -1)]
+    // The rate of the scene, which is one of the usual ones.
+    [TestCase(AudioFormat.MPEG4AAC, 0, 2, 192_000, 192_000)]
     [TestCase(AudioFormat.AC3, 48000, 2, 640_000, 640_000)]
     public void Aac_has_a_highest_bit_rate(AudioFormat format, int sampleRate, int channels, int bitrate, int closest)
     {
