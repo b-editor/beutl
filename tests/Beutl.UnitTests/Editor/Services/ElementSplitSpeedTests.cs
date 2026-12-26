@@ -10,14 +10,20 @@ using Beutl.Graphics;
 using Beutl.Graphics.AudioVisualizers;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Particles;
+using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shapes;
+using Beutl.Graphics.Transformation;
 using Beutl.Graphics3D;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
+using Beutl.Serialization;
 using Beutl.UnitTests.Engine.Audio;
+using Beutl.UnitTests.Engine.Graphics;
+using Beutl.UnitTests.Engine.Graphics.Backend;
 using Beutl.UnitTests.Engine.Graphics.Rendering;
+using Beutl.UnitTests.Engine.Graphics.Rendering.Golden;
 using Beutl.UnitTests.TestInfrastructure;
 
 namespace Beutl.UnitTests.Editor.Services;
@@ -794,6 +800,243 @@ public sealed class ElementSplitSpeedTests
         });
 
         static MediaTime GridOffset(Drawable drawable) => ((SteppedMotion)drawable.FilterEffect.Value!).GridOffset.Value;
+    }
+
+    [TestCase("echo", 45)]
+    [TestCase("controller", 45)]
+    [TestCase("blur", 45)]
+    [TestCase("wide", 3)]
+    [TestCase("echo", 3)]
+    [TestCase("controller", 3)]
+    [TestCase("controller", 3, 200)]
+    [TestCase("controller", 45, 200)]
+    [TestCase("controller", 45, 50)]
+    [TestCase("controller", 9, 50)]
+    [TestCase("controller", 15, 100, -1)]
+    [TestCase("controller", 45, 100, -1)]
+    [TestCase("controller", 45, 100, 0, 4)]
+    [TestCase("outer", 45)]
+    [TestCase("group", 45)]
+    [TestCase("child", 45)]
+    [TestCase("anchor", 45)]
+    [TestCase("wide", 45)]
+    [TestCase("mix", 45)]
+    [TestCase("twice", 45)]
+    [TestCase("chain", 45)]
+    public void Split_TrailMatchesEveryUncutSample(string kind, int cut, float speed = 100, double offset = 0, float rate = 0)
+    {
+        PutSceneInAProject();
+        var video = CreateGroupedVideo();
+        var controller = new DrawableTimeController
+        {
+            Speed = { Value = speed },
+            OffsetPosition = { Value = MediaTime.FromSeconds(offset) },
+            FrameRate = { Value = rate }
+        };
+        var group = new DrawableGroup();
+        if (kind is "group" or "child" or "anchor") group.Children.Add(video);
+        Drawable owner = kind switch { "outer" => controller, "group" => group, _ => video };
+        owner.FilterEffect.Value = kind switch
+        {
+            "blur" => new MotionBlur(),
+            "mix" => new MotionBlur { SourceMix = { Value = 50 } },
+            "wide" => new MotionBlur { ShutterAngle = { Value = 3600 }, ShutterPosition = { Value = ShutterPosition.End } },
+            "chain" => new FilterEffectGroup { Children = { new Echo(), new MotionBlur() } },
+            _ => new Echo()
+        };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), kind switch
+        {
+            "controller" or "outer" => [video, controller],
+            "group" or "child" or "anchor" => [group],
+            _ => [video]
+        });
+        var fps = new Rational(30, 1);
+        if (kind == "anchor")
+        {
+            video.IsTimeAnchor.Value = true;
+            video.TimeRange.Value = element.Range;
+        }
+        var times = FramesFrom(MediaTime.Zero, cut, 120, fps);
+        var expected = Read();
+        if (kind == "twice")
+        {
+            _service.Split(_harness.Scene, [element], MediaTime.FromFrames(cut - 2, fps));
+            element = Back();
+        }
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(cut, fps));
+        Assert.That(Read(), Is.EqualTo(expected));
+        if (kind == "anchor")
+        {
+            var child = BackObject<DrawableGroup>(Back()).Children.Single();
+            Assert.That(((Echo)child.FilterEffect.Value!).ContinuedDuration.Value, Is.EqualTo(MediaTime.Zero));
+        }
+
+        MediaTime?[][] Read()
+        {
+            using var compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+            return times.Select(time =>
+            {
+                var objects = compositor.EvaluateGraphics(time, fps).Objects;
+                var root = objects.OfType<DrawableTimeController.Resource>().SingleOrDefault()
+                    ?? objects.OfType<Drawable.Resource>().Single();
+                var effect = Descendants(root).OfType<Drawable.Resource>().Select(d => d.FilterEffect)
+                    .Single(f => f is Echo.Resource or MotionBlur.Resource or FilterEffectGroup.Resource { Children.Count: > 0 });
+                return Positions(effect!).ToArray();
+            }).ToArray();
+        }
+
+        static IEnumerable<MediaTime?> Positions(FilterEffect.Resource effect)
+        {
+            var group = effect as FilterEffectGroup.Resource;
+            IEnumerable<FilterEffectInputSample> samples = effect is Echo.Resource echo
+                ? echo.TimeSamples.Select(x => x.Sample)
+                : ((MotionBlur.Resource)(group?.Children.Last() ?? effect)).TimeSamples;
+            foreach (var sample in samples)
+            {
+                if (!sample.IsVisible)
+                {
+                    yield return null;
+                    continue;
+                }
+
+                var source = SingleResource<SourceVideo.Resource>(sample.Resource!);
+                yield return source.RequestedPosition + source.OffsetPosition;
+                if (group != null)
+                {
+                    var prefix = (FilterEffectGroup.Resource)source.FilterEffect!;
+                    foreach (var position in Positions(prefix.Children.First())) yield return position;
+                }
+            }
+        }
+    }
+
+    [Test]
+    [NonParallelizable]
+    public void Split_TrailOnMovingShape_PreservesLocalTransformAndPixels()
+    {
+        VulkanTestEnvironment.EnsureAvailable();
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            PutSceneInAProject();
+            var move = new TranslateTransform();
+            MotionBlurTests.Animate(move.X, -192, 112);
+            var shape = new RectShape
+            {
+                Width = { Value = 12 },
+                Height = { Value = 64 },
+                Fill = { Value = new SolidColorBrush(Colors.White) },
+                Transform = { Value = move },
+                FilterEffect = { Value = new Echo() }
+            };
+            Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), shape);
+            var cut = MediaTime.FromSeconds(1.5);
+            using Bitmap expected = Render(out var before);
+            Assert.That(before, Has.Length.EqualTo(4));
+            _service.Split(_harness.Scene, [element], cut);
+            using Bitmap actual = Render(out var after);
+            Assert.That(after, Is.EqualTo(before));
+            Assert.That(ImageMetrics.MaximumAbsoluteErrorPerChannel(expected, actual), Is.EqualTo(default(RgbaMaximumError)));
+
+            Bitmap Render(out float[] positions)
+            {
+                using var renderer = new SceneRenderer(_harness.Scene, new SceneRenderServices(TestFonts.Manager, _decoders), RenderIntent.Delivery);
+                var frame = renderer.Compositor.EvaluateGraphics(cut, new Rational(30, 1));
+                var rect = (RectShape.Resource)frame.Objects.Single();
+                var echo = (Echo.Resource)rect.FilterEffect!;
+                positions = echo.TimeSamples.Where(x => x.Sample.IsVisible)
+                    .Select(x => x.Sample.Resource!.Transform!.Matrix.M31).ToArray();
+                renderer.Render(frame);
+                return renderer.Snapshot();
+            }
+        });
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Split_Trail_ExtendingBackToBeginningDoesNotInventEarlierPictures(bool roll)
+    {
+        var video = CreateGroupedVideo();
+        video.FilterEffect.Value = new Echo();
+        var scene = _harness.Scene;
+        var duration = MediaTime.FromSeconds(4);
+        var cut = MediaTime.FromSeconds(1.5);
+        var front = AddElement(MediaTime.Zero, duration, video);
+        _harness.History.Commit("Setup");
+        _service.Split(scene, [front], cut);
+        Element back = Back();
+        var resize = new ElementResizeService(_harness.History, new Beutl.Configuration.EditorConfig(), _decoders);
+        var start = roll ? MediaTime.FromFrames(1, new Rational(30, 1)) : MediaTime.Zero;
+        if (roll)
+            Assert.That(resize.Roll(scene, [new(front, back)], start - cut), Is.True);
+        else
+        {
+            scene.Children.Remove(front);
+            _harness.History.Commit("Remove front");
+            resize.Resize(scene, [new(back, start, duration, back.ZIndex.Value)]);
+        }
+        Assert.That(back.Start.Value, Is.EqualTo(start));
+        int count = VisibleAt(start);
+        _harness.History.Undo();
+        Assert.That(back.Start.Value, Is.EqualTo(cut));
+        Assert.That(count, Is.EqualTo(1));
+        Assert.That(VisibleAt(cut), Is.EqualTo(4));
+
+        int VisibleAt(MediaTime time)
+        {
+            using var compositor = TrimTestMedia.CreateCompositor(scene);
+            var source = (SourceVideo.Resource)compositor.EvaluateGraphics(time).Objects.Single();
+            return ((Echo.Resource)source.FilterEffect!).TimeSamples.Count(x => x.Sample.IsVisible);
+        }
+    }
+
+    [Test]
+    public void Split_Trail_RespectsOriginalStartToTheFlick()
+    {
+        var video = CreateGroupedVideo();
+        video.FilterEffect.Value = new Echo { Interval = { Value = -0.25f } };
+        var element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video);
+        var cut = MediaTime.FromSeconds(0.25);
+        MediaTime[] times = [cut, cut + new MediaTime(1), cut + cut - new MediaTime(1), cut + cut];
+        var expected = Read();
+        _service.Split(_harness.Scene, [element], cut);
+        Assert.That(Read(), Is.EqualTo(expected));
+
+        MediaTime?[][] Read()
+        {
+            using var compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+            return times.Select(time =>
+            {
+                var video = (SourceVideo.Resource)compositor.EvaluateGraphics(time).Objects.Single();
+                return ((Echo.Resource)video.FilterEffect!).TimeSamples.Select(x =>
+                    x.Sample.IsVisible && x.Sample.Resource is SourceVideo.Resource source
+                        ? source.RequestedPosition + source.OffsetPosition : (MediaTime?)null).ToArray();
+            }).ToArray();
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Split_Trail_OnlyBackPieceSavesItsHistory(bool blur)
+    {
+        var shape = new RectShape { FilterEffect = { Value = blur ? new MotionBlur() : new Echo() } };
+        var element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), shape);
+        _harness.History.Commit("Setup");
+        const string key = nameof(Echo.ContinuedDuration);
+        Assert.That(CoreSerializer.SerializeToJsonObject(element).ToString(), Does.Not.Contain(key));
+        var cut = MediaTime.FromSeconds(1.5);
+        _service.Split(_harness.Scene, [element], cut);
+        Assert.That(CoreSerializer.SerializeToJsonObject(element).ToString(), Does.Not.Contain(key));
+        var json = CoreSerializer.SerializeToJsonObject(Back());
+        Assert.That(json.ToString(), Does.Contain(key));
+        var restored = (Element)CoreSerializer.DeserializeFromJsonObject(json, typeof(Element));
+        Assert.That(Duration(restored), Is.EqualTo(cut));
+        _harness.History.Undo();
+        Assert.That(_harness.Scene.Children, Has.Count.EqualTo(1));
+        _harness.History.Redo();
+        Assert.That(Duration(Back()), Is.EqualTo(cut));
+
+        static MediaTime Duration(Element piece)
+            => ((IContinuedInput)BackObject<RectShape>(piece).FilterEffect.Value!).ContinuedDuration.Value;
     }
 
     // The source time of the video sample that Stepped Motion holds at each of the times.

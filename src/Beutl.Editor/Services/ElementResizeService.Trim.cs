@@ -32,6 +32,7 @@ internal sealed partial class ElementResizeService
             front.Length.Value += clamped;
             back.Start.Value += clamped;
             back.Length.Value -= clamped;
+            ShortenHistory(back, clamped);
         }
         SlippableMedia.ApplyOffsetChanges(changes);
 
@@ -67,6 +68,7 @@ internal sealed partial class ElementResizeService
             front.Length.Value += clamped;
             back.Start.Value += clamped;
             back.Length.Value -= clamped;
+            ShortenHistory(back, clamped);
             moving.Remove(front);
             moving.Remove(back);
         }

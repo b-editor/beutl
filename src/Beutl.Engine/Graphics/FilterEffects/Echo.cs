@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
 using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Graphics.Rendering;
@@ -9,9 +10,26 @@ namespace Beutl.Graphics.Effects;
 
 [Display(Name = nameof(GraphicsStrings.Echo), Description = nameof(GraphicsStrings.Echo_Description),
     ResourceType = typeof(GraphicsStrings))]
-public sealed partial class Echo : FilterEffect
+public sealed partial class Echo : FilterEffect, IContinuedInput
 {
-    public Echo() => ScanProperties<Echo>();
+    public Echo()
+    {
+        ScanProperties<Echo>();
+        HideProperty(ContinuedDuration);
+    }
+
+    // Time already played on the drawable's clock before the start of this piece.
+    [Browsable(false)]
+    public IProperty<MediaTime> ContinuedDuration { get; } = Property.CreateValue<MediaTime>();
+
+    internal override bool SavesProperty(IProperty property)
+        => (!ReferenceEquals(property, ContinuedDuration) || ContinuedDuration.Value != MediaTime.Zero)
+            && base.SavesProperty(property);
+
+    void ISplittable.NotifySplitted(bool backward, MediaTime startDelta, MediaTime durationDelta)
+    {
+        if (backward) ContinuedDuration.Value += startDelta;
+    }
 
     internal override bool EvaluatesInput => true;
 
@@ -69,7 +87,7 @@ public sealed partial class Echo : FilterEffect
             for (int index = 0; index < count && opacity > 0; index++)
             {
                 MediaTime time = input.EvaluationContext.Time + MediaTime.FromSeconds(index * interval);
-                samples.Add((input.Evaluate(time), opacity));
+                samples.Add((input.Evaluate(time, ContinuedDuration), opacity));
                 opacity *= decay;
             }
             TimeSamples = samples;

@@ -518,7 +518,7 @@ Beutl.Utilities
   keys: Animations, Color, Expressions, Id, IsEnabled, Name, Position, ShadowOnly, Sigma
 [Beutl.Engine]Beutl.Graphics.Effects:Echo
   sealed
-  keys: Animations, BlendMode, Count, Decay, Expressions, Id, Interval, IsEnabled, Name, StartingIntensity
+  keys: Animations, BlendMode, ContinuedDuration, Count, Decay, Expressions, Id, Interval, IsEnabled, Name, StartingIntensity
 [Beutl.Engine]Beutl.Graphics.Effects:EdgeDetection
   sealed
   keys: Animations, Color, Expressions, Id, IsEnabled, Name, Original, Strength, Target, Thickness, Threshold
@@ -589,7 +589,7 @@ Beutl.Utilities
   keys: Animations, Expressions, Id, IsEnabled, Name, Origin, TileSize
 [Beutl.Engine]Beutl.Graphics.Effects:MotionBlur
   sealed
-  keys: Animations, Expressions, Id, IsEnabled, Name, Samples, ShutterAngle, ShutterPosition, SourceMix
+  keys: Animations, ContinuedDuration, Expressions, Id, IsEnabled, Name, Samples, ShutterAngle, ShutterPosition, SourceMix
 [Beutl.Engine]Beutl.Graphics.Effects:Negaposi
   unsealed
   keys: Animations, Blue, Expressions, Green, Id, IsEnabled, Name, Red, Strength
