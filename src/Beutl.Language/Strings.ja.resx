@@ -4718,6 +4718,12 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="ColorRange" xml:space="preserve">
     <value>カラーレンジ</value>
   </data>
+  <data name="ColorRange_Limited" xml:space="preserve">
+    <value>リミテッド</value>
+  </data>
+  <data name="ColorRange_Full" xml:space="preserve">
+    <value>フル</value>
+  </data>
   <data name="Automatic" xml:space="preserve">
     <value>自動</value>
   </data>

@@ -257,7 +257,7 @@ public class AVFEncodingController : EncodingController
             ChannelCount = channels,
             FormatFourCC = (int)AudioSettings.Format.Value,
             // The writer refuses either for a format that has no use for it.
-            Bitrate = AudioSettings.IsUsed(AudioSettings.Bitrate) ? AudioSettings.GetClosestBitrate(AudioSettings.Bitrate.Value) : -1,
+            Bitrate = AudioSettings.IsUsed(AudioSettings.Bitrate) ? AudioSettings.GetClosestBitrate(AudioSettings.Bitrate.Value, sampleRate) : -1,
             Quality = AudioSettings.IsUsed(AudioSettings.Quality) ? (int)AudioSettings.Quality.Value : -1,
             LinearPcmBitDepth = (int)AudioSettings.LinearPcmBitDepth.Value,
             LinearPcmFlags = flags,

@@ -4722,6 +4722,12 @@ gdy zapisywanie historii jest włączone.</value>
   <data name="ColorRange" xml:space="preserve">
     <value>Zakres kolorów</value>
   </data>
+  <data name="ColorRange_Limited" xml:space="preserve">
+    <value>Ograniczony</value>
+  </data>
+  <data name="ColorRange_Full" xml:space="preserve">
+    <value>Pełny</value>
+  </data>
   <data name="Automatic" xml:space="preserve">
     <value>Automatycznie</value>
   </data>

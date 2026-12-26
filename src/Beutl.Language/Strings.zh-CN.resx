@@ -4723,6 +4723,12 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="ColorRange" xml:space="preserve">
     <value>色彩范围</value>
   </data>
+  <data name="ColorRange_Limited" xml:space="preserve">
+    <value>有限</value>
+  </data>
+  <data name="ColorRange_Full" xml:space="preserve">
+    <value>完全</value>
+  </data>
   <data name="Automatic" xml:space="preserve">
     <value>自动</value>
   </data>

@@ -4722,6 +4722,12 @@ indirilen medya burada görünür.</value>
   <data name="ColorRange" xml:space="preserve">
     <value>Renk aralığı</value>
   </data>
+  <data name="ColorRange_Limited" xml:space="preserve">
+    <value>Sınırlı</value>
+  </data>
+  <data name="ColorRange_Full" xml:space="preserve">
+    <value>Tam</value>
+  </data>
   <data name="Automatic" xml:space="preserve">
     <value>Otomatik</value>
   </data>

@@ -23,11 +23,12 @@ internal sealed class CodecPickerViewModel(IEnumerable<CodecRecord> codecs, stri
 
     private static SearchablePickerEntry<CodecSearchKey> CreateEntry(CodecRecord codec)
     {
+        string? name = NameOf(codec);
         return new SearchablePickerEntry<CodecSearchKey>(
             codec,
-            NameOf(codec),
+            name,
             codec.Name,
-            new CodecSearchKey(codec.Name, codec.LongName),
+            new CodecSearchKey(codec.Name, name),
             // The default codec has one name, which it shows already.
             codec.Name == codec.LongName ? null : codec.Name);
     }

@@ -367,14 +367,16 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         OutputFormat outFormat, MediaMuxer muxer,
         MediaFrame videoFrame, out MediaEncoder encoder, out MediaStream stream)
     {
-        var codec = VideoSettings.Codec.Value.Equals(CodecRecord.Default)
+        // A GIF has one codec, with colors of its own. What was set for another file stays aside.
+        bool isGif = outFormat.VideoCodec == AVCodecID.AV_CODEC_ID_GIF;
+        var codec = isGif || VideoSettings.Codec.Value.Equals(CodecRecord.Default)
             ? MediaCodec.FindEncoder(outFormat.VideoCodec)
             : MediaCodec.FindEncoder(VideoSettings.Codec.Value.Name);
         VideoCodecName = codec.Name;
         int width = VideoSettings.DestinationSize.Value.Width;
         int height = VideoSettings.DestinationSize.Value.Height;
         var fps = VideoSettings.FrameRate.Value;
-        var format = (AVPixelFormat)VideoSettings.Format.Value;
+        var format = isGif ? AVPixelFormat.AV_PIX_FMT_PAL8 : (AVPixelFormat)VideoSettings.Format.Value;
         if (!string.IsNullOrWhiteSpace(PixelFormatName))
         {
             format = ffmpeg.av_get_pix_fmt(PixelFormatName);
@@ -383,6 +385,7 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         }
         int bitRate = VideoSettings.Bitrate.Value;
         var selectedOptions = SelectVideoOptions(codec, VideoSettings.Options.Value, ExplicitVideoOptions);
+        if (isGif) selectedOptions = [.. selectedOptions.Where(option => ExplicitVideoOptions.Contains(option.Key, StringComparer.OrdinalIgnoreCase))];
         if (H264Level.RaiseIfNeeded(codec.Id, selectedOptions, VideoSettings.DestinationSize.Value, fps) is { } warning)
         {
             AddWarning(warning);
@@ -429,9 +432,7 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
             if (!supportedPixelFmts.Any())
                 throw new InvalidOperationException("Invalid video codec");
 
-            if (format == AVPixelFormat.AV_PIX_FMT_NONE && codec.Id == AVCodecID.AV_CODEC_ID_GIF)
-                format = AVPixelFormat.AV_PIX_FMT_PAL8;
-            else if (format == AVPixelFormat.AV_PIX_FMT_NONE)
+            if (format == AVPixelFormat.AV_PIX_FMT_NONE)
                 format = supportedPixelFmts.First(i => ffmpeg.sws_isSupportedInput(i) != 0);
             else if (supportedPixelFmts.All(i => i != format))
                 throw new InvalidOperationException(

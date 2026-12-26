@@ -10,20 +10,14 @@ namespace Beutl.UnitTests.Extensions.FFmpeg;
 [NonParallelizable]
 public sealed class FFmpegEncoderSettingsTests
 {
-    // No worker is started to list the codecs; SetDynamicRange asks for them.
+    private static readonly CodecRecord s_hevc = new("libx265", "libx265 H.265 / HEVC");
+
+    // SetDynamicRange asks for the codecs, and no worker is started to list them.
     [SetUp]
-    public void SetUp()
-    {
-        FFmpegWorkerCodecCache.Invalidate();
-        FFmpegLibraryState.MarkMissing();
-    }
+    public void SetUp() => FFmpegWorkerCodecCache.Set([CodecRecord.Default, s_hevc], [CodecRecord.Default]);
 
     [TearDown]
-    public void TearDown()
-    {
-        FFmpegWorkerCodecCache.Invalidate();
-        FFmpegLibraryState.MarkInstalled();
-    }
+    public void TearDown() => FFmpegWorkerCodecCache.Invalidate();
 
     [TestCase("out.mp4", "Default", "22", false)]
     [TestCase("OUT.MP4", "Default", "22", false)]
@@ -125,8 +119,8 @@ public sealed class FFmpegEncoderSettingsTests
             Assert.That(settings.ColorSpace.Value, Is.EqualTo(FFColorSpace.BT2020_NCL));
             Assert.That(settings.ColorRange.Value, Is.EqualTo(FFColorRange.MPEG));
             Assert.That(settings.Format.Value, Is.EqualTo(FFPixelFormat.YUV420P10LE));
-            // H.264 is left for x265, or for the container's own codec where FFmpeg lists none.
-            Assert.That(settings.Codec.Value.Name, Is.EqualTo("libx265").Or.EqualTo("Default"));
+            // H.264 is left for x265.
+            Assert.That(settings.Codec.Value, Is.EqualTo(s_hevc));
             Assert.That(Option(settings, "profile"), Is.EqualTo("main10"));
             Assert.That(Option(settings, "preset"), Is.EqualTo("medium"));
             Assert.That(Option(settings, "crf"), Is.EqualTo("22"));
@@ -158,6 +152,28 @@ public sealed class FFmpegEncoderSettingsTests
             Assert.That(Option(settings, "x265-params"), Is.Null);
             Assert.That(Option(settings, "crf"), Is.EqualTo("22"));
         });
+    }
+
+    [Test]
+    public void Hdr_is_not_offered_without_an_encoder_for_it()
+    {
+        FFmpegWorkerCodecCache.Set([CodecRecord.Default], [CodecRecord.Default]);
+        var settings = new FFmpegVideoEncoderSettings();
+        string before = string.Join(", ", settings.Options.Value.Select(option => option.Name.Value));
+
+        settings.SetDynamicRange(VideoDynamicRange.Hdr10);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(settings.DynamicRanges, Is.EqualTo(new[] { VideoDynamicRange.Sdr }));
+            Assert.That(settings.GetDynamicRange(), Is.EqualTo(VideoDynamicRange.Sdr));
+            Assert.That(settings.Format.Value, Is.EqualTo(FFPixelFormat.None));
+            Assert.That(string.Join(", ", settings.Options.Value.Select(option => option.Name.Value)), Is.EqualTo(before));
+        });
+
+        // ProRes has the bits for it itself.
+        settings.Codec.Value = new CodecRecord("prores_ks", "ProRes");
+        Assert.That(settings.DynamicRanges, Has.Count.EqualTo(3));
     }
 
     [Test]

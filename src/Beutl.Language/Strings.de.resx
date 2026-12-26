@@ -4722,6 +4722,12 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   <data name="ColorRange" xml:space="preserve">
     <value>Farbbereich</value>
   </data>
+  <data name="ColorRange_Limited" xml:space="preserve">
+    <value>Begrenzt</value>
+  </data>
+  <data name="ColorRange_Full" xml:space="preserve">
+    <value>Voll</value>
+  </data>
   <data name="Automatic" xml:space="preserve">
     <value>Automatisch</value>
   </data>

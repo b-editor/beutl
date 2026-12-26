@@ -10,12 +10,17 @@ public class FittedFrameProviderTests
     private static readonly byte[] s_green = [0, 255, 0, 255];
     private static readonly byte[] s_blue = [255, 0, 0, 255];
 
-    [TestCase(1920, 1080, 1080, 1920, 608, 1080, TestName = "A_crop_of_16_by_9_to_9_by_16_keeps_the_height")]
+    // 607.5 pixels of width have no whole size, so a few rows go too. An encoder would add bars to 608.
+    [TestCase(1920, 1080, 1080, 1920, 603, 1072, TestName = "A_crop_of_16_by_9_to_9_by_16_has_the_very_shape")]
+    [TestCase(3840, 2160, 1080, 1920, 1215, 2160, TestName = "A_crop_of_4K_to_9_by_16_keeps_the_height")]
+    [TestCase(640, 360, 2160, 3840, 198, 352, TestName = "A_crop_of_a_small_frame_has_the_very_shape")]
     [TestCase(1920, 1080, 1080, 1350, 864, 1080, TestName = "A_crop_of_16_by_9_to_4_by_5_keeps_the_height")]
     [TestCase(1920, 1080, 1080, 1080, 1080, 1080, TestName = "A_crop_of_16_by_9_to_a_square_keeps_the_height")]
-    [TestCase(1080, 1920, 1920, 1080, 1080, 608, TestName = "A_crop_of_a_portrait_frame_to_landscape_keeps_the_width")]
-    [TestCase(1001, 563, 1080, 1080, 562, 562, TestName = "A_crop_of_an_odd_frame_is_even")]
-    [TestCase(1920, 1080, 1, 1000, 2, 1080, TestName = "A_crop_is_never_narrower_than_two_pixels")]
+    [TestCase(1080, 1920, 1920, 1080, 1072, 603, TestName = "A_crop_of_a_portrait_frame_to_landscape_has_the_very_shape")]
+    [TestCase(1001, 563, 1080, 1080, 563, 563, TestName = "A_crop_of_an_odd_frame_keeps_the_height")]
+    // The next smaller size of this shape would take a ninth of the frame off.
+    [TestCase(1920, 1080, 1082, 1922, 608, 1080, TestName = "A_crop_to_an_unusual_shape_is_rounded")]
+    [TestCase(1920, 1080, 1, 1000, 1, 1000, TestName = "A_crop_is_never_empty")]
     public void The_crop_has_the_shape_of_the_output(
         int frameWidth, int frameHeight, int outputWidth, int outputHeight, int width, int height)
     {

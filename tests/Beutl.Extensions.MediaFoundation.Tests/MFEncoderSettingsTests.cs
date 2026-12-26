@@ -72,4 +72,14 @@ public class MFEncoderSettingsTests
             Assert.That(controller.AudioSettings.Properties.Where(controller.AudioSettings.IsUsed), Is.EqualTo(new[] { controller.AudioSettings.Codec }));
         });
     }
+
+    [TestCase(MFVideoCodec.Auto)]
+    [TestCase(MFVideoCodec.H264)]
+    public void A_file_for_sound_alone_uses_none_of_the_settings_of_a_picture(MFVideoCodec codec)
+    {
+        MFVideoEncoderSettings settings = new MFEncodingController("out.wav").VideoSettings;
+        settings.Codec.Value = codec;
+
+        Assert.That(settings.Properties.Where(settings.IsUsed), Is.EqualTo(new[] { settings.Codec }));
+    }
 }
