@@ -216,14 +216,14 @@ public sealed class TimelineGroupTests
         using TimelineTestHost host = await CreateAsync(rows: 0);
         host.Scene.Children.Remove(Find(host, "first"));
         HeadlessTestHelpers.Render(4);
-        ElementScopeView box = Box(host);
-        Control Message() => box.Children.OfType<TextBlock>().Single();
+        bool ShowsMessage() => host.View.GetVisualDescendants().OfType<ElementScopeView>()
+            .Any(box => box.Children.OfType<TextBlock>().Single().IsEffectivelyVisible);
 
         Assert.Multiple(() =>
         {
-            Assert.That(box.Height, Is.EqualTo(2 * RowHeight));
-            Assert.That(box.Children.OfType<Rectangle>().Single().StrokeDashArray, Is.Not.Null);
-            Assert.That(Message().IsVisible, Is.True);
+            Assert.That(Box(host).Height, Is.EqualTo(2 * RowHeight));
+            Assert.That(Box(host).Children.OfType<Rectangle>().Single().StrokeDashArray, Is.Not.Null);
+            Assert.That(ShowsMessage(), Is.True);
             Assert.That(Part<TextBlock>(View(host, "group"), "groupCount").Text, Is.EqualTo(Strings.Group_Empty));
             Assert.That(Part<Control>(View(host, "group"), "flowInputWarningIcon").IsVisible, Is.False, "the box says what to do");
         });
@@ -233,10 +233,10 @@ public sealed class TimelineGroupTests
         var before = new EllipseShape();
         group.InsertObject(0, before);
         HeadlessTestHelpers.Render(4);
-        Assert.That(box.Children.OfType<TextBlock>().Any(text => text.IsVisible), Is.False);
+        Assert.That(ShowsMessage(), Is.False);
         group.Objects.OfType<PortalObject>().Single().Clear.Value = true;
         HeadlessTestHelpers.Render(4);
-        Assert.That(Message().IsVisible, Is.True);
+        Assert.That(ShowsMessage(), Is.True);
         group.RemoveObject(before);
         group.Objects.OfType<PortalObject>().Single().Clear.Value = false;
         HeadlessTestHelpers.Render(4);
@@ -248,7 +248,7 @@ public sealed class TimelineGroupTests
         host.Timeline.RaiseEvent(new DragEventArgs(DragDrop.DragOverEvent, transfer, host.Timeline, at, KeyModifiers.None));
         HeadlessTestHelpers.Render(3);
         Assert.That(Hint(host), Is.EqualTo(string.Format(Strings.Group_PutInto, "group")));
-        Assert.That(Message().IsVisible, Is.False);
+        Assert.That(ShowsMessage(), Is.False);
 
         host.Timeline.RaiseEvent(new DragEventArgs(DragDrop.DragLeaveEvent, transfer, host.Timeline, at, KeyModifiers.None));
         HeadlessTestHelpers.Render(3);
@@ -258,7 +258,7 @@ public sealed class TimelineGroupTests
         await HeadlessTestHelpers.WaitUntilAsync(() => host.Scene.Children.Any(element => element.Objects.OfType<EllipseShape>().Any()));
         HeadlessTestHelpers.Settle();
         Assert.That(RowsOf(host), Is.EqualTo(1));
-        Assert.That(Message().IsVisible, Is.False);
+        Assert.That(ShowsMessage(), Is.False);
     }
 
     [AvaloniaTest]
@@ -279,6 +279,27 @@ public sealed class TimelineGroupTests
 
         Assert.That(RowsOf(host), Is.EqualTo(2));
         Assert.That(fit.IsVisible, Is.False);
+    }
+
+    [AvaloniaTest]
+    public async Task An_empty_group_has_its_button_below_the_row_to_drop_on()
+    {
+        using TimelineTestHost host = await CreateAsync(rows: 3);
+        host.Scene.Children.Remove(Find(host, "first"));
+        host.Scene.Children.Remove(Find(host, "second"));
+        host.Model.SelectElement(host.Model.GetViewModelFor(Find(host, "group"))!);
+        HeadlessTestHelpers.Render(4);
+        Control message = Box(host).Children.OfType<TextBlock>().Single();
+        Button fit = Box(host).Children.OfType<Button>().Single();
+        Assert.That((message.IsVisible, fit.IsVisible), Is.EqualTo((true, true)));
+        Assert.That(message.Bounds.Top, Is.GreaterThanOrEqualTo(RowHeight));
+        Assert.That(message.Bounds.Bottom, Is.LessThanOrEqualTo(2 * RowHeight));
+        Assert.That(fit.Bounds.Top, Is.GreaterThanOrEqualTo(2 * RowHeight));
+
+        HeadlessTestHelpers.Click(fit, move: true);
+        HeadlessTestHelpers.Settle();
+        Assert.That(Box(host).Height, Is.EqualTo(2 * RowHeight));
+        Assert.That(Box(host).Children.OfType<Button>().Single().IsVisible, Is.False);
     }
 
     [AvaloniaTest]

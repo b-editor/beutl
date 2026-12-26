@@ -133,16 +133,20 @@ public sealed class ElementScopeView : Panel
         double right = Math.Clamp(_viewport.Right - Margin.Left, left, finalSize.Width);
         if (right == left) (left, right) = (0, finalSize.Width);
         TimelineTabViewModel timeline = parent.Timeline;
+        // The rows of an empty group are all spare, but the hint has the first one while the button is there.
+        double spareTop = timeline.CalculateLayerTop(group.Layer + (group.ShowsDropRow ? 1 : group.ContentRows) + 1)
+                          - timeline.CalculateLayerTop(group.Layer);
         if (_dropHint.IsVisible)
         {
             double top = timeline.LayerRowHeight.Value;
+            double bottom = _fit.IsVisible ? spareTop : finalSize.Height;
             double height = _dropHint.DesiredSize.Height;
-            _dropHint.Arrange(new Rect(left, top + ((finalSize.Height - top - height) / 2), right - left, height));
+            _dropHint.Arrange(new Rect(left, (top + bottom - height) / 2, right - left, height));
         }
 
         if (_fit.IsVisible)
         {
-            double top = timeline.CalculateLayerTop(group.Layer + group.ContentRows + 1) - timeline.CalculateLayerTop(group.Layer);
+            double top = spareTop;
             double height = Math.Min(FitButtonHeight, Math.Max(0, finalSize.Height - top - 2));
             double width = Math.Min(_fit.DesiredSize.Width, right - left);
             _fit.Arrange(new Rect((left + right - width) / 2, (top + finalSize.Height - height) / 2, width, height));

@@ -20,13 +20,14 @@ public class GroupLayoutTests
         => string.Join(" | ", GroupLayout.Create(timeline.Scene, drag).TimeOutside
             .OrderBy(item => item.Key.ZIndex.Value).ThenBy(item => item.Key.Start.Value)
             .Select(item => $"{item.Key.Name.Value}: "
-                            + string.Join(", ", item.Value.Select(part => $"{part.Start:0.##}-{part.End:0.##}"))));
+                            + string.Join(", ", item.Value.Select(part => FormattableString.Invariant($"{part.Start:0.##}-{part.End:0.##}")))));
 
     [TestCase("g@0+2 0-5, a@1 0-5, b@2 0-5", "g: 2, 2")]
     [TestCase("g@0+5 0-5, a@1 0-5", "g: 5, 1 spare")]
     [TestCase("outer@0+4 0-9, back@1 0-9, g@2+2 1-5, a@3 1-5, b@4 1-5", "outer: 4, 3 | g: 2, 2")]
     // An empty group has a row to drop on, unless something else is there.
     [TestCase("g@0+0 0-5", "g: 1, 0 empty")]
+    [TestCase("g@0+1 0-5", "g: 1, 0 empty")]
     [TestCase("g@0+0 0-5, other@1 3-9", "g: 0, 0 empty")]
     [TestCase("g@0+0 0-5, after@1 5-9", "g: 1, 0 empty")]
     [TestCase("g@0+5 0-5, after@1 5-9", "g: 5, 0 empty spare")]
