@@ -27,28 +27,14 @@ internal static class FFmpegWorkerRequests
         Task<TResponse> request = connection.RequestAsync<TRequest, TResponse>(requestType, responseType, payload)
             .AsTask();
         bool completed;
-        if (timeout == Timeout.InfiniteTimeSpan || timeout.TotalMilliseconds <= int.MaxValue)
+        // Synchronous Task.Wait avoids allocating a WaitAsync wrapper task and TimerQueueTimer on every call.
+        try
         {
-            // Synchronous Task.Wait avoids allocating a WaitAsync wrapper task and TimerQueueTimer on every call.
-            try
-            {
-                completed = request.IsCompleted || request.Wait(timeout);
-            }
-            catch (AggregateException)
-            {
-                completed = true;
-            }
+            completed = request.IsCompleted || request.Wait(timeout);
         }
-        else
+        catch (AggregateException)
         {
-            try
-            {
-                return request.WaitAsync(timeout).GetAwaiter().GetResult();
-            }
-            catch (TimeoutException)
-            {
-                completed = false;
-            }
+            completed = true;
         }
 
         if (completed)

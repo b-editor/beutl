@@ -120,6 +120,36 @@ public sealed class IpcMessageSerializationTests
     }
 
     [Test]
+    public async Task Create_NullOrJsonElementPayload_KeepsThePayload()
+    {
+        JsonElement element = JsonSerializer.SerializeToElement(new { readerId = 5 });
+        foreach ((IpcMessage message, JsonValueKind kind) in new[]
+        {
+            (IpcMessage.Create<ReadAudioRequest?>(1, MessageType.ReadAudio, null), JsonValueKind.Null),
+            (IpcMessage.Create(2, MessageType.CloseReader, element), JsonValueKind.Object),
+        })
+        {
+            await using var stream = new MemoryStream();
+            await MessageSerializer.WriteMessageAsync(stream, message);
+
+            using JsonDocument doc = JsonDocument.Parse(stream.ToArray().AsMemory(4));
+            Assert.That(message.Payload?.ValueKind, Is.EqualTo(kind));
+            Assert.That(doc.RootElement.GetProperty("payload").ValueKind, Is.EqualTo(kind));
+        }
+    }
+
+    [TestCase(8)]
+    [TestCase(4096)]
+    public async Task ReadMessageAsync_StreamEndsInsideTheBody_ReturnsNull(int declaredLength)
+    {
+        var bytes = new byte[4 + (declaredLength / 2)];
+        BinaryPrimitives.WriteInt32LittleEndian(bytes, declaredLength);
+        await using var stream = new MemoryStream(bytes);
+
+        Assert.That(await MessageSerializer.ReadMessageAsync(stream), Is.Null);
+    }
+
+    [Test]
     public async Task SimpleAndErrorMessages_RoundTripCleanly()
     {
         var simple = IpcMessage.CreateSimple(5, MessageType.CloseReaderResult);

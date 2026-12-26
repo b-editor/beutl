@@ -90,24 +90,52 @@ public sealed class EncodingStrideTests
         }
     }
 
-    private sealed class ColumnFrameProvider(int width, int height) : IFrameProvider
+    // The encoder converts every frame into the same buffer, so nothing of an earlier frame may stay in it.
+    [Test]
+    public async Task LosslessEncodingPreservesEveryFrame([Values(64, 854)] int width, [Values] bool hdr)
     {
-        private bool _read;
+        const int height = 24;
+        const int frameCount = 4;
+        string outputPath = Path.Combine(_workDir, "frames.mkv");
+        FFmpegEncodingController controller = FFmpegTestHelpers.CreateLosslessController(
+            outputPath, new PixelSize(width, height), new PixelSize(width, height), hdr);
+        using var frames = new ColumnFrameProvider(width, height, frameCount);
+        using var samples = new EmptySampleProvider();
 
-        public long FrameCount => 1;
+        await controller.Encode(frames, samples, CancellationToken.None);
+
+        using var reader = new FFmpegReader(outputPath, new MediaOptions(MediaMode.Video), new FFmpegDecodingSettings());
+        for (int index = 0; index < frameCount; index++)
+        {
+            using Bitmap source = frames.CreateFrame(index);
+            using Bitmap expected = FFmpegTestHelpers.ToDecodedLayout(source, hdr);
+            Assert.That(reader.ReadVideo(index, out Ref<Bitmap>? decoded), Is.True, $"Frame {index}");
+            using (decoded)
+            {
+                for (int row = 0; row < height; row++)
+                {
+                    Assert.That(expected.GetRow(row).SequenceEqual(decoded!.Value.GetRow(row)), Is.True,
+                        $"Frame {index}, row {row} differs from the rendered pixels.");
+                }
+            }
+        }
+    }
+
+    private sealed class ColumnFrameProvider(int width, int height, int frameCount = 1) : IFrameProvider
+    {
+        private int _next;
+
+        public long FrameCount => frameCount;
 
         public Rational FrameRate => new(30, 1);
 
         public ValueTask<Bitmap?> ReadNextFrame()
         {
-            if (_read)
-                return ValueTask.FromResult<Bitmap?>(null);
-
-            _read = true;
-            return ValueTask.FromResult<Bitmap?>(CreateFrame());
+            return ValueTask.FromResult(_next < frameCount ? CreateFrame(_next++) : null);
         }
 
-        public Bitmap CreateFrame()
+        // Later frames have other colors, and a transparent block that moves on from frame to frame.
+        public Bitmap CreateFrame(int index = 0)
         {
             var bitmap = new Bitmap(width, height);
             for (int y = 0; y < height; y++)
@@ -115,9 +143,12 @@ public sealed class EncodingStrideTests
                 Span<byte> row = bitmap.GetRow(y);
                 for (int x = 0; x < width; x++)
                 {
-                    row[x * 4] = (byte)((x * 17) & 0xFF);
-                    row[x * 4 + 1] = (byte)((y * 13) & 0xFF);
-                    row[x * 4 + 2] = (byte)((x / 7 * 23 + y * 7) & 0xFF);
+                    if (index > 0 && x / 8 == index)
+                        continue;
+
+                    row[x * 4] = (byte)((x * 17 + index * 41) & 0xFF);
+                    row[x * 4 + 1] = (byte)((y * 13 + index * 67) & 0xFF);
+                    row[x * 4 + 2] = (byte)((x / 7 * 23 + y * 7 + index * 97) & 0xFF);
                     row[x * 4 + 3] = 255;
                 }
             }
