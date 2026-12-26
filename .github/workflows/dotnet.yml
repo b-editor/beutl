@@ -277,9 +277,12 @@ jobs:
           for pid in "${pids[@]}"; do wait "$pid"; done
           du -h "$RUNNER_TEMP"/TestBinaries-*.tar.zst
 
+      # The runner writes event.json again whenever a step starts. An upload that reads it in that moment finds it empty
+      # and fails, which stopped one run in ten. Such a one goes again below, once no step starts beside it.
       - name: Share unit test binaries
         id: share-unit
         background: true
+        continue-on-error: true
         uses: actions/upload-artifact@v7.0.2
         with:
           path: ${{ runner.temp }}/TestBinaries-unit.tar.zst
@@ -290,6 +293,7 @@ jobs:
       - name: Share UI test binaries
         id: share-ui
         background: true
+        continue-on-error: true
         uses: actions/upload-artifact@v7.0.2
         with:
           path: ${{ runner.temp }}/TestBinaries-ui.tar.zst
@@ -300,6 +304,7 @@ jobs:
       - name: Share Graphics3D test binaries
         id: share-graphics3d
         background: true
+        continue-on-error: true
         uses: actions/upload-artifact@v7.0.2
         with:
           path: ${{ runner.temp }}/TestBinaries-graphics3d.tar.zst
@@ -310,6 +315,7 @@ jobs:
       - name: Share agent toolkit test binaries
         id: share-toolkit
         background: true
+        continue-on-error: true
         uses: actions/upload-artifact@v7.0.2
         with:
           path: ${{ runner.temp }}/TestBinaries-toolkit.tar.zst
@@ -320,6 +326,7 @@ jobs:
       - name: Share other test binaries
         id: share-other
         background: true
+        continue-on-error: true
         uses: actions/upload-artifact@v7.0.2
         with:
           path: ${{ runner.temp }}/TestBinaries-other.tar.zst
@@ -329,6 +336,56 @@ jobs:
 
       - name: Wait for the checks, the cache and the uploads
         wait-all:
+
+      - name: Share unit test binaries again
+        if: steps.share-unit.outcome != 'success'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          path: ${{ runner.temp }}/TestBinaries-unit.tar.zst
+          archive: false
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+      - name: Share UI test binaries again
+        if: steps.share-ui.outcome != 'success'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          path: ${{ runner.temp }}/TestBinaries-ui.tar.zst
+          archive: false
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+      - name: Share Graphics3D test binaries again
+        if: steps.share-graphics3d.outcome != 'success'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          path: ${{ runner.temp }}/TestBinaries-graphics3d.tar.zst
+          archive: false
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+      - name: Share agent toolkit test binaries again
+        if: steps.share-toolkit.outcome != 'success'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          path: ${{ runner.temp }}/TestBinaries-toolkit.tar.zst
+          archive: false
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+      - name: Share other test binaries again
+        if: steps.share-other.outcome != 'success'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          path: ${{ runner.temp }}/TestBinaries-other.tar.zst
+          archive: false
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
 
   # Every test shard waits for the test build, so that leaves out what the tests do not need: the
   # analyzers, which take a third of the compiler's time, and the Windows target. This job builds the

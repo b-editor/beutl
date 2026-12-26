@@ -142,7 +142,9 @@ class CiTestsTests(unittest.TestCase):
         workflow = (Path(__file__).resolve().parents[1] / "workflows/dotnet.yml").read_text(encoding="utf-8")
         self.assertIn("matrix: ${{ fromJSON(needs.compile.outputs.shards) }}", workflow)
         for archive in archives:
-            self.assertIn(f"path: ${{{{ runner.temp }}}}/TestBinaries-{archive}.tar.zst", workflow)
+            # Once beside the other uploads, and again on its own if that failed.
+            self.assertEqual(workflow.count(f"path: ${{{{ runner.temp }}}}/TestBinaries-{archive}.tar.zst"), 2, archive)
+            self.assertIn(f"if: steps.share-{archive}.outcome != 'success'", workflow)
 
     def test_runtime_graph_keeps_all_compatible_fallbacks(self):
         graph = {
