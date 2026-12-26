@@ -39,6 +39,7 @@ public sealed partial class SceneCompositor : ICompositor
     private int _participantsVersion;
     private volatile AudioEligibilitySnapshot? _audioEligibility;
     private int _audioEligibilityVersion;
+    private int _audioPlaybackVersion;
 
     public SceneCompositor(Scene scene, SceneRenderServices services)
         : this(scene, services, null)
@@ -56,6 +57,7 @@ public sealed partial class SceneCompositor : ICompositor
         _audioQueries = new(this, CreateAudioQuery);
         Scene.Layers.CollectionChanged += OnLayersCollectionChanged;
         Scene.Edited += OnSceneEdited;
+        Scene.MasterVolume.Edited += OnMasterVolumeEdited;
         Scene.Children.CollectionChanged += OnChildrenCollectionChanged;
         Scene.Layers.Attached += OnLayerAttached;
         Scene.Layers.Detached += OnLayerDetached;
@@ -67,8 +69,8 @@ public sealed partial class SceneCompositor : ICompositor
         if (outer is not null)
         {
             // The outer scene shows the scene from its start and at its size, and neither raises Edited.
-            Scene.Start.Edited += OnSceneEdited;
-            Scene.FrameSize.Edited += OnSceneEdited;
+            Scene.Start.Edited += OnOuterSceneStartEdited;
+            Scene.FrameSize.Edited += OnOuterSceneFrameSizeEdited;
         }
     }
 
@@ -412,6 +414,8 @@ public sealed partial class SceneCompositor : ICompositor
         var byElement = new Dictionary<Element, EngineObject[]>(ReferenceEqualityComparer.Instance);
         using var objects = new PooledList<EngineObject>();
         using var allObjects = new PooledList<EngineObject>();
+        bool hasAudioExpressions = false;
+        bool hasPotentialFixedLatency = false;
         foreach (Element element in Scene.Children)
         {
             if (!element.IsEnabled.Value || layers.ShouldSkip(element.ZIndex.Value, CompositionTarget.Audio)) continue;
@@ -420,12 +424,28 @@ public sealed partial class SceneCompositor : ICompositor
             if (objects.Count == 0) continue;
             byElement.Add(element, objects.ToArray());
             allObjects.AddRange(objects.Span);
+            foreach (EngineObject obj in objects.Span)
+            {
+                if (!hasAudioExpressions && HasDynamicExpression(obj))
+                    hasAudioExpressions = true;
+                if (!hasPotentialFixedLatency && CanHavePotentialFixedLatency(obj))
+                    hasPotentialFixedLatency = true;
+            }
         }
-        return _audioEligibility = new AudioEligibilitySnapshot(version, new CompositionEligibility(allObjects), byElement);
+        return _audioEligibility = new AudioEligibilitySnapshot(
+            version,
+            new CompositionEligibility(allObjects),
+            byElement,
+            hasAudioExpressions,
+            hasPotentialFixedLatency);
     }
 
-    private sealed record AudioEligibilitySnapshot(int Version, CompositionEligibility Objects,
-        Dictionary<Element, EngineObject[]> ByElement);
+    private sealed record AudioEligibilitySnapshot(
+        int Version,
+        CompositionEligibility Objects,
+        Dictionary<Element, EngineObject[]> ByElement,
+        bool HasAudioExpressions,
+        bool HasPotentialFixedLatency);
 
     private void CollectResourcesFromElement(
         Element element, CompositorContext context, PooledList<EngineObject> tmpObjects)
@@ -1088,7 +1108,11 @@ public sealed partial class SceneCompositor : ICompositor
     private void OnLayersCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         _layerSnapshot = null;
-        Interlocked.Increment(ref _audioEligibilityVersion);
+        if (LayerCollectionChangeAffectsAudio(e))
+        {
+            InvalidateAudio();
+            NotifyOuterAudio();
+        }
     }
 
     private HashSet<Element> GetTransitionParticipants()
@@ -1103,17 +1127,45 @@ public sealed partial class SceneCompositor : ICompositor
 
     private void OnSceneEdited(object? sender, EventArgs e)
     {
-        ResetElementSnapshots();
-        NotifyOuter();
+        Interlocked.Increment(ref _participantsVersion);
+        bool affectsAudio = ShouldInvalidateAudio(sender, e);
+        if (affectsAudio)
+            InvalidateAudio();
+        NotifyOuter(affectsAudio);
+    }
+
+    private void OnOuterSceneStartEdited(object? sender, EventArgs e)
+    {
+        Interlocked.Increment(ref _participantsVersion);
+        InvalidateAudio();
+        NotifyOuter(affectsAudio: true);
+    }
+
+    private void OnOuterSceneFrameSizeEdited(object? sender, EventArgs e)
+    {
+        Interlocked.Increment(ref _participantsVersion);
+        NotifyOuter(affectsAudio: false);
+    }
+
+    private void OnMasterVolumeEdited(object? sender, EventArgs e)
+    {
+        Interlocked.Increment(ref _audioPlaybackVersion);
+        NotifyOuterAudio();
     }
 
     // The scene raises Edited for this change as well.
     private void OnChildrenCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
-        => ResetElementSnapshots();
-
-    private void ResetElementSnapshots()
     {
         Interlocked.Increment(ref _participantsVersion);
+        if (CollectionChangeAffectsAudio(e))
+        {
+            InvalidateAudio();
+            NotifyOuterAudio();
+        }
+    }
+
+    private void InvalidateAudio()
+    {
         Interlocked.Increment(ref _audioEligibilityVersion);
         _audioEligibility = null;
     }
@@ -1149,25 +1201,31 @@ public sealed partial class SceneCompositor : ICompositor
     private void OnLayerZIndexChanged(object? sender, PropertyValueChangedEventArgs<int> e)
     {
         _layerSnapshot = null;
-        Interlocked.Increment(ref _audioEligibilityVersion);
+        InvalidateAudio();
+        NotifyOuterAudio();
     }
 
     private void OnLayerSoloChanged(object? sender, PropertyValueChangedEventArgs<bool> e)
     {
         _layerSnapshot = null;
-        Interlocked.Increment(ref _audioEligibilityVersion);
+        InvalidateAudio();
+        NotifyOuterAudio();
     }
 
     private void OnLayerAudioMutedChanged(object? sender, PropertyValueChangedEventArgs<bool> e)
-        => Interlocked.Increment(ref _audioEligibilityVersion);
+    {
+        InvalidateAudio();
+        NotifyOuterAudio();
+    }
 
     public void Dispose()
     {
         DisposeQueryPools();
         Scene.Layers.CollectionChanged -= OnLayersCollectionChanged;
         Scene.Edited -= OnSceneEdited;
-        Scene.Start.Edited -= OnSceneEdited;
-        Scene.FrameSize.Edited -= OnSceneEdited;
+        Scene.MasterVolume.Edited -= OnMasterVolumeEdited;
+        Scene.Start.Edited -= OnOuterSceneStartEdited;
+        Scene.FrameSize.Edited -= OnOuterSceneFrameSizeEdited;
         Scene.Children.CollectionChanged -= OnChildrenCollectionChanged;
         Scene.Layers.Attached -= OnLayerAttached;
         Scene.Layers.Detached -= OnLayerDetached;

@@ -59,6 +59,9 @@ public partial class Composer
         return max;
     }
 
+    internal int?[] GetFixedLatencies(Sound.Resource sound)
+        => GetFixedLatencies(GetOrUpdateEntry(sound));
+
     private int?[] GetFixedLatencies(AudioNodeEntry entry)
         => entry.FixedLatencies ??= entry.OutputNodes is { } outputNodes
             ? Array.ConvertAll(outputNodes, node => node.GetFixedLatencySamples(SampleRate))

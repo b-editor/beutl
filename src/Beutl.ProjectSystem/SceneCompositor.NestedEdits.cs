@@ -25,7 +25,8 @@ public sealed partial class SceneCompositor
     internal event EventHandler<ElementEditedEventArgs>? NestedFrameCacheInvalidated;
 
     // Moves with every edit that can change the sound, in this scene or in one nested in it.
-    internal int PlaybackVersion => AudioEligibilityVersion + Volatile.Read(ref _nestedEdits);
+    internal int PlaybackVersion
+        => AudioEligibilityVersion + Volatile.Read(ref _audioPlaybackVersion) + Volatile.Read(ref _nestedEdits);
 
     // The compositor that draws this one's scene in its own, and the element there that shows it. Both are held weakly: a
     // resource that is finalized does not dispose its compositor, so the nested scene keeps that one, which must not keep
@@ -44,13 +45,22 @@ public sealed partial class SceneCompositor
     }
 
     // Two scenes can show each other, but an outer compositor is older than the ones it draws with, so this ends.
-    private void NotifyOuter()
+    private void NotifyOuter(bool affectsAudio)
     {
         if (_outer is { } outer
             && outer.Compositor.TryGetTarget(out SceneCompositor? compositor)
             && outer.Element.TryGetTarget(out Element? element))
         {
-            compositor.OnNestedSceneEdited(element);
+            compositor.OnNestedSceneEdited(element, affectsAudio);
+        }
+    }
+
+    private void NotifyOuterAudio()
+    {
+        if (_outer is { } outer
+            && outer.Compositor.TryGetTarget(out SceneCompositor? compositor))
+        {
+            compositor.OnNestedSceneAudioEdited();
         }
     }
 
@@ -66,12 +76,20 @@ public sealed partial class SceneCompositor
         }
     }
 
-    private void OnNestedSceneEdited(Element element)
+    private void OnNestedSceneEdited(Element element, bool affectsAudio)
     {
-        Interlocked.Increment(ref _nestedEdits);
-        NotifyOuter();
+        bool propagateAudio = affectsAudio || _audioEligibility?.HasAudioExpressions == true;
+        if (propagateAudio)
+            Interlocked.Increment(ref _nestedEdits);
+        NotifyOuter(propagateAudio);
         if (NestedSceneEdited is { } handler)
             handler(this, GetNestedElementRanges(element));
+    }
+
+    private void OnNestedSceneAudioEdited()
+    {
+        Interlocked.Increment(ref _nestedEdits);
+        NotifyOuterAudio();
     }
 
     private ElementEditedEventArgs GetNestedElementRanges(Element element)
