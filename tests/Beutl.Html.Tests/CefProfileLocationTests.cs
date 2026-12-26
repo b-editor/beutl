@@ -43,11 +43,11 @@ public class CefProfileLocationTests
     }
 
     [Test]
-    public void A_profile_that_could_not_be_emptied_is_reaped_once_its_files_are_closed()
+    public void A_profile_that_could_not_be_emptied_is_reaped_once_it_can_be()
     {
-        if (!OperatingSystem.IsWindows())
+        if (!OperatingSystem.IsWindows() && Environment.IsPrivilegedProcess)
         {
-            Assert.Ignore("Only Windows refuses to remove a file that is open.");
+            Assert.Ignore("Nothing keeps the root user from removing a file.");
         }
 
         string root = MakeFolder();
@@ -57,12 +57,14 @@ public class CefProfileLocationTests
             CefHost.ClaimProfile(profile).Dispose();
             string cache = Path.Combine(profile, "Default", "Cache");
             Directory.CreateDirectory(cache);
-            string log = Path.Combine(profile, "chrome_debug.log");
-            using (new FileStream(log, FileMode.CreateNew, FileAccess.Write, FileShare.ReadWrite))
+            string state = Path.Combine(profile, "Local State");
+            File.WriteAllText(state, "{}");
+            using (var held = new HeldFile(profile))
             {
                 Assert.Throws<IOException>(() => CefHost.RemoveProfile(profile));
-                Assert.That(Directory.Exists(cache), Is.False, "What is not in use is removed at once.");
-                Assert.That(File.Exists(log), Is.True);
+                Assert.That(Directory.Exists(cache), Is.False, "What can be removed is removed at once.");
+                Assert.That(File.Exists(state), Is.False, "What can be removed is removed at once.");
+                Assert.That(File.Exists(held.FilePath), Is.True);
             }
 
             CefHost.CreateProfileDirectory([root]);
@@ -72,6 +74,37 @@ public class CefProfileLocationTests
         finally
         {
             Directory.Delete(root, recursive: true);
+        }
+    }
+
+    // A file in the profile that cannot be removed until this is disposed: on Windows it is open, and elsewhere, where an open
+    // file can be removed, it is in a folder that cannot be written to.
+    private sealed class HeldFile : IDisposable
+    {
+        private readonly string _folder;
+        private readonly FileStream _stream;
+
+        public HeldFile(string profile)
+        {
+            _folder = Path.Combine(profile, "Held");
+            Directory.CreateDirectory(_folder);
+            FilePath = Path.Combine(_folder, "file");
+            _stream = new FileStream(FilePath, FileMode.CreateNew, FileAccess.Write, FileShare.ReadWrite);
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            }
+        }
+
+        public string FilePath { get; }
+
+        public void Dispose()
+        {
+            _stream.Dispose();
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
         }
     }
 
