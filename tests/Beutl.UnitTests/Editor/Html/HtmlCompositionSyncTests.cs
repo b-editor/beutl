@@ -5828,6 +5828,50 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(TimeOf(_scene.Children.Single(e => e.Id.Value == id)), Is.EqualTo((6d, 4d)));
     }
 
+    // A sound that is with a copy of the picture is that one's, though a lock holds this picture behind the file.
+    [Test]
+    public void The_sound_of_a_copy_stays_with_it_beside_a_picture_that_a_lock_holds()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element picture = At("demo"), sound = At("demo (audio)");
+        _scene.Groups.Clear();
+        Element copy = Paste(picture, 6), heard = Paste(sound, 6);
+        _scene.RemoveChild(sound);
+        sync.Flush();
+        picture.IsLocked.Value = true;
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(2, 4)));
+        sync.Reconcile(_media);
+        copy.Uri = _host.GetElementUri(copy);
+        heard.Uri = _host.GetElementUri(heard);
+        Guid id = heard.Id.Value;
+        SaveAndReload();
+
+        Follow();
+
+        Assert.That(TimeOf(_scene.Children.Single(e => e.Id.Value == id)), Is.EqualTo((6d, 4d)));
+    }
+
+    // The back piece of a video does not keep the sound of the front one from following the file beside its locked picture.
+    [Test]
+    public void The_sound_of_a_front_piece_goes_on_following_beside_its_locked_picture_after_the_scene_is_opened_again()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element[] front = [At("demo"), At("demo (audio)")];
+        Element[] back = SplitVideo(front);
+        sync.Flush();
+        front[0].IsLocked.Value = true;
+        File.WriteAllText(_media, Edit(File.ReadAllText(_media), Timing(0, 2), Timing(1, 2)));
+        sync.Reconcile(_media);
+        Array.ForEach(back, piece => piece.Uri = _host.GetElementUri(piece));
+        Guid id = front[1].Id.Value;
+        SaveAndReload();
+        File.WriteAllText(_media, Edit(File.ReadAllText(_media), Timing(1, 2), Timing(3, 2)));
+
+        Follow();
+
+        Assert.That(TimeOf(_scene.Children.Single(e => e.Id.Value == id)), Is.EqualTo((3d, 2d)));
+    }
+
     // A lock that holds a sound of another video says nothing of which sound of this one was following.
     [Test]
     public void The_sound_of_a_video_follows_the_file_where_a_lock_holds_the_sound_of_another_video()
