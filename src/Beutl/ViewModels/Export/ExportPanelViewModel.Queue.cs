@@ -220,7 +220,11 @@ internal sealed partial class ExportPanelViewModel
             [.. _service.Items.Where(other => other != _queue.Current.Value && (other == edited || WritesTo(other, file)))];
         if (replaced.Length > 0) _service.Items.Insert(_service.Items.IndexOf(replaced[0]), item);
         else _service.Items.Add(item);
-        foreach (OutputProfileItem other in replaced) Remove(other);
+        foreach (OutputProfileItem other in replaced)
+        {
+            _queue.Replace(other, item);
+            Remove(other);
+        }
 
         if (item.Context is OutputViewModel && FindJob(item) is { HasPicture.Value: true } job) job.Image.Value = Thumbnail.Take();
         SaveEntries(_service.SaveItems);

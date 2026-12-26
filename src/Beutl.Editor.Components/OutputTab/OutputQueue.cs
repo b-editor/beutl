@@ -56,6 +56,16 @@ internal sealed class OutputQueue(IOutputOperationLeaseProvider leases, INotific
         else if (item == _current.Value) item.Cancel();
     }
 
+    // Gives the turn of an output that waits to another one.
+    internal void Replace(OutputProfileItem item, OutputProfileItem other)
+    {
+        int index = _waiting.IndexOf(item);
+        if (index < 0 || _waiting.Contains(other)) return;
+
+        _waiting[index] = other;
+        Complete(item, null, stopped: true);
+    }
+
     internal void StopAll()
     {
         StopWaiting();

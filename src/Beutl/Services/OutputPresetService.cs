@@ -65,6 +65,17 @@ public sealed class OutputPresetService : IOutputPresetStore
     internal static bool IsBuiltIn(OutputPresetItem item)
         => item.PresetKey is not null || (s_formerDefaults.Contains(item.Name.Value) && !item.Json.ContainsKey(FileExtensionKey));
 
+    // The ending of the files that the preset is for. One of an earlier version has it in the file that it was saved from.
+    internal static string GetFileExtension(OutputPresetItem item)
+    {
+        if (item.Json.TryGetPropertyValueAsJsonValue(FileExtensionKey, out string? extension)) return extension;
+
+        return item.Json.TryGetPropertyValueAsJsonValue(OutputPresetSyncStore.DestinationFileProperty, out string? file)
+               && Path.GetExtension(file) is { Length: > 1 } ending
+            ? ending.ToLowerInvariant()
+            : ".mp4";
+    }
+
     // Raised after SaveItems wrote the presets, which every edit of the user's ends with: the view changes Items and
     // then saves. Settings sync (#5191) finds the edit from it; ReplaceEntries does not raise it.
     internal event Action? Saved;

@@ -87,10 +87,11 @@ public sealed class ExportPanelViewTests
         using Setup setup = await Setup.StartAsync("view-type");
         await setup.OpenAsync();
         TextBox name = setup.View.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "fileName");
-        setup.Type(name, "Trailer.mp4");
-        Assert.That(Path.GetFileName(setup.Panel.Draft.Value.DestinationFile.Value), Is.EqualTo("Trailer.mp4"));
-
+        setup.Type(name, "Trailer");
         setup.Click(setup.FindButton(ExportStrings.Custom));
+        // The ending comes with leaving the field.
+        Assert.That((name.Text, Path.GetFileName(setup.Panel.Draft.Value.DestinationFile.Value)), Is.EqualTo(("Trailer.mp4", "Trailer.mp4")));
+
         TextBox size = setup.View.GetVisualDescendants().OfType<TextBox>().Last(box => box.IsEffectivelyVisible);
         setup.Type(size, "1440x1080");
         using (Assert.EnterMultipleScope())

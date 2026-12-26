@@ -279,9 +279,16 @@ internal sealed partial class ExportPanelViewModel
     private async Task<bool> FindNoticesAsync(List<ExportNoticeViewModel> notices, OutputViewModel draft)
     {
         bool canExport = true;
-        if (Path.GetFileNameWithoutExtension(FileName.Value).Trim().Length == 0 || draft.DestinationFile.Value is not { } file)
+        if (!HasName || draft.DestinationFile.Value is not { } file)
         {
             Refuse(ExportStrings.FileNameInvalid);
+            return false;
+        }
+
+        // The system would only refuse it after everything has been encoded.
+        if (!IsNameAllowed)
+        {
+            Refuse(SettingsStrings.The_following_characters_are_not_allowed);
             return false;
         }
 
@@ -367,10 +374,11 @@ internal sealed partial class ExportPanelViewModel
     private void AddNumber()
     {
         bool isOwn = _hasOwnName;
-        string extension = Path.GetExtension(FileName.Value);
+        string taken = Draft.Value.DestinationFile.Value!;
+        string extension = Path.GetExtension(taken);
         HashSet<string> queued = FindQueuedFiles();
         FileName.Value = NumberName(
-            Path.GetFileNameWithoutExtension(FileName.Value), extension, file => queued.Contains(file) || File.Exists(file)) + extension;
+            Path.GetFileNameWithoutExtension(taken), extension, file => queued.Contains(file) || File.Exists(file)) + extension;
         // The number is for this export. The next one asks again.
         _hasOwnName = isOwn;
     }

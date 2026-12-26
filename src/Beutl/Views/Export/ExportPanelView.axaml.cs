@@ -24,6 +24,7 @@ internal sealed partial class ExportPanelView : UserControl
         InitializeComponent();
         exportTab.SizeChanged += (_, _) => PlaceUnderline(animated: false);
         queueTab.SizeChanged += (_, _) => PlaceUnderline(animated: false);
+        fileName.LostFocus += (_, _) => ViewModel?.CompleteName();
         savePreset.Click += (_, _) => SavePreset();
         presetName.KeyDown += (_, e) =>
         {

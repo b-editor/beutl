@@ -105,6 +105,7 @@ internal sealed partial class ExportPanelViewModel
         Purposes.AddRange(ExportPurposeViewModel.CreateAll(SelectPurpose));
         FileName.Skip(1).Subscribe(OnFileNameEdited).DisposeWith(_disposables);
         RangeStart.Skip(1).Merge(RangeEnd.Skip(1)).Subscribe(_ => OnRangeDragged()).DisposeWith(_disposables);
+        IsEndDragged.Skip(1).Subscribe(_ => UpdateThumbnail()).DisposeWith(_disposables);
     }
 
     // Starts as the last export was set.
@@ -271,7 +272,7 @@ internal sealed partial class ExportPanelViewModel
     // A name of the user's own stays, with the ending of the format.
     private void SetName()
     {
-        string name = _hasOwnName && Path.GetFileNameWithoutExtension(FileName.Value) is { Length: > 0 } own ? own : CreateName();
+        string name = _hasOwnName && HasName ? Path.GetFileNameWithoutExtension(FileName.Value) : CreateName();
         Quietly(() => FileName.Value = name + FileExtension);
     }
 
@@ -280,7 +281,7 @@ internal sealed partial class ExportPanelViewModel
         ExportPurpose.Audio => s_audioTypes[Math.Min(Option(TypeChoice), s_audioTypes.Length - 1)],
         ExportPurpose.Gif => ".gif",
         ExportPurpose.Editing => ".mov",
-        ExportPurpose.Preset => _preset?.Json[OutputPresetService.FileExtensionKey]?.GetValue<string>() ?? ".mp4",
+        ExportPurpose.Preset when _preset is { } preset => OutputPresetService.GetFileExtension(preset),
         _ => ".mp4",
     };
 
@@ -298,6 +299,18 @@ internal sealed partial class ExportPanelViewModel
         Check();
     }
 
+    // Shows the ending that the file gets, once the name has been typed.
+    public void CompleteName()
+    {
+        if (!HasName || !IsNameAllowed || Draft.Value?.DestinationFile.Value is not { } file) return;
+
+        Quietly(() => FileName.Value = Path.GetFileName(file));
+    }
+
+    private bool HasName => Path.GetFileNameWithoutExtension(FileName.Value.Trim()).Trim('.').Length > 0;
+
+    private bool IsNameAllowed => FileName.Value.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
+
     public void SetFolder(string folder)
     {
         Folder.Value = folder;
@@ -309,13 +322,17 @@ internal sealed partial class ExportPanelViewModel
         Check();
     }
 
+    // The settings go with the file, so there is always one, also while its name is typed anew.
     private void UpdateDestination()
     {
-        string name = FileName.Value.Trim();
-        OutputViewModel draft = Draft.Value;
-        draft.DestinationFile.Value = name.Length == 0 ? null : Path.Combine(Folder.Value, name);
-        if (draft.DestinationFile.Value is not { } file) return;
+        string name = FileName.Value.Trim().TrimEnd('.');
+        if (!HasName) return;
 
+        OutputViewModel draft = Draft.Value;
+        string file = Path.Combine(Folder.Value, name);
+        // An ending that cannot be written is a part of the name, as in the dialogs of the systems.
+        if (FindEncoder(file) is null && !file.EndsWith(FileExtension, StringComparison.OrdinalIgnoreCase)) file += FileExtension;
+        draft.DestinationFile.Value = file;
         if (draft.SelectedEncoder.Value?.IsSupported(file) != true) draft.SelectedEncoder.Value = FindEncoder(file);
     }
 

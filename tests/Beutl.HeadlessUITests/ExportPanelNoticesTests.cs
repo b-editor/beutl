@@ -37,6 +37,13 @@ public sealed class ExportPanelNoticesTests
         harness.Panel.FileName.Value = "a.mp4";
         await harness.SettleAsync();
         Assert.That((harness.Panel.CanExport.Value, harness.Panel.Notices.Count), Is.EqualTo((true, 0)));
+
+        // Not even the systems that take the most characters take this one.
+        harness.Panel.FileName.Value = "1/2.mp4";
+        await harness.SettleAsync();
+        harness.Panel.CompleteName();
+        Assert.That((harness.Panel.CanExport.Value, harness.Notices.Single(), harness.Panel.FileName.Value),
+            Is.EqualTo((false, SettingsStrings.The_following_characters_are_not_allowed, "1/2.mp4")));
     }
 
     // It is looked at again while the panel is open.
@@ -57,8 +64,8 @@ public sealed class ExportPanelNoticesTests
     {
         using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-encoder");
 
-        harness.Panel.FileName.Value = "a.docx";
-        await harness.SettleAsync();
+        ExportPanelHarness.RemoveEncoders();
+        await harness.SelectAsync(ExportPurpose.X);
 
         Assert.That((harness.Panel.CanExport.Value, harness.Notices.Single()), Is.EqualTo((false, ExportStrings.NoEncoder)));
     }

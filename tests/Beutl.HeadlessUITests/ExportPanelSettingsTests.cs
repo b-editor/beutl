@@ -340,6 +340,36 @@ public sealed class ExportPanelSettingsTests
         }
     }
 
+    // Letter by letter, and after everything was deleted. It gets the ending of the format, as in the dialogs of the systems.
+    [AvaloniaTest]
+    [TestCase("Harbo", "Harb", "Harbor 2.mp4", "Harbor 2.mp4")]
+    [TestCase("", "m", "my film", "my film.mp4")]
+    [TestCase("my.", "my.f", "my.film", "my.film.mp4")]
+    public async Task The_settings_stay_while_a_name_is_typed(string first, string second, string typed, string file)
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("panel-typed");
+        await harness.ChooseAsync(ExportStrings.Quality, ExportStrings.High);
+        UseFFmpeg(harness);
+        harness.Audio.SampleRate.Value = 44100;
+        int bitrate = harness.Video.Bitrate.Value;
+
+        foreach (string text in new[] { first, second, typed }) harness.Panel.FileName.Value = text;
+        await harness.SettleAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((harness.Panel.CanExport.Value, harness.Panel.Draft.Value.DestinationFile.Value), Is.EqualTo((true, harness.PathOf(file))));
+            Assert.That(harness.Panel.Draft.Value.SelectedEncoder.Value, Is.InstanceOf<FFmpegControlledEncodingExtension>());
+            Assert.That((harness.Video.Bitrate.Value, harness.Audio.SampleRate.Value), Is.EqualTo((bitrate, 44100)));
+            Assert.That(Selected(harness, ExportStrings.Quality), Is.EqualTo(ExportStrings.High));
+        }
+
+        // The field shows the ending once the user has left it.
+        Assert.That(harness.Panel.FileName.Value, Is.EqualTo(typed));
+        harness.Panel.CompleteName();
+        Assert.That(harness.Panel.FileName.Value, Is.EqualTo(file));
+    }
+
     [AvaloniaTest]
     public async Task What_was_chosen_for_a_purpose_is_there_when_the_user_comes_back_to_it()
     {
@@ -576,6 +606,19 @@ public sealed class ExportPanelSettingsTests
         // The encoder adds bars for another shape, which the picture shows too.
         CustomField(harness, ExportStrings.FrameSize).Text.Value = "100 × 100";
         await WaitForPictureAsync(new PixelSize(100, 100));
+
+        // While its end is dragged it shows that, and what the export starts with otherwise.
+        Avalonia.Media.IImage? start = harness.Panel.Thumbnail.Image.Value;
+        harness.Panel.IsEndDragged.Value = true;
+        Avalonia.Media.IImage? end = await WaitForAnotherAsync(start);
+        harness.Panel.IsEndDragged.Value = false;
+        await WaitForAnotherAsync(end);
+
+        async Task<Avalonia.Media.IImage?> WaitForAnotherAsync(Avalonia.Media.IImage? before)
+        {
+            await HeadlessTestHelpers.WaitUntilAsync(() => harness.Panel.Thumbnail.Image.Value != before, TimeSpan.FromSeconds(20), "The picture stayed.");
+            return harness.Panel.Thumbnail.Image.Value;
+        }
 
         Task WaitForPictureAsync(PixelSize size) => HeadlessTestHelpers.WaitUntilAsync(
             () => harness.Panel.Thumbnail.Image.Value is { } image && (image.Size.Width, image.Size.Height) == (size.Width, size.Height),
@@ -815,6 +858,27 @@ public sealed class ExportPanelSettingsTests
         finally
         {
             harness.Panel.DeletePreset();
+        }
+    }
+
+    // One of an earlier version tells the format by the file that it was saved from.
+    [AvaloniaTest]
+    [TestCase("/movies/Voice.MP3", "panel-former-audio.mp3")]
+    [TestCase(null, "panel-former-audio.mp4")]
+    public async Task A_preset_of_an_earlier_version_keeps_its_format(string? file, string name)
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("panel-former-audio");
+        var presets = (IOutputPresetStore)harness.Editor.GetService(typeof(IOutputPresetStore))!;
+        var former = new OutputPresetItem(Services.PrimitiveImpls.SceneOutputExtension.Instance, new JsonObject { ["DestinationFile"] = file }, "Voice");
+        presets.Items.Add(former);
+        try
+        {
+            Choose(harness, "Voice");
+            Assert.That((harness.Panel.FileName.Value, harness.Panel.ShowsPicture.Value), Is.EqualTo((name, file is null)));
+        }
+        finally
+        {
+            presets.Items.Remove(former);
         }
     }
 

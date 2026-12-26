@@ -213,6 +213,29 @@ public sealed class ExportPanelQueueTests
     }
 
     [AvaloniaTest]
+    public async Task An_entry_that_is_changed_while_it_waits_keeps_its_turn()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("queue-edit-waiting");
+        TaskCompletionSource release = harness.Hold();
+        foreach (string file in new[] { "a.mp3", "b.mp3", "c.mp3" }) await harness.AddSoundAsync(file);
+        harness.Panel.ExportAll();
+        await harness.WaitUntilHalfWayAsync();
+
+        harness.Panel.ActiveJobs[1].Edit();
+        harness.Panel.FileName.Value = "changed.mp3";
+        await harness.SettleAsync();
+        harness.Panel.AddToQueue();
+        Assert.That(harness.Panel.ActiveJobs.Select(job => (job.Title.Value, job.State)), Is.EqualTo(new[]
+        {
+            ("a.mp3", ExportJobState.Running), ("changed.mp3", ExportJobState.Waiting), ("c.mp3", ExportJobState.Waiting),
+        }));
+
+        release.SetResult();
+        await harness.WaitUntilIdleAsync();
+        Assert.That(harness.Encoder.Encoded.Select(file => file.File), Is.EqualTo(new[] { "a.mp3", "changed.mp3", "c.mp3" }));
+    }
+
+    [AvaloniaTest]
     public async Task An_entry_whose_preset_is_gone_fits_its_picture_as_before()
     {
         using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("queue-preset-gone");
