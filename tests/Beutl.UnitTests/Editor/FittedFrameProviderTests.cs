@@ -148,6 +148,16 @@ public class FittedFrameProviderTests
         });
     }
 
+    [Test]
+    public void A_frame_of_a_pixel_or_two_is_never_scaled_to_nothing()
+    {
+        using Bitmap frame = Paint(2, 512, (_, _) => s_green);
+
+        using Bitmap fitted = FittedFrameProvider.Fit(frame, new PixelSize(90, 32), FrameFitMode.BlurredBackground);
+
+        Assert.That(new PixelSize(fitted.Width, fitted.Height), Is.EqualTo(new PixelSize(90, 32)));
+    }
+
     // As the frames of an export in HDR are.
     [Test]
     public void A_blurred_background_keeps_what_is_brighter_than_white()
