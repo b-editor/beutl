@@ -5729,6 +5729,105 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(TimeOf(_scene.Children.Single(e => e.Id.Value == id)), Is.EqualTo((0d, 4d)));
     }
 
+    // A sound that does not play what the file gave at the last reading was not following it.
+    [Test]
+    public void A_sound_that_plays_otherwise_than_the_file_said_stays_where_it_is_beside_a_picture_that_a_lock_holds(
+        [Values("offset", "speed", "volume")] string changed)
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element sound = At("demo (audio)");
+        _scene.Groups.Clear();
+        Element loose = Paste(sound, 6);
+        SourceSound heard = loose.Objects.OfType<SourceSound>().Single();
+        switch (changed)
+        {
+            case "offset":
+                heard.OffsetPosition.Value = MediaTime.FromSeconds(2);
+                break;
+            case "speed":
+                heard.Speed.Value = 200;
+                break;
+            default:
+                heard.Gain.Value = 80;
+                break;
+        }
+
+        _scene.RemoveChild(sound);
+        sync.Flush();
+        At("demo").IsLocked.Value = true;
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(2, 4)));
+        sync.Reconcile(_media);
+        loose.Uri = _host.GetElementUri(loose);
+        Guid id = loose.Id.Value;
+        SaveAndReload();
+
+        Follow();
+
+        Assert.That(TimeOf(_scene.Children.Single(e => e.Id.Value == id)), Is.EqualTo((6d, 4d)));
+    }
+
+    // A copy of the sound that plays what the file said is taken for the one that followed only while the file is first read after the scene was
+    // opened, and only where a lock holds the picture behind the file then. What follows is remembered from then on.
+    [Test]
+    public void A_copy_of_the_sound_stays_where_it_was_put_when_a_picture_that_a_lock_holds_is_left_behind_again()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element sound = At("demo (audio)");
+        _scene.Groups.Clear();
+        Element loose = Paste(sound, 6);
+        _scene.RemoveChild(sound);
+        sync.Flush();
+        At("demo").IsLocked.Value = true;
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(2, 4)));
+        sync.Reconcile(_media);
+
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(3, 4)));
+        sync.Reconcile(_media);
+
+        Assert.That(TimeOf(loose), Is.EqualTo((6d, 4d)));
+    }
+
+    [Test]
+    public void A_copy_of_the_sound_stays_where_it_was_put_where_the_file_changes_while_the_scene_is_closed()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element sound = At("demo (audio)");
+        _scene.Groups.Clear();
+        Element loose = Paste(sound, 6);
+        _scene.RemoveChild(sound);
+        sync.Flush();
+        loose.Uri = _host.GetElementUri(loose);
+        Guid id = loose.Id.Value;
+        SaveAndReload();
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(2, 4)));
+
+        Follow();
+
+        Assert.That((TimeOf(At("demo")), TimeOf(_scene.Children.Single(e => e.Id.Value == id))), Is.EqualTo(((2d, 4d), (6d, 4d))));
+    }
+
+    [Test]
+    public void A_copy_of_the_sound_stays_where_it_was_put_beside_a_locked_picture_that_is_where_the_file_puts_it()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element sound = At("demo (audio)");
+        _scene.Groups.Clear();
+        Element loose = Paste(sound, 6);
+        _scene.RemoveChild(sound);
+        At("demo").IsLocked.Value = true;
+        At("logo").Start.Value = MediaTime.FromSeconds(2);
+        sync.Flush();
+        loose.Uri = _host.GetElementUri(loose);
+        Guid id = loose.Id.Value;
+        SaveAndReload();
+        sync = Follow();
+
+        File.WriteAllText(_media, Edit(File.ReadAllText(_media), DemoTimes, Timing(2, 4)));
+        sync.Reconcile(_media);
+
+        Assert.That(TimeOf(_scene.Children.Single(e => e.Id.Value == id)), Is.EqualTo((6d, 4d)));
+    }
+
     // A lock that holds a sound of another video says nothing of which sound of this one was following.
     [Test]
     public void The_sound_of_a_video_follows_the_file_where_a_lock_holds_the_sound_of_another_video()
